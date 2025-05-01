@@ -95,27 +95,7 @@ const Advertise = () => {
       />
 
      
-      <div className="relative z-10 mt-4 ml-65 flex w-full max-w-[650px] flex-col gap-5 sm:mt-5 sm:flex-row">
-        <Link to="/register" className="w-full sm:w-auto">
-          <Button
-            size="xl"
-            className="w-full rounded-full bg-primary px-7 text-primary-foreground shadow-[0_18px_40px_rgba(31,111,67,0.28)] hover:bg-primary/90 sm:w-auto cursor-pointer"
-          >
-            Start Free Today
-            <ArrowRight className="h-5 w-5" />
-          </Button>
-        </Link>
 
-        <Link to="/marketplace" className="w-full sm:w-auto">
-          <Button
-            size="xl"
-            variant="outline"
-						className="w-full rounded-full border-2 border-primary/20 bg-white/70 px-7 text-foreground backdrop-blur-sm hover:border-primary hover:bg-primary hover:text-white sm:w-auto cursor-pointer"
-          >
-            Explore Marketplace
-          </Button>
-        </Link>
-      </div>
     </div>
   </div>
 </div>
