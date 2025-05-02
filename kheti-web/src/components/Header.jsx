@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, X, MessageCircle, Search } from "lucide-react";
+import { Menu, X, MessageCircle, Search, Home as HomeIcon, Store, Heart, ShoppingCart, User } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { selectCurrentUser, selectIsAuthenticated, logout } from "@/store/slices/authSlice";
@@ -14,7 +14,6 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 
 const Header = ({ transparent = false }) => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const location = useLocation();
@@ -64,6 +63,31 @@ const Header = ({ transparent = false }) => {
   ];
 
   const isActive = (path) => location.pathname === path;
+  const isBottomActive = (path) => {
+    if (path === "/") return location.pathname === "/";
+    if (path === "/marketplace") {
+      return location.pathname.startsWith("/marketplace") || location.pathname.startsWith("/product");
+    }
+    return location.pathname.startsWith(path);
+  };
+
+  const showBottomNav = !isAuthenticated || user?.role === "BUYER";
+  const bottomNavItems = isAuthenticated && user?.role === "BUYER"
+    ? [
+        { href: "/", label: "Home", icon: HomeIcon },
+        { href: "/marketplace", label: "Store", icon: Store },
+        { href: "/buyer/wishlists", label: "Wishlist", icon: Heart },
+        { href: "/buyer/cart", label: "Cart", icon: ShoppingCart },
+        { href: "/buyer/chat", label: "Messages", icon: MessageCircle, badge: unreadMessageCount },
+        { href: "/buyer/profile", label: "Profile", icon: User },
+      ]
+    : [
+        { href: "/", label: "Home", icon: HomeIcon },
+        { href: "/marketplace", label: "Store", icon: Store },
+        { href: "/about", label: "About", icon: Heart },
+        { href: "/login", label: "Login", icon: MessageCircle },
+        { href: "/register", label: "Sign Up", icon: User },
+      ];
 
   const handleLogout = async () => {
     try {
@@ -93,7 +117,6 @@ const Header = ({ transparent = false }) => {
     } else {
       navigate("/marketplace");
     }
-    setMobileMenuOpen(false);
   };
 
   const isTransparent = transparent;
@@ -102,6 +125,7 @@ const Header = ({ transparent = false }) => {
     : "sticky top-0 z-50 w-full border-b border-border/50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80";
 
   return (
+    <>
     <header className={headerClasses}>
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
         <Link to="/" className="flex items-center gap-2 group">
@@ -233,68 +257,40 @@ const Header = ({ transparent = false }) => {
               <div className="cursor-pointer [&_button]:cursor-pointer [&_*]:cursor-pointer"><UserMenuPopover onLogout={handleLogout} isLoggingOut={isLoggingOut} /></div>
             </>
           )}
-          <button
-            className={`p-2 rounded-lg cursor-pointer ${
-              isTransparent ? "text-white hover:bg-white/10" : "hover:bg-secondary"
-            }`}
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          >
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </button>
         </div>
       </div>
 
-      {mobileMenuOpen && (
-        <div className="md:hidden border-t border-border bg-background animate-fade-in">
-          <nav className="container mx-auto px-4 py-4 flex flex-col gap-2">
-            <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 pb-3 border-b border-border">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  type="search"
-                  placeholder="Search products..."
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  className="pl-9"
-                />
-              </div>
-              <Button type="submit" variant="secondary">
-                Go
-              </Button>
-            </form>
-            {navLinks.map((link) => (
+    </header>
+    {showBottomNav && (
+      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/60 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 md:hidden">
+        <div className={`mx-auto grid max-w-md px-2 pb-[env(safe-area-inset-bottom)] pt-2 ${bottomNavItems.length === 6 ? "grid-cols-6" : "grid-cols-5"}`}>
+          {bottomNavItems.map((item) => {
+            const Icon = item.icon;
+            const active = isBottomActive(item.href);
+            return (
               <Link
-                key={link.href}
-                to={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`px-4 py-3 text-sm font-medium transition-all relative ${
-                  isActive(link.href)
-                    ? "text-foreground border-b-2 border-primary"
-                    : "text-muted-foreground hover:text-foreground"
+                key={item.href}
+                to={item.href}
+                className={`flex flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-1 text-[10px] font-medium transition-colors ${
+                  active ? "text-primary" : "text-muted-foreground"
                 }`}
               >
-                {link.label}
+                <span className="relative">
+                  <Icon className="h-5 w-5" />
+                  {item.badge > 0 && (
+                    <span className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground">
+                      {item.badge > 9 ? "9+" : item.badge}
+                    </span>
+                  )}
+                </span>
+                <span className="leading-none">{item.label}</span>
               </Link>
-            ))}
-
-            {!isAuthenticated && (
-              <div className="flex flex-col gap-2 pt-4 border-t border-border">
-                <Link to="/login" onClick={() => setMobileMenuOpen(false)}>
-                  <Button variant="ghost" className="w-full cursor-pointer">
-                    Log in
-                  </Button>
-                </Link>
-                <Link to="/register" onClick={() => setMobileMenuOpen(false)}>
-                  <Button variant="default" className="w-full cursor-pointer">
-                    Get Started
-                  </Button>
-                </Link>
-              </div>
-            )}
-          </nav>
+            );
+          })}
         </div>
-      )}
-    </header>
+      </nav>
+    )}
+    </>
   );
 };
 
