@@ -1,41 +1,118 @@
 import prisma from '../config/prismaClient.js';
 import cloudinary from '../config/cloudinary.js';
-import { logCRUD, LogActions, getRequestMetadata } from '../services/loggingService.js';
-import { MSG_FAILED_TO_CREATE_PRODUCT, 
-  MSG_FAILED_TO_FETCH_PRODUCTS, 
+import { logCRUD, LogActions } from '../services/loggingService.js';
+import {
+  MSG_FAILED_TO_CREATE_PRODUCT,
+  MSG_FAILED_TO_FETCH_PRODUCTS,
   MSG_PRODUCT_NOT_FOUND,
   MSG_FAILED_TO_FETCH_PRODUCT,
   MSG_FAILED_TO_UPDATE_PRODUCT,
-   MSG_PRODUCT_DELETED_SUCCESSFULLY,
-   MSG_FAILED_TO_DELETE_PRODUCT
-   
-  } from '../constants/message.constants.js';
+  MSG_PRODUCT_DELETED_SUCCESSFULLY,
+  MSG_FAILED_TO_DELETE_PRODUCT,
+} from '../constants/message.constants.js';
+
+const mapVendorAsFarmer = (vendor) => {
+  if (!vendor) return null;
+  return {
+    farmer_id: vendor.vendor_id,
+    user_id: vendor.user_id,
+    first_name: vendor.first_name,
+    last_name: vendor.last_name,
+    phone: vendor.phone,
+    province: vendor.province,
+    district: vendor.district,
+    municipality: vendor.municipality,
+    profile_image: vendor.profile_image || null,
+    is_verified: vendor.is_verified,
+    pan_image: vendor.pan_image || null,
+    license_image: vendor.license_image || null,
+  };
+};
+
+const mapProductForResponse = (product) => {
+  const sellerAsFarmer = product.farmer || mapVendorAsFarmer(product.vendor);
+  return {
+    ...product,
+    farmer_id: product.farmer_id ?? product.vendor_id ?? null,
+    farmer: sellerAsFarmer,
+  };
+};
+
+const getActor = async (userId) => {
+  if (!userId) return null;
+  return prisma.user.findUnique({
+    where: { user_id: Number(userId) },
+    include: {
+      farmer: true,
+      vendor: true,
+    },
+  });
+};
+
+const canManageProduct = (actor, role, product) => {
+  if (!actor) return false;
+  if (role === 'ADMIN') return true;
+  if (role === 'FARMER') {
+    return Boolean(actor.farmer && product.farmer_id === actor.farmer.farmer_id);
+  }
+  if (role === 'VENDOR') {
+    return Boolean(actor.vendor && actor.vendor.is_verified && product.vendor_id === actor.vendor.vendor_id);
+  }
+  return false;
+};
 
 export const createProduct = async (req, res) => {
   try {
-    const { farmer_id, category_id, name, description, quantity, unit, price, harvest_date, status = 'AVAILABLE' } = req.body;
-    
-    if (!farmer_id || isNaN(Number(farmer_id))) {
-      return res.status(400).json({ 
-        error: 'Invalid farmer_id', 
-        details: 'farmer_id is required and must be a valid number' 
+    const { farmer_id, vendor_id, category_id, name, description, quantity, unit, price, harvest_date, status = 'AVAILABLE' } = req.body;
+
+    if (!category_id || !name || !quantity || !unit || !price) {
+      return res.status(400).json({
+        error: 'Missing required fields',
+        details: 'category_id, name, quantity, unit, and price are required',
       });
     }
 
-    if (!category_id || !name || !quantity || !unit || !price) {
-      return res.status(400).json({ 
-        error: 'Missing required fields', 
-        details: 'category_id, name, quantity, unit, and price are required' 
-      });
+    const actor = await getActor(req.userId);
+    if (!actor) {
+      return res.status(401).json({ error: 'Unauthorized access' });
     }
-    
+
+    let sellerData = {};
+
+    if (req.user?.role === 'ADMIN') {
+      if (farmer_id && !isNaN(Number(farmer_id))) {
+        sellerData = { farmer_id: Number(farmer_id) };
+      } else if (vendor_id && !isNaN(Number(vendor_id))) {
+        sellerData = { vendor_id: Number(vendor_id) };
+      } else {
+        return res.status(400).json({
+          error: 'Seller is required',
+          details: 'Provide farmer_id or vendor_id',
+        });
+      }
+    } else if (req.user?.role === 'FARMER') {
+      if (!actor.farmer) {
+        return res.status(400).json({ error: 'Farmer profile not found' });
+      }
+      sellerData = { farmer_id: actor.farmer.farmer_id };
+    } else if (req.user?.role === 'VENDOR') {
+      if (!actor.vendor) {
+        return res.status(400).json({ error: 'Vendor profile not found' });
+      }
+      if (!actor.vendor.is_verified) {
+        return res.status(403).json({ error: 'Vendor profile is not verified by admin yet' });
+      }
+      sellerData = { vendor_id: actor.vendor.vendor_id };
+    } else {
+      return res.status(403).json({ error: 'Only sellers can create products' });
+    }
+
     let image_url = null;
 
     if (req.files && req.files.length > 0) {
-      const thumbnailIndex = parseInt(req.body.thumbnail_index || 0);
-      
+      const thumbnailIndex = parseInt(req.body.thumbnail_index || 0, 10);
       const thumbnailFile = req.files[thumbnailIndex] || req.files[0];
-      
+
       const b64 = Buffer.from(thumbnailFile.buffer).toString('base64');
       const dataURI = `data:${thumbnailFile.mimetype};base64,${b64}`;
 
@@ -49,7 +126,7 @@ export const createProduct = async (req, res) => {
 
     const product = await prisma.product.create({
       data: {
-        farmer_id: Number(farmer_id),
+        ...sellerData,
         category_id: Number(category_id),
         name,
         description,
@@ -58,14 +135,18 @@ export const createProduct = async (req, res) => {
         unit,
         price: Number(price),
         harvest_date: harvest_date ? new Date(harvest_date) : new Date(),
-        status: status || 'AVAILABLE', 
+        status: status || 'AVAILABLE',
+      },
+      include: {
+        farmer: true,
+        vendor: true,
+        category: true,
       },
     });
-    
-    const { ipAddress } = getRequestMetadata(req);
-    await logCRUD(Number(farmer_id), LogActions.PRODUCT_CREATE, 'Product', product.product_id, `Created product: ${name}`);
-    
-    res.status(201).json(product);
+
+    await logCRUD(req.userId, LogActions.PRODUCT_CREATE, 'Product', product.product_id, `Created product: ${name}`);
+
+    res.status(201).json(mapProductForResponse(product));
   } catch (err) {
     console.error('Create product error:', err);
     res.status(500).json({ error: MSG_FAILED_TO_CREATE_PRODUCT, details: err.message });
@@ -75,30 +156,31 @@ export const createProduct = async (req, res) => {
 export const getAllProducts = async (req, res) => {
   try {
     const products = await prisma.product.findMany({
-      include: { 
-        farmer: true, 
+      include: {
+        farmer: true,
+        vendor: true,
         category: true,
         reviews: {
           select: {
-            rating: true
-          }
-        }
+            rating: true,
+          },
+        },
       },
     });
-    
-    const productsWithRating = products.map(product => {
+
+    const productsWithRating = products.map((product) => {
       const { reviews, ...productData } = product;
       const averageRating = reviews.length > 0
         ? reviews.reduce((acc, review) => acc + review.rating, 0) / reviews.length
         : 0;
-      
+
       return {
-        ...productData,
+        ...mapProductForResponse(productData),
         rating: Number(averageRating.toFixed(1)),
-        reviewCount: reviews.length
+        reviewCount: reviews.length,
       };
     });
-    
+
     res.status(200).json(productsWithRating);
   } catch (err) {
     res.status(500).json({ error: MSG_FAILED_TO_FETCH_PRODUCTS, details: err.message });
@@ -110,29 +192,31 @@ export const getProductById = async (req, res) => {
     const { id } = req.params;
     const product = await prisma.product.findUnique({
       where: { product_id: Number(id) },
-      include: { 
-        farmer: true, 
+      include: {
+        farmer: true,
+        vendor: true,
         category: true,
         reviews: {
           select: {
-            rating: true
-          }
-        }
+            rating: true,
+          },
+        },
       },
     });
-    if (!product) return res.status(404).json({ error: MSG_PRODUCT_NOT_FOUND  });
-    
+
+    if (!product) return res.status(404).json({ error: MSG_PRODUCT_NOT_FOUND });
+
     const { reviews, ...productData } = product;
     const averageRating = reviews.length > 0
       ? reviews.reduce((acc, review) => acc + review.rating, 0) / reviews.length
       : 0;
-    
+
     const productWithRating = {
-      ...productData,
+      ...mapProductForResponse(productData),
       rating: Number(averageRating.toFixed(1)),
-      reviewCount: reviews.length
+      reviewCount: reviews.length,
     };
-    
+
     res.status(200).json(productWithRating);
   } catch (err) {
     res.status(500).json({ error: MSG_FAILED_TO_FETCH_PRODUCT, details: err.message });
@@ -143,14 +227,30 @@ export const updateProduct = async (req, res) => {
   try {
     const { id } = req.params;
     const { category_id, name, description, quantity, unit, price, harvest_date, status } = req.body;
-    
+
+    const actor = await getActor(req.userId);
+    const existingProduct = await prisma.product.findUnique({
+      where: { product_id: Number(id) },
+      include: { farmer: true, vendor: true },
+    });
+
+    if (!existingProduct) {
+      return res.status(404).json({ error: MSG_PRODUCT_NOT_FOUND });
+    }
+
+    if (!canManageProduct(actor, req.user?.role, existingProduct)) {
+      if (req.user?.role === 'VENDOR' && actor?.vendor && !actor.vendor.is_verified) {
+        return res.status(403).json({ error: 'Vendor profile is not verified by admin yet' });
+      }
+      return res.status(403).json({ error: 'You are not authorized to update this product' });
+    }
+
     let image_url = undefined;
 
     if (req.files && req.files.length > 0) {
-      const thumbnailIndex = parseInt(req.body.thumbnail_index || 0);
-      
+      const thumbnailIndex = parseInt(req.body.thumbnail_index || 0, 10);
       const thumbnailFile = req.files[thumbnailIndex] || req.files[0];
-      
+
       const b64 = Buffer.from(thumbnailFile.buffer).toString('base64');
       const dataURI = `data:${thumbnailFile.mimetype};base64,${b64}`;
 
@@ -175,12 +275,16 @@ export const updateProduct = async (req, res) => {
         ...(harvest_date !== undefined ? { harvest_date: new Date(harvest_date) } : {}),
         ...(status !== undefined ? { status } : {}),
       },
+      include: {
+        farmer: true,
+        vendor: true,
+        category: true,
+      },
     });
-    
-    const { ipAddress } = getRequestMetadata(req);
+
     await logCRUD(req.userId, LogActions.PRODUCT_UPDATE, 'Product', Number(id), `Updated product: ${product.name}`);
-    
-    res.status(200).json(product);
+
+    res.status(200).json(mapProductForResponse(product));
   } catch (err) {
     res.status(500).json({ error: MSG_FAILED_TO_UPDATE_PRODUCT, details: err.message });
   }
@@ -189,14 +293,29 @@ export const updateProduct = async (req, res) => {
 export const deleteProduct = async (req, res) => {
   try {
     const { id } = req.params;
-    const product = await prisma.product.findUnique({ where: { product_id: Number(id) } });
-    
+    const actor = await getActor(req.userId);
+
+    const product = await prisma.product.findUnique({
+      where: { product_id: Number(id) },
+      include: { farmer: true, vendor: true },
+    });
+
+    if (!product) {
+      return res.status(404).json({ error: MSG_PRODUCT_NOT_FOUND });
+    }
+
+    if (!canManageProduct(actor, req.user?.role, product)) {
+      if (req.user?.role === 'VENDOR' && actor?.vendor && !actor.vendor.is_verified) {
+        return res.status(403).json({ error: 'Vendor profile is not verified by admin yet' });
+      }
+      return res.status(403).json({ error: 'You are not authorized to delete this product' });
+    }
+
     await prisma.product.delete({ where: { product_id: Number(id) } });
-    
-    const { ipAddress } = getRequestMetadata(req);
+
     await logCRUD(req.userId, LogActions.PRODUCT_DELETE, 'Product', Number(id), `Deleted product: ${product?.name || 'Unknown'}`);
-    
-    res.status(200).json({ message:  MSG_PRODUCT_DELETED_SUCCESSFULLY });
+
+    res.status(200).json({ message: MSG_PRODUCT_DELETED_SUCCESSFULLY });
   } catch (err) {
     res.status(500).json({ error: MSG_FAILED_TO_DELETE_PRODUCT, details: err.message });
   }
