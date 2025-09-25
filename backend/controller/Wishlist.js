@@ -1,5 +1,33 @@
 import prisma from '../config/prismaClient.js';
 
+const mapVendorAsFarmer = (vendor) => {
+  if (!vendor) return null;
+  return {
+    farmer_id: vendor.vendor_id,
+    first_name: vendor.first_name,
+    last_name: vendor.last_name,
+    province: vendor.province,
+    district: vendor.district,
+    municipality: vendor.municipality,
+    profile_image: vendor.profile_image || null,
+    is_verified: vendor.is_verified,
+  };
+};
+
+const mapProductForResponse = (product) => {
+  if (!product) return null;
+  return {
+    ...product,
+    farmer_id: product.farmer_id ?? product.vendor_id ?? null,
+    farmer: product.farmer || mapVendorAsFarmer(product.vendor),
+  };
+};
+
+const mapWishlistItem = (item) => ({
+  ...item,
+  product: mapProductForResponse(item.product),
+});
+
 export const getWishlist = async (req, res) => {
   try {
     const { userId } = req.params;
@@ -21,6 +49,18 @@ export const getWishlist = async (req, res) => {
                 district: true,
               },
             },
+            vendor: {
+              select: {
+                vendor_id: true,
+                first_name: true,
+                last_name: true,
+                province: true,
+                district: true,
+                municipality: true,
+                profile_image: true,
+                is_verified: true,
+              },
+            },
           },
         },
       },
@@ -32,7 +72,7 @@ export const getWishlist = async (req, res) => {
     res.status(200).json({
       success: true,
       message: 'Wishlist retrieved successfully',
-      data: wishlist,
+      data: wishlist.map(mapWishlistItem),
     });
   } catch (error) {
     console.error('Error fetching wishlist:', error);
@@ -91,6 +131,18 @@ export const addToWishlist = async (req, res) => {
                 last_name: true,
               },
             },
+            vendor: {
+              select: {
+                vendor_id: true,
+                first_name: true,
+                last_name: true,
+                province: true,
+                district: true,
+                municipality: true,
+                profile_image: true,
+                is_verified: true,
+              },
+            },
           },
         },
       },
@@ -99,7 +151,7 @@ export const addToWishlist = async (req, res) => {
     res.status(201).json({
       success: true,
       message: 'Product added to wishlist',
-      data: wishlistItem,
+      data: mapWishlistItem(wishlistItem),
     });
   } catch (error) {
     console.error('Error adding to wishlist:', error);
