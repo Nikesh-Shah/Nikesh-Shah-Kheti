@@ -32,44 +32,108 @@ import {
   MSG_OAUTH_FAILED
 } from '../constants/message.constants.js';
 
+const SELLER_ROLES = ['FARMER', 'VENDOR'];
+
+const getSupportedUserRoles = () => Object.values(prisma?.$Enums?.UserRole || {});
+
+const isRoleSupportedByClient = (role) => getSupportedUserRoles().includes(role);
+
+const buildRoleSyncError = (role) => ({
+  error: 'Server schema is outdated',
+  details: `Role "${role}" is not available in Prisma client. Run "npx prisma migrate dev" and "npx prisma generate", then restart backend.`,
+});
+
+const mapVendorAsFarmer = (vendor) => {
+  if (!vendor) return null;
+  return {
+    farmer_id: vendor.vendor_id,
+    user_id: vendor.user_id,
+    first_name: vendor.first_name,
+    last_name: vendor.last_name,
+    phone: vendor.phone,
+    province: vendor.province,
+    district: vendor.district,
+    municipality: vendor.municipality,
+    profile_image: vendor.profile_image || null,
+    is_verified: vendor.is_verified,
+    pan_image: vendor.pan_image || null,
+    license_image: vendor.license_image || null,
+  };
+};
+
+const getNameFromUser = (user) => {
+  if (user.role === 'FARMER') {
+    return {
+      firstName: user.farmer?.first_name || null,
+      lastName: user.farmer?.last_name || null,
+    };
+  }
+  if (user.role === 'VENDOR') {
+    return {
+      firstName: user.vendor?.first_name || null,
+      lastName: user.vendor?.last_name || null,
+    };
+  }
+  return {
+    firstName: user.buyer?.first_name || null,
+    lastName: user.buyer?.last_name || null,
+  };
+};
+
+const buildAuthUserPayload = (user) => {
+  const { firstName, lastName } = getNameFromUser(user);
+  return {
+    id: user.user_id,
+    first_name: firstName,
+    last_name: lastName,
+    email: user.email,
+    role: user.role,
+    farmer: user.role === 'VENDOR' ? mapVendorAsFarmer(user.vendor) : user.farmer || null,
+    vendor: user.vendor || null,
+    buyer: user.buyer || null,
+  };
+};
+
 export const register = async (req, res) => {
   try {
-  const {
-    email,
-    password,
-    role,
-    first_name,
-    last_name,    
-    phone,
-  } = req.body;
-  
-if (!email || !/^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/.test(email)) return res.status(400).json({ error: MSG_INVALID_EMAIL_FORMAT });
+    const {
+      email,
+      password,
+      role: requestedRole,
+      first_name,
+      last_name,
+      phone,
+      province,
+      district,
+      municipality,
+      pan_image,
+      license_image,
+    } = req.body;
 
-if (!password) return res.status(400).json({ error: MSG_PASSWORD_REQUIRED });
+    const role = requestedRole || 'BUYER';
 
-if (password.length < 6) return res.status(400).json({ error: MSG_PASSWORD_LENGTH });
+    if (!email || !/^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/.test(email)) return res.status(400).json({ error: MSG_INVALID_EMAIL_FORMAT });
+    if (!password) return res.status(400).json({ error: MSG_PASSWORD_REQUIRED });
+    if (password.length < 6) return res.status(400).json({ error: MSG_PASSWORD_LENGTH });
+    if (!first_name || !last_name) return res.status(400).json({ error: MSG_NAME_REQUIRED });
+    if (!phone) return res.status(400).json({ error: MSG_PHONE_REQUIRED });
+    if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: MSG_PHONE_LENGTH });
 
-if (!first_name || !last_name) return res.status(400).json({ error: MSG_NAME_REQUIRED });
+    if (!['BUYER', 'FARMER', 'VENDOR'].includes(role)) {
+      return res.status(400).json({ error: MSG_SIGNUP_FAILED });
+    }
+    if (role === 'ADMIN') return res.status(400).json({ error: MSG_SIGNUP_FAILED });
+    if (!isRoleSupportedByClient(role)) {
+      return res.status(500).json(buildRoleSyncError(role));
+    }
 
-if (!phone) return res.status(400).json({ error: MSG_PHONE_REQUIRED });
+    if (SELLER_ROLES.includes(role)) {
+      if (!province) return res.status(400).json({ error: MSG_MISSING_PROVINCE });
+      if (!district) return res.status(400).json({ error: MSG_MISSING_DISTRICT });
+    }
 
-if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: MSG_PHONE_LENGTH });
-
-
-  let province, district, municipality;
-  if (role === 'FARMER') {
-    province = req.body.province;
-    district = req.body.district;
-    municipality = req.body.municipality;
-    if (!province) return res.status(400).json({ error: MSG_MISSING_PROVINCE });
-    if (!district) return res.status(400).json({ error: MSG_MISSING_DISTRICT });
-  }
-
-  
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) return res.status(400).json({ error: MSG_EMAIL_EXISTS });
-
-    if (role == 'ADMIN') return res.status(400).json({ error: MSG_SIGNUP_FAILED });
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
@@ -80,7 +144,7 @@ if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: MSG_PHONE_LENG
       },
     });
 
-    if (role ==='BUYER') {
+    if (role === 'BUYER') {
       await prisma.buyer.create({
         data: {
           user_id: user.user_id,
@@ -106,11 +170,46 @@ if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: MSG_PHONE_LENG
       });
     }
 
+    if (role === 'VENDOR') {
+      await prisma.vendor.create({
+        data: {
+          user_id: user.user_id,
+          first_name,
+          last_name,
+          phone,
+          province,
+          district,
+          municipality: municipality || '',
+          pan_image: pan_image || null,
+          license_image: license_image || null,
+          is_verified: false,
+        },
+      });
+    }
+
+    const fullUser = await prisma.user.findUnique({
+      where: { user_id: user.user_id },
+      include: { farmer: true, vendor: true, buyer: true },
+    });
+
+    const token = jwt.sign(
+      { userId: fullUser.user_id, role: fullUser.role },
+      process.env.JWT_SECRET,
+      { expiresIn: '1d' }
+    );
+
     const { ipAddress, userAgent } = getRequestMetadata(req);
     await logAuth(user.user_id, LogActions.USER_REGISTER, ipAddress, userAgent, `New ${role} registered`);
 
-    res.status(201).json({ message: MSG_USER_CREATED, user: { id: user.user_id, email: user.email, role: user.role } });
+    res.status(201).json({
+      message: MSG_USER_CREATED,
+      token,
+      user: buildAuthUserPayload(fullUser),
+    });
   } catch (err) {
+    if (err?.message?.includes('Invalid value for argument `role`')) {
+      return res.status(500).json(buildRoleSyncError(req.body?.role || 'UNKNOWN'));
+    }
     res.status(500).json({ error: MSG_SIGNUP_FAILED, details: err.message });
   }
 };
@@ -122,6 +221,7 @@ export const login = async (req,res)=>{
       where:{email},
       include: {
         farmer: true,
+        vendor: true,
         buyer: true
       }
     });
@@ -142,9 +242,6 @@ export const login = async (req,res)=>{
       {expiresIn:'1d'}
     );
 
-    const firstName = user.role === 'FARMER' ? user.farmer?.first_name : user.buyer?.first_name;
-    const lastName = user.role === 'FARMER' ? user.farmer?.last_name : user.buyer?.last_name;
-
     const { ipAddress, userAgent } = getRequestMetadata(req);
     await logAuth(user.user_id, LogActions.USER_LOGIN, ipAddress, userAgent, 'User logged in successfully');
 
@@ -157,15 +254,7 @@ export const login = async (req,res)=>{
     })
     .json({
       token,
-      user: {
-        id: user.user_id,
-        first_name: firstName,
-        last_name: lastName,
-        email: user.email,
-        role: user.role,
-        farmer: user.farmer || null,
-        buyer: user.buyer || null,
-      }
+      user: buildAuthUserPayload(user),
     });
   } catch (err) {
     res.status(500).json({ error: MSG_LOGIN_FAILED, details: err.message });
@@ -186,7 +275,7 @@ async (req, accessToken, refreshToken, profile, done) => {
     if (existingOAuth) {
       const user = await prisma.user.findUnique({ 
         where: { user_id: existingOAuth.user_id },
-        include: { farmer: true, buyer: true }
+        include: { farmer: true, vendor: true, buyer: true }
       });
       if (isRegistrationFlow) {
         return done(null, { user, isNew: false, alreadyExists: true });
@@ -196,9 +285,12 @@ async (req, accessToken, refreshToken, profile, done) => {
       let intendedRole = 'BUYER';
       if (isRegistrationFlow) {
         intendedRole = req.query.state?.replace('register_', '') || 'BUYER';
-        const validRoles = ['BUYER', 'FARMER'];
+        const validRoles = ['BUYER', 'FARMER', 'VENDOR'];
         if (!validRoles.includes(intendedRole)) {
           return done(new Error('Invalid registration role'));
+        }
+        if (!isRoleSupportedByClient(intendedRole)) {
+          return done(new Error(buildRoleSyncError(intendedRole).details));
         }
         const newUser = await prisma.user.create({
           data: {
@@ -232,16 +324,22 @@ async (req, accessToken, refreshToken, profile, done) => {
 
 export const completeOAuthProfile = async (req, res) => {
   try {
-    const { user_id, role, first_name, last_name, phone, province, district, municipality } = req.body;
+    const { user_id, role, first_name, last_name, phone, province, district, municipality, pan_image, license_image } = req.body;
+
+    if (!isRoleSupportedByClient(role)) {
+      return res.status(500).json(buildRoleSyncError(role || 'UNKNOWN'));
+    }
 
     if (!first_name || !last_name) return res.status(400).json({ error: MSG_NAME_REQUIRED });
     if (!phone) return res.status(400).json({ error: MSG_PHONE_REQUIRED });
     if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: MSG_PHONE_LENGTH });
 
-    if (role === 'FARMER') {
+    if (SELLER_ROLES.includes(role)) {
       if (!province) return res.status(400).json({ error: MSG_MISSING_PROVINCE });
       if (!district) return res.status(400).json({ error: MSG_MISSING_DISTRICT });
+    }
 
+    if (role === 'FARMER') {
       await prisma.farmer.create({
         data: {
           user_id,
@@ -251,6 +349,21 @@ export const completeOAuthProfile = async (req, res) => {
           province,
           district,
           municipality: municipality || '',
+        },
+      });
+    } else if (role === 'VENDOR') {
+      await prisma.vendor.create({
+        data: {
+          user_id,
+          first_name,
+          last_name,
+          phone,
+          province,
+          district,
+          municipality: municipality || '',
+          pan_image: pan_image || null,
+          license_image: license_image || null,
+          is_verified: false,
         },
       });
     } else {
@@ -266,7 +379,7 @@ export const completeOAuthProfile = async (req, res) => {
 
     const user = await prisma.user.findUnique({ 
       where: { user_id },
-      include: { farmer: true, buyer: true }
+      include: { farmer: true, vendor: true, buyer: true }
     });
 
     const token = jwt.sign(
@@ -278,8 +391,11 @@ export const completeOAuthProfile = async (req, res) => {
     const { ipAddress, userAgent } = getRequestMetadata(req);
     await logAuth(user_id, LogActions.PROFILE_UPDATE, ipAddress, userAgent, 'OAuth profile completed');
 
-    res.status(200).json({ token, user, message: MSG_PROFILE_COMPLETED });
+    res.status(200).json({ token, user: buildAuthUserPayload(user), message: MSG_PROFILE_COMPLETED });
   } catch (err) {
+    if (err?.message?.includes('Invalid value for argument `role`')) {
+      return res.status(500).json(buildRoleSyncError(req.body?.role || 'UNKNOWN'));
+    }
     res.status(500).json({ error: MSG_FAILED_TO_COMPLETE_PROFILE, details: err.message });
   }
 };
@@ -349,6 +465,7 @@ export const getCurrentUser = async (req, res) => {
       where: { user_id: userId },
       include: { 
         farmer: true, 
+        vendor: true,
         buyer: true 
       }
     });
@@ -357,19 +474,8 @@ export const getCurrentUser = async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const firstName = user.role === 'FARMER' ? user.farmer?.first_name : user.buyer?.first_name;
-    const lastName = user.role === 'FARMER' ? user.farmer?.last_name : user.buyer?.last_name;
-
     res.status(200).json({ 
-      user: {
-        id: user.user_id,
-        first_name: firstName,
-        last_name: lastName,
-        email: user.email,
-        role: user.role,
-        farmer: user.farmer || null,
-        buyer: user.buyer || null,
-      }
+      user: buildAuthUserPayload(user),
     });
   } catch (err) {
     console.error('getCurrentUser error:', err);
@@ -390,6 +496,7 @@ export const forgotPassword = async (req, res) => {
       where: { email },
       include: {
         farmer: true,
+        vendor: true,
         buyer: true,
       },
     });
@@ -424,6 +531,8 @@ export const forgotPassword = async (req, res) => {
 
     const userName = user.farmer
       ? `${user.farmer.first_name} ${user.farmer.last_name}`
+      : user.vendor
+      ? `${user.vendor.first_name} ${user.vendor.last_name}`
       : user.buyer
       ? `${user.buyer.first_name} ${user.buyer.last_name}`
       : 'User';
@@ -525,6 +634,7 @@ export const resetPassword = async (req, res) => {
       where: { email },
       include: {
         farmer: true,
+        vendor: true,
         buyer: true,
       },
     });
@@ -568,6 +678,8 @@ export const resetPassword = async (req, res) => {
 
     const userName = user.farmer
       ? `${user.farmer.first_name} ${user.farmer.last_name}`
+      : user.vendor
+      ? `${user.vendor.first_name} ${user.vendor.last_name}`
       : user.buyer
       ? `${user.buyer.first_name} ${user.buyer.last_name}`
       : 'User';
@@ -589,7 +701,7 @@ export const resetPassword = async (req, res) => {
 export const updateProfile = async (req, res) => {
   try {
     const userId = req.userId;
-    const { first_name, last_name, phone, address, city } = req.body;
+    const { first_name, last_name, phone, address, city, province, district, municipality, pan_image, license_image } = req.body;
 
     if (!userId) {
       return res.status(401).json({ error: 'Unauthorized' });
@@ -597,7 +709,7 @@ export const updateProfile = async (req, res) => {
 
     const user = await prisma.user.findUnique({
       where: { user_id: userId },
-      include: { farmer: true, buyer: true },
+      include: { farmer: true, vendor: true, buyer: true },
     });
 
     if (!user) {
@@ -618,7 +730,16 @@ export const updateProfile = async (req, res) => {
       profile_image = result.secure_url;
     }
 
-    const updateData = {
+    const sellerData = {
+      first_name,
+      last_name,
+      phone,
+      province,
+      district,
+      municipality,
+    };
+
+    const buyerData = {
       first_name,
       last_name,
       phone,
@@ -627,37 +748,39 @@ export const updateProfile = async (req, res) => {
     };
 
     if (profile_image) {
-      updateData.profile_image = profile_image;
+      sellerData.profile_image = profile_image;
+      buyerData.profile_image = profile_image;
     }
 
     if (user.role === 'FARMER' && user.farmer) {
       await prisma.farmer.update({
         where: { farmer_id: user.farmer.farmer_id },
-        data: updateData,
+        data: sellerData,
+      });
+    } else if (user.role === 'VENDOR' && user.vendor) {
+      await prisma.vendor.update({
+        where: { vendor_id: user.vendor.vendor_id },
+        data: {
+          ...sellerData,
+          pan_image: pan_image || user.vendor.pan_image,
+          license_image: license_image || user.vendor.license_image,
+        },
       });
     } else if (user.role === 'BUYER' && user.buyer) {
       await prisma.buyer.update({
         where: { buyer_id: user.buyer.buyer_id },
-        data: updateData,
+        data: buyerData,
       });
     }
 
     const updatedUser = await prisma.user.findUnique({
       where: { user_id: userId },
-      include: { farmer: true, buyer: true },
+      include: { farmer: true, vendor: true, buyer: true },
     });
 
     return res.status(200).json({
       message: 'Profile updated successfully',
-      user: {
-        id: updatedUser.user_id,
-        email: updatedUser.email,
-        role: updatedUser.role,
-        first_name: updatedUser.role === 'FARMER' ? updatedUser.farmer?.first_name : updatedUser.buyer?.first_name,
-        last_name: updatedUser.role === 'FARMER' ? updatedUser.farmer?.last_name : updatedUser.buyer?.last_name,
-        farmer: updatedUser.farmer || null,
-        buyer: updatedUser.buyer || null,
-      },
+      user: buildAuthUserPayload(updatedUser),
     });
   } catch (error) {
     console.error('Update profile error:', error);
