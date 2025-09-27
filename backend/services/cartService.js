@@ -13,7 +13,14 @@ export const getCartWithItems = async (cart_id) => {
     where: { cart_id },
     include: {
       cart_items: {
-        include: { product: true },
+        include: {
+          product: {
+            include: {
+              farmer: true,
+              vendor: true,
+            },
+          },
+        },
       },
       user: true,
     },
@@ -54,7 +61,14 @@ export const calculateCartTotal = async (cart_id) => {
     where: { cart_id },
     include: {
       cart_items: {
-        include: { product: true },
+        include: {
+          product: {
+            include: {
+              farmer: true,
+              vendor: true,
+            },
+          },
+        },
       },
     },
   });
