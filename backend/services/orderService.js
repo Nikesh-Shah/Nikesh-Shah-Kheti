@@ -5,7 +5,7 @@ export const createOrderFromCart = async (user_id, delivery_address) => {
     where: { user_id },
     include: {
       cart_items: {
-        include: { product: { include: { farmer: true } } },
+        include: { product: { include: { farmer: true, vendor: true } } },
       },
     },
   });
@@ -24,6 +24,7 @@ export const createOrderFromCart = async (user_id, delivery_address) => {
     order_items.push({
       product_id: item.product_id,
       farmer_id: item.product.farmer_id,
+      vendor_id: item.product.vendor_id,
       quantity: item.quantity,
       unit_price: item.product.price,
       line_total,
@@ -41,7 +42,7 @@ export const createOrderFromCart = async (user_id, delivery_address) => {
       },
     },
     include: {
-      order_items: { include: { product: true, farmer: true } },
+      order_items: { include: { product: true, farmer: true, vendor: true } },
       user: true,
     },
   });
@@ -55,7 +56,7 @@ export const createOrderFromCart = async (user_id, delivery_address) => {
 
 export const getOrdersByFarmer = async (farmer_id) => {
   return await prisma.orderItem.findMany({
-    where: { farmer_id },
+    where: { OR: [{ farmer_id }, { vendor_id: farmer_id }] },
     include: {
       order: { include: { user: true } },
       product: true,
@@ -82,6 +83,7 @@ export const getOrderDetails = async (order_id) => {
         include: {
           product: { include: { category: true } },
           farmer: true,
+          vendor: true,
         },
       },
       user: true,
