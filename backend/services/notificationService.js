@@ -43,6 +43,26 @@ export const notifyFarmerNewOrder = async (farmerId, order, buyerName) => {
   );
 };
 
+export const notifyVendorNewOrder = async (vendorId, order, buyerName) => {
+  const vendor = await prisma.vendor.findUnique({
+    where: { vendor_id: vendorId },
+    select: { user_id: true },
+  });
+  if (!vendor) return;
+
+  return createNotification(
+    vendor.user_id,
+    'order',
+    'New Order Received!',
+    `${buyerName} placed an order for रू ${order.total_amount.toLocaleString()}`,
+    {
+      orderId: order.order_id,
+      amount: order.total_amount,
+      buyerName,
+    }
+  );
+};
+
 export const notifyBuyerOrderStatus = async (buyerId, order, status) => {
   const statusMessages = {
     CONFIRMED: 'Your order has been confirmed',
