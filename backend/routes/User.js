@@ -1,6 +1,6 @@
 import express from 'express';
-import { getAllUsers, getUserById, updateUser, deleteUser, getFarmerByUserId, updateFarmer } from '../controller/User.js';
-import { authenticate } from '../middleware/authMiddleware.js';
+import { getAllUsers, getUserById, updateUser, deleteUser, getFarmerByUserId, updateFarmer, verifyVendor } from '../controller/User.js';
+import { authenticate, authorize } from '../middleware/authMiddleware.js';
 import { upload } from '../middleware/uploadMiddleware.js';
 
 const router = express.Router();
@@ -17,6 +17,16 @@ router.delete('/:id', deleteUser);
 
 router.get('/farmer/:userId', getFarmerByUserId);
 
-router.put('/farmers/:farmerId', upload.single('profile_image'), updateFarmer);
+router.put(
+  '/farmers/:farmerId',
+  upload.fields([
+    { name: 'profile_image', maxCount: 1 },
+    { name: 'pan_image', maxCount: 1 },
+    { name: 'license_image', maxCount: 1 },
+  ]),
+  updateFarmer
+);
+
+router.put('/vendors/:userId/verify', authorize(['ADMIN']), verifyVendor);
 
 export default router;
