@@ -115,3 +115,29 @@ export const notifyPaymentStatus = async (userId, payment, status) => {
     }
   );
 };
+
+export const notifyAdminsVendorRegistered = async (vendorUser) => {
+  const admins = await prisma.user.findMany({
+    where: { role: 'ADMIN' },
+    select: { user_id: true },
+  });
+
+  if (!admins.length) return;
+
+  const vendorName = `${vendorUser?.first_name || ''} ${vendorUser?.last_name || ''}`.trim() || vendorUser?.email || 'A vendor';
+
+  await Promise.all(
+    admins.map((admin) =>
+      createNotification(
+        admin.user_id,
+        'VENDOR_REGISTRATION',
+        'New Vendor Registration',
+        `${vendorName} registered as a vendor and is waiting for approval.`,
+        {
+          vendorUserId: vendorUser?.user_id,
+          role: 'VENDOR',
+        }
+      )
+    )
+  );
+};
