@@ -21,6 +21,8 @@ const Home = () => {
     if (isAuthenticated && user) {
       if (user.role === 'FARMER') {
         navigate('/farmer/dashboard', { replace: true })
+      } else if (user.role === 'VENDOR') {
+        navigate('/vendor/dashboard', { replace: true })
       } else if (user.role === 'ADMIN') {
         navigate('/admin/dashboard', { replace: true })
       }
