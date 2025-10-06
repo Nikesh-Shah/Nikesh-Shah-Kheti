@@ -177,7 +177,7 @@ const Register = () => {
         phone,
       };
 
-      if (role === "FARMER") {
+      if (role === "FARMER" || role === "VENDOR") {
         registrationData.province = province;
         registrationData.district = district;
         registrationData.municipality = municipality;
@@ -205,6 +205,9 @@ const Register = () => {
       setTimeout(() => {
         switch (result.user.role) {
           case 'FARMER':
+            navigate('/login');
+            break;
+          case 'VENDOR':
             navigate('/login');
             break;
           case 'BUYER':
@@ -383,8 +386,8 @@ const Register = () => {
 
                 {/* Role Selection */}
                 <div className="space-y-2">
-                  <Label>Do you want to register as a Farmer or Consumer?</Label>
-                  <div className="grid grid-cols-2 gap-3">
+                  <Label>Do you want to register as a Farmer, Vendor, or Consumer?</Label>
+                  <div className="grid grid-cols-3 gap-3">
                     <button
                       type="button"
                       onClick={() => setRole("BUYER")}
@@ -406,6 +409,17 @@ const Register = () => {
                       }`}
                     >
                       Farmer
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRole("VENDOR")}
+                      className={`py-2.5 px-4 rounded-lg border-2 transition-all font-medium ${
+                        role === "VENDOR"
+                          ? "border-primary bg-primary text-white"
+                          : "border-border hover:border-primary/50"
+                      }`}
+                    >
+                      Vendor
                     </button>
                   </div>
                 </div>
@@ -519,8 +533,8 @@ const Register = () => {
               </form>
             )}
 
-            {/* Step 2: Personal Details for Farmers */}
-            {step === 2 && role === "FARMER" && (
+            {/* Step 2: Personal Details for Sellers */}
+            {step === 2 && role !== "BUYER" && (
               <form onSubmit={handleStep2Submit} className="space-y-5">
                 {/* Error Message */}
                 {(validationError || error) && (
@@ -584,8 +598,8 @@ const Register = () => {
                   </div>
                 </div>
 
-                {/* Farmer-specific fields */}
-                {role === "FARMER" && (
+                {/* Seller-specific fields */}
+                {role !== "BUYER" && (
                   <>
                     <div className="space-y-2">
                       <Label htmlFor="province" className="font-medium">Province</Label>
