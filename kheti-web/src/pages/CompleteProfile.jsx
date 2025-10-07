@@ -53,6 +53,7 @@ const CompleteProfile = () => {
   const [completeProfile, { isLoading, error }] = useCompleteOAuthProfileMutation();
   const [validationError, setValidationError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const isSellerRole = role === "FARMER" || role === "VENDOR";
 
   // Get available districts based on selected province
   const availableDistricts = useMemo(() => {
@@ -128,7 +129,7 @@ const CompleteProfile = () => {
         phone,
       };
 
-      if (role === "FARMER") {
+      if (isSellerRole) {
         profileData.province = province;
         profileData.district = district;
         profileData.municipality = municipality;
@@ -155,6 +156,8 @@ const CompleteProfile = () => {
       setTimeout(() => {
         if (role === 'FARMER') {
           navigate('/farmer/dashboard');
+        } else if (role === 'VENDOR') {
+          navigate('/vendor/dashboard');
         } else {
           navigate('/');
         }
@@ -179,6 +182,8 @@ const CompleteProfile = () => {
             <CardDescription>
               {role === 'FARMER' 
                 ? 'Fill in your details to complete farmer registration'
+                : role === 'VENDOR'
+                ? 'Fill in your details to complete vendor registration'
                 : 'Fill in your details to complete registration'}
             </CardDescription>
           </CardHeader>
@@ -262,7 +267,7 @@ const CompleteProfile = () => {
               </div>
 
               {/* Farmer-specific fields */}
-              {role === "FARMER" && (
+              {isSellerRole && (
                 <>
                   <div className="space-y-2">
                     <Label htmlFor="province" className="font-medium">Province</Label>
