@@ -19,6 +19,8 @@ const NotFound = () => {
       navigate("/admin/dashboard");
     } else if (user.role === "FARMER") {
       navigate("/farmer/dashboard");
+    } else if (user.role === "VENDOR") {
+      navigate("/vendor/dashboard");
     } else if (user.role === "BUYER") {
       navigate("/marketplace");
     } else {
