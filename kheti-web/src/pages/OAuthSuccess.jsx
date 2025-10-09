@@ -53,6 +53,8 @@ const OAuthSuccess = () => {
               setTimeout(() => {
                 if (data.user.role === 'FARMER') {
                   navigate('/farmer/dashboard');
+                } else if (data.user.role === 'VENDOR') {
+                  navigate('/vendor/dashboard');
                 } else if (data.user.role === 'BUYER') {
                   navigate('/marketplace');
                 } else if (data.user.role === 'ADMIN') {
@@ -74,6 +76,8 @@ const OAuthSuccess = () => {
               setTimeout(() => {
                 if (payload.role === 'FARMER') {
                   navigate('/farmer/dashboard');
+                } else if (payload.role === 'VENDOR') {
+                  navigate('/vendor/dashboard');
                 } else if (payload.role === 'BUYER') {
                   navigate('/marketplace');
                 } else if (payload.role === 'ADMIN') {
@@ -98,6 +102,8 @@ const OAuthSuccess = () => {
             setTimeout(() => {
               if (payload.role === 'FARMER') {
                 navigate('/farmer/dashboard');
+              } else if (payload.role === 'VENDOR') {
+                navigate('/vendor/dashboard');
               } else if (payload.role === 'BUYER') {
                 navigate('/marketplace');
               } else if (payload.role === 'ADMIN') {
