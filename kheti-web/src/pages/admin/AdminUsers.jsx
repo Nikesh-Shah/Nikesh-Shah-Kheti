@@ -47,9 +47,10 @@ import {
   Package,
   ShoppingCart,
   User,
+  Store,
 } from "lucide-react";
 import { useState, useMemo } from "react";
-import { useGetAllUsersQuery, useDeleteUserMutation } from "@/store/api/userApi";
+import { useGetAllUsersQuery, useDeleteUserMutation, useVerifyVendorMutation } from "@/store/api/userApi";
 import { useGetAllProductsQuery } from "@/store/api/productApi";
 import { useGetAllOrdersQuery } from "@/store/api/orderApi";
 import { toast } from "sonner";
@@ -61,12 +62,14 @@ export default function AdminUsers() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
+  const [verifyingUserId, setVerifyingUserId] = useState(null);
 
   // API hooks
   const { data: usersData, isLoading: usersLoading } = useGetAllUsersQuery();
   const { data: productsData } = useGetAllProductsQuery();
   const { data: ordersData } = useGetAllOrdersQuery();
   const [deleteUser] = useDeleteUserMutation();
+  const [verifyVendor] = useVerifyVendorMutation();
 
   const users = useMemo(() => usersData || [], [usersData]);
   const products = useMemo(() => productsData || [], [productsData]);
@@ -75,18 +78,20 @@ export default function AdminUsers() {
   // Calculate stats
   const stats = useMemo(() => {
     const farmers = users.filter(u => u.role === 'FARMER');
+    const vendors = users.filter(u => u.role === 'VENDOR');
     const buyers = users.filter(u => u.role === 'BUYER');
-    const totalUsers = farmers.length + buyers.length;
+    const totalUsers = farmers.length + vendors.length + buyers.length;
     
     // Pending approval could be users with incomplete profiles or recently joined
     const recentUsers = users.filter(u => {
-      const joinedRecently = (Date.now() - new Date(u.createdAt).getTime()) < 7 * 24 * 60 * 60 * 1000; // 7 days
+      const joinedRecently = (Date.now() - new Date(u.created_at || u.createdAt).getTime()) < 7 * 24 * 60 * 60 * 1000; // 7 days
       return joinedRecently && u.role !== 'ADMIN';
     });
 
     return {
       totalUsers,
       farmers: farmers.length,
+      vendors: vendors.length,
       buyers: buyers.length,
       pendingApproval: recentUsers.length,
     };
@@ -97,7 +102,7 @@ export default function AdminUsers() {
     return users
       .filter(u => u.role !== 'ADMIN') // Don't show admin users
       .map(user => {
-        const userProducts = products.filter(p => p.farmer_id === user.user_id);
+        const userProducts = products.filter(p => p.farmer?.user_id === user.user_id);
         const userOrders = orders.filter(o => o.user_id === user.user_id);
         
         const timeDiff = Date.now() - new Date(user.updated_at || user.created_at).getTime();
@@ -107,15 +112,17 @@ export default function AdminUsers() {
           ? `${Math.floor(timeDiff / 3600000)} hours ago`
           : `${Math.floor(timeDiff / 86400000)} days ago`;
 
-        // Determine status based on activity
+        // Determine status based on role/activity
         const isRecent = (Date.now() - new Date(user.created_at).getTime()) < 7 * 24 * 60 * 60 * 1000;
-        const status = isRecent ? 'pending' : 'active';
+        const status = user.role === 'VENDOR'
+          ? (user.vendor?.is_verified ? 'active' : 'pending')
+          : (isRecent ? 'pending' : 'active');
 
         const fullName = user.first_name && user.last_name 
           ? `${user.first_name} ${user.last_name}` 
           : 'N/A';
 
-        const profile = user.farmer || user.buyer || {};
+        const profile = user.farmer || user.vendor || user.buyer || {};
 
         return {
           id: user.user_id,
@@ -123,6 +130,7 @@ export default function AdminUsers() {
           email: user.email,
           role: user.role.toLowerCase(),
           status,
+          isVerified: user.role === 'VENDOR' ? Boolean(user.vendor?.is_verified) : null,
           farms: userProducts.length,
           orders: userOrders.length,
           joinDate: new Date(user.created_at).toLocaleDateString('en-GB'),
@@ -205,6 +213,19 @@ export default function AdminUsers() {
     }
   };
 
+  const handleVerifyVendor = async (userId) => {
+    setVerifyingUserId(userId);
+    try {
+      await verifyVendor(userId).unwrap();
+      toast.success("Vendor verified successfully");
+    } catch (error) {
+      console.error("Failed to verify vendor:", error);
+      toast.error(error?.data?.message || "Failed to verify vendor");
+    } finally {
+      setVerifyingUserId(null);
+    }
+  };
+
   if (usersLoading) {
     return (
       <AdminDashboardLayout>
@@ -224,12 +245,12 @@ export default function AdminUsers() {
         <div>
           <h1 className="text-3xl font-bold text-foreground">User Management</h1>
           <p className="text-muted-foreground">
-            Manage farmers, buyers, and their accounts
+            Manage farmers, vendors, buyers, and their accounts
           </p>
         </div>
 
         {/* Stats */}
-        <div className="grid gap-4 md:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-5">
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-4">
@@ -252,6 +273,19 @@ export default function AdminUsers() {
                 <div>
                   <p className="text-sm text-muted-foreground">Farmers</p>
                   <p className="text-2xl font-bold">{stats.farmers.toLocaleString()}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-lg bg-primary/10">
+                  <Store className="h-6 w-6 text-primary" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Vendors</p>
+                  <p className="text-2xl font-bold">{stats.vendors.toLocaleString()}</p>
                 </div>
               </div>
             </CardContent>
@@ -311,12 +345,15 @@ export default function AdminUsers() {
                 <TabsTrigger value="farmer">
                   Farmers ({filterUsers("farmer").length})
                 </TabsTrigger>
+                <TabsTrigger value="vendor">
+                  Vendors ({filterUsers("vendor").length})
+                </TabsTrigger>
                 <TabsTrigger value="buyer">
                   Buyers ({filterUsers("buyer").length})
                 </TabsTrigger>
               </TabsList>
 
-              {["all", "farmer", "buyer"].map((tab) => (
+              {["all", "farmer", "vendor", "buyer"].map((tab) => (
                 <TabsContent key={tab} value={tab}>
                   {filterUsers(tab === "all" ? undefined : tab).length > 0 ? (
                     <Table>
@@ -350,6 +387,8 @@ export default function AdminUsers() {
                                 <Badge variant="outline" className="capitalize">
                                   {user.role === "farmer" ? (
                                     <Tractor className="mr-1 h-3 w-3" />
+                                  ) : user.role === "vendor" ? (
+                                    <Store className="mr-1 h-3 w-3" />
                                   ) : (
                                     <ShoppingBag className="mr-1 h-3 w-3" />
                                   )}
@@ -365,9 +404,7 @@ export default function AdminUsers() {
                                 </Badge>
                               </TableCell>
                               <TableCell>
-                                {user.role === "farmer"
-                                  ? user.farms
-                                  : user.orders}
+                                {user.role === "buyer" ? user.orders : user.farms}
                               </TableCell>
                               <TableCell className="text-sm text-muted-foreground">
                                 {user.location}
@@ -388,6 +425,19 @@ export default function AdminUsers() {
                                       <Eye className="mr-2 h-4 w-4" />
                                       View Details
                                     </DropdownMenuItem>
+                                    {user.role === "vendor" && !user.isVerified && (
+                                      <DropdownMenuItem
+                                        onClick={() => handleVerifyVendor(user.id)}
+                                        disabled={verifyingUserId === user.id}
+                                      >
+                                        {verifyingUserId === user.id ? (
+                                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        ) : (
+                                          <CheckCircle className="mr-2 h-4 w-4" />
+                                        )}
+                                        Verify Vendor
+                                      </DropdownMenuItem>
+                                    )}
                                     <DropdownMenuItem
                                       className="text-destructive"
                                       onClick={() => openDeleteDialog(user.id, user.name)}
@@ -437,12 +487,21 @@ export default function AdminUsers() {
               {/* Role & Status */}
               <div className="flex items-center gap-3">
                 <Badge variant="outline" className="capitalize gap-1">
-                  {selectedUser.role === 'farmer' ? <Tractor className="h-3 w-3" /> : <ShoppingBag className="h-3 w-3" />}
+                  {selectedUser.role === 'farmer'
+                    ? <Tractor className="h-3 w-3" />
+                    : selectedUser.role === 'vendor'
+                    ? <Store className="h-3 w-3" />
+                    : <ShoppingBag className="h-3 w-3" />}
                   {selectedUser.role}
                 </Badge>
                 <Badge variant={selectedUser.status === 'active' ? 'default' : 'secondary'} className="capitalize">
                   {selectedUser.status}
                 </Badge>
+                {selectedUser.role === 'vendor' && (
+                  <Badge variant={selectedUser.isVerified ? 'default' : 'secondary'}>
+                    {selectedUser.isVerified ? 'Verified' : 'Pending Verification'}
+                  </Badge>
+                )}
               </div>
 
               {/* Info Grid */}
@@ -461,7 +520,7 @@ export default function AdminUsers() {
                     <p className="text-sm font-medium">{selectedUser.location}</p>
                   </div>
                 </div>
-                {selectedUser.role === 'farmer' && (
+                {(selectedUser.role === 'farmer' || selectedUser.role === 'vendor') && (
                   <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/50">
                     <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
                     <div>
@@ -498,17 +557,17 @@ export default function AdminUsers() {
               {/* Activity Stats */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex items-center gap-3 p-3 rounded-lg border border-border">
-                  {selectedUser.role === 'farmer' ? (
-                    <Package className="h-5 w-5 text-primary" />
-                  ) : (
+                  {selectedUser.role === 'buyer' ? (
                     <ShoppingCart className="h-5 w-5 text-primary" />
+                  ) : (
+                    <Package className="h-5 w-5 text-primary" />
                   )}
                   <div>
                     <p className="text-xs text-muted-foreground">
-                      {selectedUser.role === 'farmer' ? 'Products Listed' : 'Orders Placed'}
+                      {selectedUser.role === 'buyer' ? 'Orders Placed' : 'Products Listed'}
                     </p>
                     <p className="text-xl font-bold">
-                      {selectedUser.role === 'farmer' ? selectedUser.farms : selectedUser.orders}
+                      {selectedUser.role === 'buyer' ? selectedUser.orders : selectedUser.farms}
                     </p>
                   </div>
                 </div>
@@ -544,7 +603,7 @@ export default function AdminUsers() {
                 <li>User account and profile</li>
                 <li>All associated data</li>
                 <li>Order history</li>
-                <li>Products (if farmer)</li>
+                <li>Products (if seller)</li>
               </ul>
             </DialogDescription>
           </DialogHeader>
