@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
@@ -30,9 +31,13 @@ import { setCredentials } from "@/store/slices/authSlice";
 const FarmerProfile = () => {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
+  const isVendor = user?.role === "VENDOR";
+  const isVendorVerified = Boolean(user?.vendor?.is_verified ?? user?.farmer?.is_verified);
   const [isEditing, setIsEditing] = useState(false);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
+  const [panImageFile, setPanImageFile] = useState(null);
+  const [licenseImageFile, setLicenseImageFile] = useState(null);
   const [editData, setEditData] = useState({
     firstName: "",
     lastName: "",
@@ -57,19 +62,25 @@ const FarmerProfile = () => {
   // Profile data from current user + farmer data
   const profileData = useMemo(() => {
     if (!user) return null;
-    
+
+    const seller = isVendor
+      ? user.vendor || user.farmer || farmerData || {}
+      : user.farmer || farmerData || {};
+
     return {
-      firstName: user.farmer?.first_name || farmerData?.first_name || "",
-      lastName: user.farmer?.last_name || farmerData?.last_name || "",
+      firstName: seller.first_name || "",
+      lastName: seller.last_name || "",
       email: user.email || "",
-      phone: user.farmer?.phone || farmerData?.phone || "",
-      province: user.farmer?.province || farmerData?.province || "",
-      district: user.farmer?.district || farmerData?.district || "",
-      municipality: user.farmer?.municipality || farmerData?.municipality || "",
-      profileImage: user.farmer?.profile_image || farmerData?.profile_image || "",
+      phone: seller.phone || "",
+      province: seller.province || "",
+      district: seller.district || "",
+      municipality: seller.municipality || "",
+      profileImage: seller.profile_image || "",
+      panImage: seller.pan_image || null,
+      licenseImage: seller.license_image || null,
       joinedDate: (user.created_at || farmerData?.created_at) ? new Date(user.created_at || farmerData?.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : "",
     };
-  }, [user, farmerData]);
+  }, [user, farmerData, isVendor]);
 
   // Initialize edit data when profile data loads
   useEffect(() => {
@@ -140,12 +151,24 @@ const FarmerProfile = () => {
     }
   };
 
+  const handleDocumentChange = (setter) => (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("File too large", {
+        description: "Please select an image smaller than 5MB.",
+      });
+      return;
+    }
+    setter(file);
+  };
+
   const handleSave = async () => {
-    const farmerId = user?.farmer?.farmer_id || farmerData?.farmer_id;
-    
-    if (!farmerId) {
+    const profileId = user?.farmer?.farmer_id || user?.vendor?.vendor_id || farmerData?.farmer_id || farmerData?.vendor_id;
+
+    if (!profileId) {
       toast.error("Error", {
-        description: "Farmer profile not found.",
+        description: "Profile not found.",
       });
       return;
     }
@@ -162,26 +185,52 @@ const FarmerProfile = () => {
       if (imageFile) {
         formData.append('profile_image', imageFile);
       }
+      if (isVendor && panImageFile) {
+        formData.append('pan_image', panImageFile);
+      }
+      if (isVendor && licenseImageFile) {
+        formData.append('license_image', licenseImageFile);
+      }
 
       const result = await updateFarmer({
-        farmerId: farmerId,
+        farmerId: profileId,
         formData,
       }).unwrap();
 
-      // Update local auth state with new farmer data
-      dispatch(setCredentials({
-        user: {
-          ...user,
-          farmer: {
-            ...user.farmer,
+      const updatedFarmer = {
+        ...user.farmer,
+        first_name: editData.firstName,
+        last_name: editData.lastName,
+        phone: editData.phone,
+        province: editData.province,
+        district: editData.district,
+        municipality: editData.municipality,
+        profile_image: result.data?.profile_image || user?.farmer?.profile_image,
+        pan_image: isVendor ? (result.data?.pan_image || user?.farmer?.pan_image || null) : user?.farmer?.pan_image,
+        license_image: isVendor ? (result.data?.license_image || user?.farmer?.license_image || null) : user?.farmer?.license_image,
+      };
+
+      const updatedVendor = isVendor
+        ? {
+            ...(user.vendor || {}),
             first_name: editData.firstName,
             last_name: editData.lastName,
             phone: editData.phone,
             province: editData.province,
             district: editData.district,
             municipality: editData.municipality,
-            profile_image: result.data?.profile_image || user.farmer.profile_image,
+            profile_image: result.data?.profile_image || user?.vendor?.profile_image,
+            pan_image: result.data?.pan_image || user?.vendor?.pan_image || null,
+            license_image: result.data?.license_image || user?.vendor?.license_image || null,
+            is_verified: user?.vendor?.is_verified ?? user?.farmer?.is_verified ?? false,
           }
+        : user?.vendor;
+
+      dispatch(setCredentials({
+        user: {
+          ...user,
+          farmer: updatedFarmer,
+          vendor: updatedVendor,
         },
         token: localStorage.getItem("token"),
       }));
@@ -189,6 +238,8 @@ const FarmerProfile = () => {
       setIsEditing(false);
       setImageFile(null);
       setImagePreview(null);
+      setPanImageFile(null);
+      setLicenseImageFile(null);
       toast.success("Profile Updated", {
         description: "Your profile has been updated successfully.",
       });
@@ -224,6 +275,8 @@ const FarmerProfile = () => {
     
     setImageFile(null);
     setImagePreview(null);
+    setPanImageFile(null);
+    setLicenseImageFile(null);
     setIsEditing(false);
   };
 
@@ -252,15 +305,15 @@ const FarmerProfile = () => {
 
   return (
     <FarmerDashboardLayout>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">My Profile</h1>
-            <p className="text-muted-foreground">Manage your personal information</p>
-          </div>
-          {!isEditing ? (
-            <Button onClick={() => setIsEditing(true)} className="gap-2">
+        <div className="space-y-6">
+          {/* Header */}
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">{isVendor ? "Vendor Profile" : "My Profile"}</h1>
+              <p className="text-muted-foreground">Manage your personal information</p>
+            </div>
+            {!isEditing ? (
+              <Button onClick={() => setIsEditing(true)} className="gap-2">
               <Edit2 className="h-4 w-4" />
               Edit Profile
             </Button>
@@ -330,7 +383,12 @@ const FarmerProfile = () => {
                 <h2 className="mt-4 text-xl font-semibold text-foreground">
                   {profileData.firstName} {profileData.lastName}
                 </h2>
-                <p className="text-sm text-primary font-medium">Farmer</p>
+                <p className="text-sm text-primary font-medium">{isVendor ? "Vendor" : "Farmer"}</p>
+                {isVendor && (
+                  <Badge variant={isVendorVerified ? "default" : "secondary"} className="mt-2">
+                    {isVendorVerified ? "Verified" : "Pending Verification"}
+                  </Badge>
+                )}
                 <p className="text-sm text-muted-foreground mt-1">{profileData.email}</p>
                 
                 <Separator className="my-4 w-full" />
@@ -355,7 +413,11 @@ const FarmerProfile = () => {
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle>Personal Information</CardTitle>
-              <CardDescription>Update your personal details here</CardDescription>
+              <CardDescription>
+                {isVendor
+                  ? "Update your vendor profile and verification documents"
+                  : "Update your personal details here"}
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {/* Name Fields */}
@@ -511,6 +573,71 @@ const FarmerProfile = () => {
                   </div>
                 </div>
               </div>
+
+              {isVendor && (
+                <>
+                  <Separator />
+                  <div className="space-y-4">
+                    <h3 className="text-sm font-medium text-foreground">Verification Documents</h3>
+                    {!isVendorVerified && (
+                      <p className="text-xs text-muted-foreground">
+                        Upload PAN and license images to complete your vendor verification profile.
+                      </p>
+                    )}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="panImage">PAN Image</Label>
+                        {isEditing ? (
+                          <Input
+                            id="panImage"
+                            type="file"
+                            accept="image/*"
+                            onChange={handleDocumentChange(setPanImageFile)}
+                            disabled={isUpdating}
+                          />
+                        ) : (
+                          <Input value={profileData.panImage ? "Uploaded" : "Not uploaded"} disabled />
+                        )}
+                        {profileData.panImage && (
+                          <a
+                            href={profileData.panImage}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs text-primary hover:underline"
+                          >
+                            View current PAN image
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="licenseImage">License Image</Label>
+                        {isEditing ? (
+                          <Input
+                            id="licenseImage"
+                            type="file"
+                            accept="image/*"
+                            onChange={handleDocumentChange(setLicenseImageFile)}
+                            disabled={isUpdating}
+                          />
+                        ) : (
+                          <Input value={profileData.licenseImage ? "Uploaded" : "Not uploaded"} disabled />
+                        )}
+                        {profileData.licenseImage && (
+                          <a
+                            href={profileData.licenseImage}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs text-primary hover:underline"
+                          >
+                            View current license image
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
 
 
             </CardContent>
