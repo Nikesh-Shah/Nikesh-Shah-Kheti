@@ -17,7 +17,8 @@ import {
   Loader2,
   IndianRupee,
   Cpu,
-  User
+  User,
+  Store
 } from "lucide-react";
 import { useGetUnreadMessageCountQuery } from "@/store/api/chatApi";
 import { useGetAllOrdersQuery } from "@/store/api/orderApi";
@@ -39,26 +40,42 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-const farmerLinks = [
-  { href: "/farmer/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/farmer/farms", label: "My Farms", icon: MapPin },
-  { href: "/farmer/devices", label: "My Devices", icon: Cpu },
-  { href: "/farmer/sensors", label: "Sensor Data", icon: Activity },
-  { href: "/farmer/recommendations", label: "AI Recommendations", icon: Lightbulb },
-  { href: "/farmer/products", label: "My Products", icon: Package },
-  { href: "/farmer/orders", label: "Orders", icon: ShoppingCart },
-  { href: "/farmer/earnings", label: "Earnings", icon: IndianRupee },
-  { href: "/farmer/reports", label: "Reports", icon: BarChart3 },
-  { href: "/farmer/chat", label: "Messages", icon: MessageSquare },
-  { href: "/farmer/profile", label: "Profile", icon: User },
+const getSellerLinks = (isVendor) => {
+  if (isVendor) {
+    return [
+      { href: "/vendor/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/vendor/products", label: "My Products", icon: Package },
+      { href: "/vendor/orders", label: "Orders", icon: ShoppingCart },
+      { href: "/vendor/earnings", label: "Earnings", icon: IndianRupee },
+      { href: "/vendor/profile", label: "Profile", icon: User },
+    ];
+  }
 
-];
+  return [
+    { href: "/farmer/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/farmer/farms", label: "My Farms", icon: MapPin },
+    { href: "/farmer/devices", label: "My Devices", icon: Cpu },
+    { href: "/farmer/sensors", label: "Sensor Data", icon: Activity },
+    { href: "/farmer/recommendations", label: "AI Recommendations", icon: Lightbulb },
+    { href: "/farmer/products", label: "My Products", icon: Package },
+    { href: "/farmer/orders", label: "Orders", icon: ShoppingCart },
+    { href: "/farmer/earnings", label: "Earnings", icon: IndianRupee },
+    { href: "/farmer/reports", label: "Reports", icon: BarChart3 },
+    { href: "/farmer/chat", label: "Messages", icon: MessageSquare },
+    { href: "/farmer/profile", label: "Profile", icon: User },
+  ];
+};
 
 const FarmerSidebar = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const user = useSelector(selectCurrentUser);
+  const isVendor = user?.role === "VENDOR";
+  const sellerLinks = getSellerLinks(isVendor);
+  const sellerProfile = user?.farmer || user?.vendor;
+  const authUserId = user?.user_id || user?.id;
+  const sellerId = user?.farmer?.farmer_id || user?.vendor?.vendor_id;
   const { state } = useSidebar();
   const isCollapsed = state === "collapsed";
   const [logoutMutation] = useLogoutMutation();
@@ -67,25 +84,25 @@ const FarmerSidebar = () => {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const { data: unreadData, refetch: refetchUnread } = useGetUnreadMessageCountQuery(
-    user?.user_id,
-    { skip: !user?.user_id, pollingInterval: 30000 }
+    authUserId,
+    { skip: !authUserId, pollingInterval: 30000 }
   );
   const unreadCount = unreadData?.data?.count ?? 0;
 
   const { data: ordersData, refetch: refetchOrders } = useGetAllOrdersQuery(undefined, {
-    skip: !user?.farmer?.farmer_id,
+    skip: !sellerId,
     pollingInterval: 60000,
   });
   
   // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const pendingOrderCount = useMemo(() => {
-    if (!ordersData || !user?.farmer?.farmer_id) return 0;
+    if (!ordersData || !sellerId) return 0;
     return ordersData.filter(
       (o) =>
         o.status === "PENDING" &&
-        o.order_items?.some((item) => item.farmer_id === user.farmer.farmer_id)
+        o.order_items?.some((item) => item.farmer_id === sellerId)
     ).length;
-  }, [ordersData, user?.farmer?.farmer_id]);
+  }, [ordersData, sellerId]);
 
   useEffect(() => {
     const s = getSocket();
@@ -115,7 +132,7 @@ const FarmerSidebar = () => {
     navigate('/login');
   };
   const handleProfileClick = () => {
-    navigate('/farmer/profile');
+    navigate(isVendor ? '/vendor/profile' : '/farmer/profile');
   }                                           
   return (
     <Sidebar collapsible="icon" className="border-r border-border">
@@ -127,7 +144,14 @@ const FarmerSidebar = () => {
           {!isCollapsed && (
             <>
               <span className="ml-auto text-xs font-medium text-muted-foreground uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded">
-                Farmer
+                {isVendor ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Store className="h-3 w-3" />
+                    Vendor
+                  </span>
+                ) : (
+                  "Farmer"
+                )}
               </span>
             </>
           )}
@@ -139,10 +163,10 @@ const FarmerSidebar = () => {
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {farmerLinks.map((link) => {
+              {sellerLinks.map((link) => {
                 const Icon = link.icon;
-                const isMessages = link.href === "/farmer/chat";
-                const isOrders = link.href === "/farmer/orders";
+                const isMessages = link.href.endsWith("/chat");
+                const isOrders = link.href.endsWith("/orders");
                 const badgeCount = isMessages
                   ? unreadCount
                   : isOrders
@@ -184,17 +208,17 @@ const FarmerSidebar = () => {
         <div className="p-4">
           {!isCollapsed && (
             <div className="flex items-center gap-3 mb-3 cursor-pointer hover:bg-muted/50 rounded-md p-2 -m-2 transition-colors" onClick={handleProfileClick}>
-              <Avatar className="h-10 w-10">
-                <AvatarImage src={user?.farmer?.profile_image} />
+                <Avatar className="h-10 w-10">
+                <AvatarImage src={sellerProfile?.profile_image} />
                 <AvatarFallback className="bg-primary/10 text-primary text-sm font-semibold">
-                  {user?.farmer?.first_name?.charAt(0) || user?.email?.charAt(0).toUpperCase() || "F"}
+                  {sellerProfile?.first_name?.charAt(0) || user?.email?.charAt(0).toUpperCase() || (isVendor ? "V" : "F")}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-foreground truncate">
-                  {user?.farmer?.first_name && user?.farmer?.last_name 
-                    ? `${user.farmer.first_name} ${user.farmer.last_name}` 
-                    : "Farmer"}
+                  {sellerProfile?.first_name && sellerProfile?.last_name 
+                    ? `${sellerProfile.first_name} ${sellerProfile.last_name}` 
+                    : isVendor ? "Vendor" : "Farmer"}
                 </p>
                 <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
               </div>
