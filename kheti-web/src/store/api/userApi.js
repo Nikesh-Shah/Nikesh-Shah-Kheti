@@ -25,6 +25,13 @@ export const userApi = createApi({
       }),
       invalidatesTags: ['Users'],
     }),
+    verifyVendor: builder.mutation({
+      query: (userId) => ({
+        url: `/users/vendors/${userId}/verify`,
+        method: 'PUT',
+      }),
+      invalidatesTags: ['Users'],
+    }),
     updateUser: builder.mutation({
       query: ({ id, ...data }) => ({
         url: `/users/${id}`,
@@ -53,4 +60,5 @@ export const {
   useDeleteUserMutation,
   useGetFarmerByUserIdQuery,
   useUpdateFarmerMutation,
+  useVerifyVendorMutation,
 } = userApi;
