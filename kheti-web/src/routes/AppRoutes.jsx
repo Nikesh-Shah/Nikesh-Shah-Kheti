@@ -20,6 +20,12 @@ const FarmerFarms = lazy(() => import('../pages/farmer/FarmerFarms'));
 const FarmerDevices = lazy(() => import('../pages/farmer/FarmerDevices'));
 const FarmerEarnings = lazy(() => import('../pages/farmer/FarmerEarnings'));
 
+const VendorDashboard = lazy(() => import('../pages/vendor/VendorDashboard'));
+const VendorProfile = lazy(() => import('../pages/vendor/VendorProfile'));
+const VendorProducts = lazy(() => import('../pages/vendor/VendorProducts'));
+const VendorOrders = lazy(() => import('../pages/vendor/VendorOrders'));
+const VendorEarnings = lazy(() => import('../pages/vendor/VendorEarnings'));
+
 const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'));
 const AdminMarketplace = lazy(() => import('../pages/admin/AdminMarketplace'));
 const AdminReports = lazy(() => import('../pages/admin/AdminReports'));
@@ -85,6 +91,12 @@ function AppRoutes() {
         <Route path="/farmer/chat" element={<ProtectedRoute allowedRoles={['FARMER']}><FarmerChats /></ProtectedRoute>} />
         <Route path="/farmer/farms" element={<ProtectedRoute allowedRoles={['FARMER']}><FarmerFarms /></ProtectedRoute>} />
         <Route path="/farmer/devices" element={<ProtectedRoute allowedRoles={['FARMER']}><FarmerDevices /></ProtectedRoute>} />
+
+        <Route path="/vendor/dashboard" element={<ProtectedRoute allowedRoles={['VENDOR']}><VendorDashboard /></ProtectedRoute>} />
+        <Route path="/vendor/profile" element={<ProtectedRoute allowedRoles={['VENDOR']}><VendorProfile /></ProtectedRoute>} />
+        <Route path="/vendor/products" element={<ProtectedRoute allowedRoles={['VENDOR']}><VendorProducts /></ProtectedRoute>} />
+        <Route path="/vendor/orders" element={<ProtectedRoute allowedRoles={['VENDOR']}><VendorOrders /></ProtectedRoute>} />
+        <Route path="/vendor/earnings" element={<ProtectedRoute allowedRoles={['VENDOR']}><VendorEarnings /></ProtectedRoute>} />
 
         <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminDashboard /></ProtectedRoute>} />
         <Route path="/admin/marketplace" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminMarketplace /></ProtectedRoute>} />
