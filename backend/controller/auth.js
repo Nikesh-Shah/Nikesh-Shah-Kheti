@@ -7,6 +7,7 @@ import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { findOAuthByProviderAndProviderUserId, createOAuth } from '../services/userService.js';
 import { sendPasswordResetEmail, sendPasswordResetConfirmation } from '../services/emailService.js';
 import { logAuth, LogActions, getRequestMetadata } from '../services/loggingService.js';
+import { notifyAdminsVendorRegistered } from '../services/notificationService.js';
 import cloudinary from '../config/cloudinary.js';
 import dotenv from 'dotenv';
 import { UserRole } from '../generated/prisma/enums.ts';
@@ -185,6 +186,13 @@ export const register = async (req, res) => {
           license_image: license_image || null,
           is_verified: false,
         },
+      });
+
+      await notifyAdminsVendorRegistered({
+        user_id: user.user_id,
+        first_name,
+        last_name,
+        email,
       });
     }
 
@@ -366,6 +374,18 @@ export const completeOAuthProfile = async (req, res) => {
           license_image: license_image || null,
           is_verified: false,
         },
+      });
+
+      const vendorUser = await prisma.user.findUnique({
+        where: { user_id },
+        select: { user_id: true, email: true },
+      });
+
+      await notifyAdminsVendorRegistered({
+        user_id,
+        first_name,
+        last_name,
+        email: vendorUser?.email,
       });
     } else {
       await prisma.buyer.create({
