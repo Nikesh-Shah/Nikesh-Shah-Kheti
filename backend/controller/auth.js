@@ -9,6 +9,7 @@ import { sendPasswordResetEmail, sendPasswordResetConfirmation } from '../servic
 import { logAuth, LogActions, getRequestMetadata } from '../services/loggingService.js';
 import cloudinary from '../config/cloudinary.js';
 import dotenv from 'dotenv';
+import { UserRole } from '../generated/prisma/enums.ts';
 dotenv.config();
 import {
   MSG_USER_CREATED,
@@ -34,7 +35,7 @@ import {
 
 const SELLER_ROLES = ['FARMER', 'VENDOR'];
 
-const getSupportedUserRoles = () => Object.values(prisma?.$Enums?.UserRole || {});
+const getSupportedUserRoles = () => Object.values(UserRole || {});
 
 const isRoleSupportedByClient = (role) => getSupportedUserRoles().includes(role);
 
