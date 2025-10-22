@@ -63,6 +63,11 @@ export default function AdminUsers() {
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [verifyingUserId, setVerifyingUserId] = useState(null);
+  const [documentPreview, setDocumentPreview] = useState({
+    open: false,
+    title: "",
+    url: "",
+  });
 
   // API hooks
   const { data: usersData, isLoading: usersLoading } = useGetAllUsersQuery();
@@ -131,6 +136,8 @@ export default function AdminUsers() {
           role: user.role.toLowerCase(),
           status,
           isVerified: user.role === 'VENDOR' ? Boolean(user.vendor?.is_verified) : null,
+          panImage: user.vendor?.pan_image || null,
+          licenseImage: user.vendor?.license_image || null,
           farms: userProducts.length,
           orders: userOrders.length,
           joinDate: new Date(user.created_at).toLocaleDateString('en-GB'),
@@ -224,6 +231,11 @@ export default function AdminUsers() {
     } finally {
       setVerifyingUserId(null);
     }
+  };
+
+  const openDocumentPreview = (title, url) => {
+    if (!url) return;
+    setDocumentPreview({ open: true, title, url });
   };
 
   if (usersLoading) {
@@ -414,39 +426,55 @@ export default function AdminUsers() {
                                 {user.lastActive}
                               </TableCell>
                               <TableCell className="text-right">
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button variant="ghost" size="icon">
-                                      <MoreHorizontal className="h-4 w-4" />
-                                    </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end">
-                                    <DropdownMenuItem onClick={() => openDetailDialog(user)}>
-                                      <Eye className="mr-2 h-4 w-4" />
-                                      View Details
-                                    </DropdownMenuItem>
-                                    {user.role === "vendor" && !user.isVerified && (
-                                      <DropdownMenuItem
-                                        onClick={() => handleVerifyVendor(user.id)}
-                                        disabled={verifyingUserId === user.id}
-                                      >
-                                        {verifyingUserId === user.id ? (
-                                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        ) : (
-                                          <CheckCircle className="mr-2 h-4 w-4" />
-                                        )}
-                                        Verify Vendor
-                                      </DropdownMenuItem>
-                                    )}
-                                    <DropdownMenuItem
-                                      className="text-destructive"
-                                      onClick={() => openDeleteDialog(user.id, user.name)}
+                                <div className="flex items-center justify-end gap-2">
+                                  {user.role === "vendor" && !user.isVerified && (
+                                    <Button
+                                      size="sm"
+                                      onClick={() => handleVerifyVendor(user.id)}
+                                      disabled={verifyingUserId === user.id}
                                     >
-                                      <Ban className="mr-2 h-4 w-4" />
-                                      Delete User
-                                    </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
+                                      {verifyingUserId === user.id ? (
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                      ) : (
+                                        <CheckCircle className="mr-2 h-4 w-4" />
+                                      )}
+                                      Approve
+                                    </Button>
+                                  )}
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button variant="ghost" size="icon">
+                                        <MoreHorizontal className="h-4 w-4" />
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                      <DropdownMenuItem onClick={() => openDetailDialog(user)}>
+                                        <Eye className="mr-2 h-4 w-4" />
+                                        View Details
+                                      </DropdownMenuItem>
+                                      {user.role === "vendor" && !user.isVerified && (
+                                        <DropdownMenuItem
+                                          onClick={() => handleVerifyVendor(user.id)}
+                                          disabled={verifyingUserId === user.id}
+                                        >
+                                          {verifyingUserId === user.id ? (
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                          ) : (
+                                            <CheckCircle className="mr-2 h-4 w-4" />
+                                          )}
+                                          Verify Vendor
+                                        </DropdownMenuItem>
+                                      )}
+                                      <DropdownMenuItem
+                                        className="text-destructive"
+                                        onClick={() => openDeleteDialog(user.id, user.name)}
+                                      >
+                                        <Ban className="mr-2 h-4 w-4" />
+                                        Delete User
+                                      </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                </div>
                               </TableCell>
                             </TableRow>
                           )
@@ -554,6 +582,44 @@ export default function AdminUsers() {
                 </div>
               </div>
 
+              {selectedUser.role === 'vendor' && (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Vendor Documents</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="p-3 rounded-lg border border-border">
+                      <p className="text-xs text-muted-foreground">PAN</p>
+                      <p className="text-sm font-medium mb-1">
+                        {selectedUser.panImage ? 'Uploaded' : 'Not uploaded'}
+                      </p>
+                      {selectedUser.panImage && (
+                        <button
+                          type="button"
+                          onClick={() => openDocumentPreview("PAN Image", selectedUser.panImage)}
+                          className="text-xs text-primary hover:underline"
+                        >
+                          View PAN image
+                        </button>
+                      )}
+                    </div>
+                    <div className="p-3 rounded-lg border border-border">
+                      <p className="text-xs text-muted-foreground">License</p>
+                      <p className="text-sm font-medium mb-1">
+                        {selectedUser.licenseImage ? 'Uploaded' : 'Not uploaded'}
+                      </p>
+                      {selectedUser.licenseImage && (
+                        <button
+                          type="button"
+                          onClick={() => openDocumentPreview("License Image", selectedUser.licenseImage)}
+                          className="text-xs text-primary hover:underline"
+                        >
+                          View license image
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Activity Stats */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex items-center gap-3 p-3 rounded-lg border border-border">
@@ -633,6 +699,31 @@ export default function AdminUsers() {
               )}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Document Preview Dialog */}
+      <Dialog
+        open={documentPreview.open}
+        onOpenChange={(open) =>
+          setDocumentPreview((prev) => ({ ...prev, open }))
+        }
+      >
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{documentPreview.title}</DialogTitle>
+          </DialogHeader>
+          <div className="rounded-md border bg-muted/20 p-2">
+            {documentPreview.url ? (
+              <img
+                src={documentPreview.url}
+                alt={documentPreview.title}
+                className="mx-auto max-h-[70vh] w-auto rounded object-contain"
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">No document available.</p>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </AdminDashboardLayout>
