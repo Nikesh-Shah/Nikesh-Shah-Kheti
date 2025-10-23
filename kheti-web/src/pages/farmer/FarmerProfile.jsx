@@ -38,6 +38,8 @@ const FarmerProfile = () => {
   const [imagePreview, setImagePreview] = useState(null);
   const [panImageFile, setPanImageFile] = useState(null);
   const [licenseImageFile, setLicenseImageFile] = useState(null);
+  const [panImagePreview, setPanImagePreview] = useState(null);
+  const [licenseImagePreview, setLicenseImagePreview] = useState(null);
   const [editData, setEditData] = useState({
     firstName: "",
     lastName: "",
@@ -151,7 +153,7 @@ const FarmerProfile = () => {
     }
   };
 
-  const handleDocumentChange = (setter) => (e) => {
+  const handleDocumentChange = (setter, previewSetter) => (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
@@ -161,6 +163,7 @@ const FarmerProfile = () => {
       return;
     }
     setter(file);
+    previewSetter(URL.createObjectURL(file));
   };
 
   const handleSave = async () => {
@@ -240,6 +243,8 @@ const FarmerProfile = () => {
       setImagePreview(null);
       setPanImageFile(null);
       setLicenseImageFile(null);
+      setPanImagePreview(null);
+      setLicenseImagePreview(null);
       toast.success("Profile Updated", {
         description: "Your profile has been updated successfully.",
       });
@@ -277,6 +282,8 @@ const FarmerProfile = () => {
     setImagePreview(null);
     setPanImageFile(null);
     setLicenseImageFile(null);
+    setPanImagePreview(null);
+    setLicenseImagePreview(null);
     setIsEditing(false);
   };
 
@@ -592,11 +599,18 @@ const FarmerProfile = () => {
                             id="panImage"
                             type="file"
                             accept="image/*"
-                            onChange={handleDocumentChange(setPanImageFile)}
+                            onChange={handleDocumentChange(setPanImageFile, setPanImagePreview)}
                             disabled={isUpdating}
                           />
                         ) : (
                           <Input value={profileData.panImage ? "Uploaded" : "Not uploaded"} disabled />
+                        )}
+                        {(panImagePreview || profileData.panImage) && (
+                          <img
+                            src={panImagePreview || profileData.panImage}
+                            alt="PAN document"
+                            className="h-24 w-24 rounded-md border object-cover"
+                          />
                         )}
                         {profileData.panImage && (
                           <a
@@ -617,11 +631,18 @@ const FarmerProfile = () => {
                             id="licenseImage"
                             type="file"
                             accept="image/*"
-                            onChange={handleDocumentChange(setLicenseImageFile)}
+                            onChange={handleDocumentChange(setLicenseImageFile, setLicenseImagePreview)}
                             disabled={isUpdating}
                           />
                         ) : (
                           <Input value={profileData.licenseImage ? "Uploaded" : "Not uploaded"} disabled />
+                        )}
+                        {(licenseImagePreview || profileData.licenseImage) && (
+                          <img
+                            src={licenseImagePreview || profileData.licenseImage}
+                            alt="License document"
+                            className="h-24 w-24 rounded-md border object-cover"
+                          />
                         )}
                         {profileData.licenseImage && (
                           <a
