@@ -3,7 +3,7 @@ import VendorVerificationNotice from "@/components/Vendor/VendorVerificationNoti
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Package, ShoppingCart, IndianRupee, UserRoundCheck } from "lucide-react";
+import { Package, ShoppingCart, IndianRupee, UserRoundCheck, FileWarning } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useMemo } from "react";
 import { useSelector } from "react-redux";
@@ -16,6 +16,9 @@ const VendorDashboard = () => {
   const { user } = useSelector((state) => state.auth);
   const verified = isVendorVerified(user);
   const sellerId = user?.farmer?.farmer_id || user?.vendor?.vendor_id;
+  const hasPan = Boolean(user?.vendor?.pan_image);
+  const hasLicense = Boolean(user?.vendor?.license_image);
+  const isProfileIncomplete = !hasPan || !hasLicense;
 
   const { data: productsData } = useGetAllProductsQuery();
   const { data: ordersData } = useGetAllOrdersQuery();
@@ -58,6 +61,28 @@ const VendorDashboard = () => {
         </div>
 
         {!verified && <VendorVerificationNotice />}
+
+        {isProfileIncomplete && (
+          <Card className="border-orange-200 bg-orange-50/40">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-orange-700">
+                <FileWarning className="h-5 w-5" />
+                Complete Vendor Documents
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1 text-sm text-orange-800">
+                <p>Upload missing documents from your profile to speed up verification.</p>
+                <p>
+                  PAN: {hasPan ? "Uploaded" : "Missing"} | License: {hasLicense ? "Uploaded" : "Missing"}
+                </p>
+              </div>
+              <Button asChild>
+                <Link to="/vendor/profile">Update Profile</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
 
         <div className="grid gap-4 md:grid-cols-3">
           <Card>
