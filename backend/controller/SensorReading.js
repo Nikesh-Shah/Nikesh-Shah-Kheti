@@ -12,8 +12,8 @@ import {
 const ALERT_COOLDOWN_MS = 5 * 60 * 1000;
 const lastAlertTimestamps = new Map();
 
-const isPlaceholderReading = ({ nitrogen, phosphorus, potassium, temperature, humidity, ph, rainfall }) => {
-  const values = [nitrogen, phosphorus, potassium, temperature, humidity, ph, rainfall];
+const isPlaceholderReading = ({ nitrogen, phosphorus, potassium, moisture, ec, temperature, humidity, ph, rainfall }) => {
+  const values = [nitrogen, phosphorus, potassium, moisture, ec, temperature, humidity, ph, rainfall];
   return values.every((value) => value === 0 || value === null || value === undefined);
 };
 
@@ -32,6 +32,23 @@ const filterAlertsWithCooldown = (alerts, deviceId) => {
     return true;
   });
 };
+
+const toFiniteNumber = (value, fallback = 0) => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+
+const normalizeSensorPayload = (payload) => ({
+  nitrogen: toFiniteNumber(payload.nitrogen),
+  phosphorus: toFiniteNumber(payload.phosphorus),
+  potassium: toFiniteNumber(payload.potassium),
+  moisture: payload.moisture === undefined || payload.moisture === null ? null : toFiniteNumber(payload.moisture),
+  ec: payload.ec === undefined || payload.ec === null ? null : toFiniteNumber(payload.ec),
+  temperature: toFiniteNumber(payload.temperature),
+  humidity: toFiniteNumber(payload.humidity),
+  ph: toFiniteNumber(payload.ph),
+  rainfall: toFiniteNumber(payload.rainfall),
+});
 
 const checkCriticalConditions = (sensorReading) => {
   const alerts = [];
@@ -135,7 +152,8 @@ const checkCriticalConditions = (sensorReading) => {
 
 export const createSensorReading = async (req, res) => {
   try {
-    const { device_id, timestamp, nitrogen, phosphorus, potassium, temperature, humidity, ph, rainfall } = req.body;
+    const { device_id, timestamp } = req.body;
+    const sensorValues = normalizeSensorPayload(req.body);
     const parsedDeviceId = Number(device_id);
 
     if (!Number.isInteger(parsedDeviceId) || parsedDeviceId <= 0) {
@@ -168,13 +186,7 @@ export const createSensorReading = async (req, res) => {
           device_id: parsedDeviceId,
           field_id: currentAssignment?.field_id || null,
           timestamp: parsedTimestamp,
-          nitrogen,
-          phosphorus,
-          potassium,
-          temperature,
-          humidity,
-          ph,
-          rainfall,
+          ...sensorValues,
         },
         include: {
           device: {
@@ -197,7 +209,11 @@ export const createSensorReading = async (req, res) => {
     
     if (alerts.length > 0) {
       const io = getIO();
-      const farmerId = sensorReading.device.farmer.user_id;
+      const farmerId = sensorReading.device?.farmer?.user_id;
+
+      if (!farmerId) {
+        return res.status(201).json(sensorReading);
+      }
       
       alerts.forEach(alert => {
         io.to(`user:${farmerId}`).emit('sensor:alert', {
@@ -322,12 +338,14 @@ export const getLatestSensorReadingByFieldId = async (req, res) => {
 export const updateSensorReading = async (req, res) => {
   try {
     const { id } = req.params;
-    const { nitrogen, phosphorus, potassium, temperature, humidity, ph, rainfall } = req.body;
+    const { nitrogen, phosphorus, potassium, moisture, ec, temperature, humidity, ph, rainfall } = req.body;
     
     const updateData = {};
     if (nitrogen !== undefined) updateData.nitrogen = nitrogen;
     if (phosphorus !== undefined) updateData.phosphorus = phosphorus;
     if (potassium !== undefined) updateData.potassium = potassium;
+    if (moisture !== undefined) updateData.moisture = moisture;
+    if (ec !== undefined) updateData.ec = ec;
     if (temperature !== undefined) updateData.temperature = temperature;
     if (humidity !== undefined) updateData.humidity = humidity;
     if (ph !== undefined) updateData.ph = ph;
