@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { logout, selectCurrentUser } from "@/store/slices/authSlice";
 import { useLogoutMutation } from "@/store/api/authApi";
+import { useGetUserNotificationsQuery } from "@/store/api/notificationApi";
 import { 
   Sprout, 
   LayoutDashboard, 
@@ -50,7 +51,17 @@ const AdminSidebar = () => {
   const { state } = useSidebar();
   const isCollapsed = state === "collapsed";
   const user = useSelector(selectCurrentUser);
+  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
   const [logoutMutation] = useLogoutMutation();
+
+  const { data: notificationsData } = useGetUserNotificationsQuery(undefined, {
+    skip: !isAuthenticated,
+    pollingInterval: 60000,
+  });
+
+  const vendorRegistrationUnreadCount = (notificationsData?.data || []).filter(
+    (notification) => notification.type === "VENDOR_REGISTRATION" && !notification.is_read
+  ).length;
 
   const isActive = (path) => location.pathname === path;
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -106,6 +117,14 @@ const AdminSidebar = () => {
                       <Link to={link.href}>
                         <Icon className="h-5 w-5" />
                         <span>{link.label}</span>
+                        {link.href === "/admin/users" && vendorRegistrationUnreadCount > 0 && !isCollapsed && (
+                          <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground">
+                            {vendorRegistrationUnreadCount}
+                          </span>
+                        )}
+                        {link.href === "/admin/users" && vendorRegistrationUnreadCount > 0 && isCollapsed && (
+                          <span className="absolute right-1 top-1 inline-flex h-2.5 w-2.5 rounded-full bg-primary" />
+                        )}
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
