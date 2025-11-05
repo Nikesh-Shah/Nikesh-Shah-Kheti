@@ -1,6 +1,7 @@
 import prisma from '../config/prismaClient.js';
 import cloudinary from '../config/cloudinary.js';
 import { logCRUD, LogActions } from '../services/loggingService.js';
+import { notifyVendorVerified } from '../services/notificationService.js';
 
 const mapVendorAsFarmer = (vendor) => {
   if (!vendor) return null;
@@ -323,6 +324,8 @@ export const verifyVendor = async (req, res) => {
       where: { vendor_id: user.vendor.vendor_id },
       data: { is_verified: true },
     });
+
+    await notifyVendorVerified({ user_id: user.user_id });
 
     await logCRUD(
       req.userId,
