@@ -141,3 +141,18 @@ export const notifyAdminsVendorRegistered = async (vendorUser) => {
     )
   );
 };
+
+export const notifyVendorVerified = async (vendorUser) => {
+  if (!vendorUser?.user_id) return;
+
+  return createNotification(
+    vendorUser.user_id,
+    'VENDOR_VERIFIED',
+    'Vendor Profile Approved',
+    'Your vendor profile has been approved by admin. You can now list products and access seller actions.',
+    {
+      vendorUserId: vendorUser.user_id,
+      role: 'VENDOR',
+    }
+  );
+};
