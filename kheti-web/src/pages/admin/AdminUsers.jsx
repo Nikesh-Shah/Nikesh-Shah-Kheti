@@ -70,7 +70,10 @@ export default function AdminUsers() {
   });
 
   // API hooks
-  const { data: usersData, isLoading: usersLoading } = useGetAllUsersQuery();
+  const { data: usersData, isLoading: usersLoading, refetch: refetchUsers } = useGetAllUsersQuery(undefined, {
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
   const { data: productsData } = useGetAllProductsQuery();
   const { data: ordersData } = useGetAllOrdersQuery();
   const [deleteUser] = useDeleteUserMutation();
@@ -224,6 +227,7 @@ export default function AdminUsers() {
     setVerifyingUserId(userId);
     try {
       await verifyVendor(userId).unwrap();
+      await refetchUsers();
       toast.success("Vendor verified successfully");
     } catch (error) {
       console.error("Failed to verify vendor:", error);
