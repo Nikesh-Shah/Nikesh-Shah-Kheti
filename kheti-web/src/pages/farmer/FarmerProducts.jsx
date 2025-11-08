@@ -42,6 +42,7 @@ import { useGetFarmerByUserIdQuery } from "@/store/api/userApi";
 
 export default function FarmerProducts() {
   const { user } = useSelector((state) => state.auth);
+  const isVendor = user?.role === "VENDOR";
   const { data: farmerData, isLoading: farmerLoading } = useGetFarmerByUserIdQuery(user?.id);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -61,6 +62,12 @@ export default function FarmerProducts() {
     quantity: "",
     unit: "kg",
     harvestDate: "",
+    productType: isVendor ? "OTHER" : "AGRI_PRODUCE",
+    brand: "",
+    model: "",
+    composition: "",
+    application: "",
+    expiryDate: "",
   });
 
   // API hooks
@@ -76,7 +83,14 @@ export default function FarmerProducts() {
     return productsData?.filter(p => p.farmer_id === farmerId) || [];
   }, [productsData, user?.farmer?.farmer_id, farmerData?.farmer_id]);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const categories = categoriesData || [];
+  const filteredCategories = useMemo(() => {
+    if (!isVendor) {
+      return categories.filter((category) => ["FARMER", "BOTH", undefined].includes(category.audience));
+    }
+    return categories.filter((category) => ["VENDOR", "BOTH", undefined].includes(category.audience));
+  }, [categories, isVendor]);
 
  
   // Calculate stats
@@ -135,6 +149,12 @@ export default function FarmerProducts() {
       quantity: "",
       unit: "kg",
       harvestDate: "",
+      productType: isVendor ? "OTHER" : "AGRI_PRODUCE",
+      brand: "",
+      model: "",
+      composition: "",
+      application: "",
+      expiryDate: "",
     });
     setImageFiles([]);
     setImagePreviews([]);
@@ -167,6 +187,14 @@ export default function FarmerProducts() {
       formDataToSend.append('unit', formData.unit);
       formDataToSend.append('farmer_id', farmerId);
       formDataToSend.append('status', 'AVAILABLE');
+      formDataToSend.append('product_type', formData.productType || (isVendor ? 'OTHER' : 'AGRI_PRODUCE'));
+      formDataToSend.append('brand', formData.brand || '');
+      formDataToSend.append('model', formData.model || '');
+      formDataToSend.append('composition', formData.composition || '');
+      formDataToSend.append('application', formData.application || '');
+      if (formData.expiryDate) {
+        formDataToSend.append('expiry_date', new Date(formData.expiryDate).toISOString());
+      }
       if (formData.harvestDate) {
         formDataToSend.append('harvest_date', new Date(formData.harvestDate).toISOString());
       }
@@ -204,6 +232,12 @@ export default function FarmerProducts() {
       quantity: product.quantity?.toString() || "",
       unit: product.unit || "kg",
       harvestDate: product.harvest_date ? new Date(product.harvest_date).toISOString().split('T')[0] : "",
+      productType: product.product_type || (isVendor ? 'OTHER' : 'AGRI_PRODUCE'),
+      brand: product.brand || "",
+      model: product.model || "",
+      composition: product.composition || "",
+      application: product.application || "",
+      expiryDate: product.expiry_date ? new Date(product.expiry_date).toISOString().split('T')[0] : "",
     });
     
     // Load existing images if available
@@ -270,7 +304,7 @@ export default function FarmerProducts() {
           <div>
             <h1 className="text-3xl font-bold text-foreground">My Products</h1>
             <p className="text-muted-foreground">
-              Manage your crop listings and inventory
+              {isVendor ? "Manage your input supply listings" : "Manage your crop listings and inventory"}
             </p>
           </div>
           <Dialog open={isAddOpen} onOpenChange={(open) => {
@@ -292,12 +326,31 @@ export default function FarmerProducts() {
                   <Label htmlFor="productName">Product Name</Label>
                   <Input 
                     id="productName" 
-                    placeholder="Enter product name"
+                    placeholder={isVendor ? "e.g., Urea Fertilizer, Sprayer Pump" : "Enter product name"}
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     required
                   />
                 </div>
+                {isVendor && (
+                  <div className="grid gap-2">
+                    <Label htmlFor="productType">Product Type</Label>
+                    <Select value={formData.productType} onValueChange={(value) => setFormData({ ...formData, productType: value })}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select product type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="FERTILIZER">Fertilizer</SelectItem>
+                        <SelectItem value="CHEMICAL">Chemical</SelectItem>
+                        <SelectItem value="PESTICIDE">Pesticide</SelectItem>
+                        <SelectItem value="EQUIPMENT">Equipment</SelectItem>
+                        <SelectItem value="TOOLS">Tools</SelectItem>
+                        <SelectItem value="SEEDS">Seeds</SelectItem>
+                        <SelectItem value="OTHER">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 <div className="grid gap-2">
                   <Label htmlFor="category">Category</Label>
                   <Select value={formData.categoryId} onValueChange={(value) => setFormData({ ...formData, categoryId: value })}>
@@ -305,7 +358,7 @@ export default function FarmerProducts() {
                       <SelectValue placeholder="Select category" />
                     </SelectTrigger>
                     <SelectContent>
-                      {categories.map((category) => (
+                      {filteredCategories.map((category) => (
                         <SelectItem key={category.category_id} value={category.category_id.toString()}>
                           {category.name}
                         </SelectItem>
@@ -335,6 +388,8 @@ export default function FarmerProducts() {
                         <SelectItem value="kg">kg</SelectItem>
                         <SelectItem value="liter">liter</SelectItem>
                         <SelectItem value="piece">piece</SelectItem>
+                        {isVendor && <SelectItem value="bag">bag</SelectItem>}
+                        {isVendor && <SelectItem value="packet">packet</SelectItem>}
                         <SelectItem value="dozen">dozen</SelectItem>
                       </SelectContent>
                     </Select>
@@ -351,15 +406,72 @@ export default function FarmerProducts() {
                     required
                   />
                 </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="harvestDate">Harvest Date</Label>
-                  <Input 
-                    id="harvestDate" 
-                    type="date"
-                    value={formData.harvestDate}
-                    onChange={(e) => setFormData({ ...formData, harvestDate: e.target.value })}
-                  />
-                </div>
+                {!isVendor && (
+                  <div className="grid gap-2">
+                    <Label htmlFor="harvestDate">Harvest Date</Label>
+                    <Input 
+                      id="harvestDate" 
+                      type="date"
+                      value={formData.harvestDate}
+                      onChange={(e) => setFormData({ ...formData, harvestDate: e.target.value })}
+                    />
+                  </div>
+                )}
+                {isVendor && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="brand">Brand</Label>
+                      <Input
+                        id="brand"
+                        placeholder="e.g., IFFCO"
+                        value={formData.brand}
+                        onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="model">Model</Label>
+                      <Input
+                        id="model"
+                        placeholder="e.g., SP-250"
+                        value={formData.model}
+                        onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                )}
+                {isVendor && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="composition">Composition</Label>
+                      <Input
+                        id="composition"
+                        placeholder="e.g., NPK 20-20-20"
+                        value={formData.composition}
+                        onChange={(e) => setFormData({ ...formData, composition: e.target.value })}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="expiryDate">Expiry Date</Label>
+                      <Input
+                        id="expiryDate"
+                        type="date"
+                        value={formData.expiryDate}
+                        onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                )}
+                {isVendor && (
+                  <div className="grid gap-2">
+                    <Label htmlFor="application">Application / Usage</Label>
+                    <Textarea
+                      id="application"
+                      placeholder="How to use this input"
+                      value={formData.application}
+                      onChange={(e) => setFormData({ ...formData, application: e.target.value })}
+                    />
+                  </div>
+                )}
                 <div className="grid gap-2">
                   <Label htmlFor="description">Description</Label>
                   <Textarea
@@ -455,6 +567,25 @@ export default function FarmerProducts() {
                     required
                   />
                 </div>
+                {isVendor && (
+                  <div className="grid gap-2">
+                    <Label htmlFor="editProductType">Product Type</Label>
+                    <Select value={formData.productType} onValueChange={(value) => setFormData({ ...formData, productType: value })}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select product type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="FERTILIZER">Fertilizer</SelectItem>
+                        <SelectItem value="CHEMICAL">Chemical</SelectItem>
+                        <SelectItem value="PESTICIDE">Pesticide</SelectItem>
+                        <SelectItem value="EQUIPMENT">Equipment</SelectItem>
+                        <SelectItem value="TOOLS">Tools</SelectItem>
+                        <SelectItem value="SEEDS">Seeds</SelectItem>
+                        <SelectItem value="OTHER">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 <div className="grid gap-2">
                   <Label htmlFor="editCategory">Category</Label>
                   <Select value={formData.categoryId} onValueChange={(value) => setFormData({ ...formData, categoryId: value })}>
@@ -462,7 +593,7 @@ export default function FarmerProducts() {
                       <SelectValue placeholder="Select category" />
                     </SelectTrigger>
                     <SelectContent>
-                      {categories.map((category) => (
+                      {filteredCategories.map((category) => (
                         <SelectItem key={category.category_id} value={category.category_id.toString()}>
                           {category.name}
                         </SelectItem>
@@ -492,6 +623,8 @@ export default function FarmerProducts() {
                         <SelectItem value="kg">kg</SelectItem>
                         <SelectItem value="liter">liter</SelectItem>
                         <SelectItem value="piece">piece</SelectItem>
+                        {isVendor && <SelectItem value="bag">bag</SelectItem>}
+                        {isVendor && <SelectItem value="packet">packet</SelectItem>}
                         <SelectItem value="dozen">dozen</SelectItem>
                       </SelectContent>
                     </Select>
@@ -508,15 +641,68 @@ export default function FarmerProducts() {
                     required
                   />
                 </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="editHarvestDate">Harvest Date</Label>
-                  <Input 
-                    id="editHarvestDate" 
-                    type="date"
-                    value={formData.harvestDate}
-                    onChange={(e) => setFormData({ ...formData, harvestDate: e.target.value })}
-                  />
-                </div>
+                {!isVendor && (
+                  <div className="grid gap-2">
+                    <Label htmlFor="editHarvestDate">Harvest Date</Label>
+                    <Input 
+                      id="editHarvestDate" 
+                      type="date"
+                      value={formData.harvestDate}
+                      onChange={(e) => setFormData({ ...formData, harvestDate: e.target.value })}
+                    />
+                  </div>
+                )}
+                {isVendor && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="editBrand">Brand</Label>
+                      <Input
+                        id="editBrand"
+                        value={formData.brand}
+                        onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="editModel">Model</Label>
+                      <Input
+                        id="editModel"
+                        value={formData.model}
+                        onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                )}
+                {isVendor && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="editComposition">Composition</Label>
+                      <Input
+                        id="editComposition"
+                        value={formData.composition}
+                        onChange={(e) => setFormData({ ...formData, composition: e.target.value })}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="editExpiryDate">Expiry Date</Label>
+                      <Input
+                        id="editExpiryDate"
+                        type="date"
+                        value={formData.expiryDate}
+                        onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                )}
+                {isVendor && (
+                  <div className="grid gap-2">
+                    <Label htmlFor="editApplication">Application / Usage</Label>
+                    <Textarea
+                      id="editApplication"
+                      value={formData.application}
+                      onChange={(e) => setFormData({ ...formData, application: e.target.value })}
+                    />
+                  </div>
+                )}
                 <div className="grid gap-2">
                   <Label htmlFor="editDescription">Description</Label>
                   <Textarea
@@ -655,7 +841,7 @@ export default function FarmerProducts() {
                     <TableHead>Category</TableHead>
                     <TableHead>Quantity</TableHead>
                     <TableHead>Price</TableHead>
-                    <TableHead>Harvest Date</TableHead>
+                    <TableHead>{isVendor ? 'Expiry Date' : 'Harvest Date'}</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Views</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -680,9 +866,9 @@ export default function FarmerProducts() {
                       <TableCell>{product.quantity} {product.unit}</TableCell>
                       <TableCell>Rs. {product.price}/{product.unit}</TableCell>
                       <TableCell>
-                        {product.harvest_date 
-                          ? new Date(product.harvest_date).toLocaleDateString() 
-                          : 'N/A'}
+                        {isVendor
+                          ? (product.expiry_date ? new Date(product.expiry_date).toLocaleDateString() : 'N/A')
+                          : (product.harvest_date ? new Date(product.harvest_date).toLocaleDateString() : 'N/A')}
                       </TableCell>
                       <TableCell>
                         <Badge variant={getStatusColor(product.status)}>
