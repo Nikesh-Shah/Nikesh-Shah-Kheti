@@ -58,6 +58,23 @@ enum CropStatus {
   SOLD
 }
 
+enum CategoryAudience {
+  FARMER
+  VENDOR
+  BOTH
+}
+
+enum ProductType {
+  AGRI_PRODUCE
+  FERTILIZER
+  CHEMICAL
+  EQUIPMENT
+  SEEDS
+  PESTICIDE
+  TOOLS
+  OTHER
+}
+
 
 model User {
   user_id       Int      @id @default(autoincrement())
@@ -275,6 +292,7 @@ model SensorReading {
 model Category {
   category_id Int      @id @default(autoincrement())
   name        String
+  audience    CategoryAudience @default(BOTH)
   image_url   String?
   description String?
 
@@ -297,6 +315,12 @@ model Product {
   quantity     Float
   unit         String
   price        Float
+  product_type ProductType @default(AGRI_PRODUCE)
+  brand        String?
+  model        String?
+  composition  String?
+  application  String?
+  expiry_date  DateTime?
   harvest_date DateTime
   status       ProductStatus
 
