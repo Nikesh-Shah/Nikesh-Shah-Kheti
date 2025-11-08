@@ -5,20 +5,48 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Package, ShoppingCart, IndianRupee, UserRoundCheck, FileWarning } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useGetAllProductsQuery } from "@/store/api/productApi";
 import { useGetAllOrdersQuery } from "@/store/api/orderApi";
+import { useGetFarmerByUserIdQuery } from "@/store/api/userApi";
+import { getSocket } from "@/config/socket";
 
 const isVendorVerified = (user) => Boolean(user?.vendor?.is_verified ?? user?.farmer?.is_verified);
 
 const VendorDashboard = () => {
   const { user } = useSelector((state) => state.auth);
-  const verified = isVendorVerified(user);
-  const sellerId = user?.farmer?.farmer_id || user?.vendor?.vendor_id;
-  const hasPan = Boolean(user?.vendor?.pan_image);
-  const hasLicense = Boolean(user?.vendor?.license_image);
+  const { data: sellerProfile, refetch: refetchSellerProfile } = useGetFarmerByUserIdQuery(user?.id, {
+    skip: !user?.id,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
+
+  const verified = Boolean(sellerProfile?.is_verified ?? user?.vendor?.is_verified ?? user?.farmer?.is_verified);
+  const sellerId = sellerProfile?.farmer_id || user?.farmer?.farmer_id || user?.vendor?.vendor_id;
+  const hasPan = Boolean(sellerProfile?.pan_image ?? user?.vendor?.pan_image);
+  const hasLicense = Boolean(sellerProfile?.license_image ?? user?.vendor?.license_image);
   const isProfileIncomplete = !hasPan || !hasLicense;
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !user?.id) return;
+
+    const handleNotification = (notification) => {
+      const isVendorVerifiedNotification = notification?.type === "VENDOR_VERIFIED";
+      const isCurrentVendor = Number(notification?.data?.vendorUserId) === Number(user.id);
+
+      if (isVendorVerifiedNotification && isCurrentVendor) {
+        refetchSellerProfile();
+      }
+    };
+
+    socket.on("notification", handleNotification);
+
+    return () => {
+      socket.off("notification", handleNotification);
+    };
+  }, [refetchSellerProfile, user?.id]);
 
   const { data: productsData } = useGetAllProductsQuery();
   const { data: ordersData } = useGetAllOrdersQuery();
