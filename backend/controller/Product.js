@@ -61,9 +61,33 @@ const canManageProduct = (actor, role, product) => {
   return false;
 };
 
+const canUseCategoryForRole = (categoryAudience, role) => {
+  if (!categoryAudience || categoryAudience === 'BOTH') return true;
+  if (role === 'VENDOR') return categoryAudience === 'VENDOR';
+  if (role === 'FARMER') return categoryAudience === 'FARMER';
+  return true;
+};
+
 export const createProduct = async (req, res) => {
   try {
-    const { farmer_id, vendor_id, category_id, name, description, quantity, unit, price, harvest_date, status = 'AVAILABLE' } = req.body;
+    const {
+      farmer_id,
+      vendor_id,
+      category_id,
+      name,
+      description,
+      quantity,
+      unit,
+      price,
+      harvest_date,
+      status = 'AVAILABLE',
+      product_type,
+      brand,
+      model,
+      composition,
+      application,
+      expiry_date,
+    } = req.body;
 
     if (!category_id || !name || !quantity || !unit || !price) {
       return res.status(400).json({
@@ -78,12 +102,15 @@ export const createProduct = async (req, res) => {
     }
 
     let sellerData = {};
+    let sellerRoleForCategory = req.user?.role;
 
     if (req.user?.role === 'ADMIN') {
       if (farmer_id && !isNaN(Number(farmer_id))) {
         sellerData = { farmer_id: Number(farmer_id) };
+        sellerRoleForCategory = 'FARMER';
       } else if (vendor_id && !isNaN(Number(vendor_id))) {
         sellerData = { vendor_id: Number(vendor_id) };
+        sellerRoleForCategory = 'VENDOR';
       } else {
         return res.status(400).json({
           error: 'Seller is required',
@@ -95,6 +122,7 @@ export const createProduct = async (req, res) => {
         return res.status(400).json({ error: 'Farmer profile not found' });
       }
       sellerData = { farmer_id: actor.farmer.farmer_id };
+      sellerRoleForCategory = 'FARMER';
     } else if (req.user?.role === 'VENDOR') {
       if (!actor.vendor) {
         return res.status(400).json({ error: 'Vendor profile not found' });
@@ -103,8 +131,30 @@ export const createProduct = async (req, res) => {
         return res.status(403).json({ error: 'Vendor profile is not verified by admin yet' });
       }
       sellerData = { vendor_id: actor.vendor.vendor_id };
+      sellerRoleForCategory = 'VENDOR';
     } else {
       return res.status(403).json({ error: 'Only sellers can create products' });
+    }
+
+    const category = await prisma.category.findUnique({
+      where: { category_id: Number(category_id) },
+      select: { category_id: true, audience: true },
+    });
+
+    if (!category) {
+      return res.status(400).json({ error: 'Invalid category' });
+    }
+
+    if (!canUseCategoryForRole(category.audience, sellerRoleForCategory)) {
+      return res.status(400).json({
+        error: `Category is not allowed for ${sellerRoleForCategory.toLowerCase()} products`,
+      });
+    }
+
+    const normalizedProductType = (product_type || (sellerRoleForCategory === 'VENDOR' ? 'OTHER' : 'AGRI_PRODUCE')).toUpperCase();
+    const validProductTypes = ['AGRI_PRODUCE', 'FERTILIZER', 'CHEMICAL', 'EQUIPMENT', 'SEEDS', 'PESTICIDE', 'TOOLS', 'OTHER'];
+    if (!validProductTypes.includes(normalizedProductType)) {
+      return res.status(400).json({ error: 'Invalid product_type value' });
     }
 
     let image_url = null;
@@ -134,6 +184,12 @@ export const createProduct = async (req, res) => {
         quantity: Number(quantity),
         unit,
         price: Number(price),
+        product_type: normalizedProductType,
+        brand: brand || null,
+        model: model || null,
+        composition: composition || null,
+        application: application || null,
+        expiry_date: expiry_date ? new Date(expiry_date) : null,
         harvest_date: harvest_date ? new Date(harvest_date) : new Date(),
         status: status || 'AVAILABLE',
       },
@@ -226,7 +282,22 @@ export const getProductById = async (req, res) => {
 export const updateProduct = async (req, res) => {
   try {
     const { id } = req.params;
-    const { category_id, name, description, quantity, unit, price, harvest_date, status } = req.body;
+    const {
+      category_id,
+      name,
+      description,
+      quantity,
+      unit,
+      price,
+      harvest_date,
+      status,
+      product_type,
+      brand,
+      model,
+      composition,
+      application,
+      expiry_date,
+    } = req.body;
 
     const actor = await getActor(req.userId);
     const existingProduct = await prisma.product.findUnique({
@@ -243,6 +314,32 @@ export const updateProduct = async (req, res) => {
         return res.status(403).json({ error: 'Vendor profile is not verified by admin yet' });
       }
       return res.status(403).json({ error: 'You are not authorized to update this product' });
+    }
+
+    if (category_id !== undefined) {
+      const category = await prisma.category.findUnique({
+        where: { category_id: Number(category_id) },
+        select: { audience: true },
+      });
+
+      if (!category) {
+        return res.status(400).json({ error: 'Invalid category' });
+      }
+
+      const roleForCategory = existingProduct.vendor_id ? 'VENDOR' : existingProduct.farmer_id ? 'FARMER' : req.user?.role;
+      if (!canUseCategoryForRole(category.audience, roleForCategory)) {
+        return res.status(400).json({
+          error: `Category is not allowed for ${roleForCategory.toLowerCase()} products`,
+        });
+      }
+    }
+
+    const normalizedProductType = product_type ? product_type.toUpperCase() : undefined;
+    if (normalizedProductType) {
+      const validProductTypes = ['AGRI_PRODUCE', 'FERTILIZER', 'CHEMICAL', 'EQUIPMENT', 'SEEDS', 'PESTICIDE', 'TOOLS', 'OTHER'];
+      if (!validProductTypes.includes(normalizedProductType)) {
+        return res.status(400).json({ error: 'Invalid product_type value' });
+      }
     }
 
     let image_url = undefined;
@@ -272,6 +369,12 @@ export const updateProduct = async (req, res) => {
         ...(quantity !== undefined ? { quantity: Number(quantity) } : {}),
         ...(unit !== undefined ? { unit } : {}),
         ...(price !== undefined ? { price: Number(price) } : {}),
+        ...(normalizedProductType !== undefined ? { product_type: normalizedProductType } : {}),
+        ...(brand !== undefined ? { brand: brand || null } : {}),
+        ...(model !== undefined ? { model: model || null } : {}),
+        ...(composition !== undefined ? { composition: composition || null } : {}),
+        ...(application !== undefined ? { application: application || null } : {}),
+        ...(expiry_date !== undefined ? { expiry_date: expiry_date ? new Date(expiry_date) : null } : {}),
         ...(harvest_date !== undefined ? { harvest_date: new Date(harvest_date) } : {}),
         ...(status !== undefined ? { status } : {}),
       },
