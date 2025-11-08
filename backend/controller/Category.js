@@ -9,7 +9,12 @@ import { MSG_FAILED_TO_CREATE_CATEGORY, MSG_FAILED_TO_FETCH_CATEGORIES, MSG_CATE
 export const createCategory = async (req, res) => {
   try {
     const { name, description } = req.body;
+    const audience = (req.body.audience || 'BOTH').toUpperCase();
     let image_url = null;
+
+    if (!['FARMER', 'VENDOR', 'BOTH'].includes(audience)) {
+      return res.status(400).json({ error: 'Invalid audience. Use FARMER, VENDOR, or BOTH.' });
+    }
 
     if (req.file) {
       const b64 = Buffer.from(req.file.buffer).toString('base64');
@@ -24,7 +29,7 @@ export const createCategory = async (req, res) => {
     }
 
     const category = await prisma.category.create({
-      data: { name, image_url, description },
+      data: { name, audience, image_url, description },
     });
     
     const { ipAddress } = getRequestMetadata(req);
@@ -38,7 +43,15 @@ export const createCategory = async (req, res) => {
 
 export const getAllCategories = async (req, res) => {
   try {
+    const requestedAudience = req.query.audience?.toUpperCase();
+    let where = undefined;
+
+    if (requestedAudience && ['FARMER', 'VENDOR'].includes(requestedAudience)) {
+      where = { audience: { in: [requestedAudience, 'BOTH'] } };
+    }
+
     const categories = await prisma.category.findMany({
+      where,
       include: { products: true },
     });
     res.status(200).json(categories);
@@ -66,7 +79,12 @@ export const updateCategory = async (req, res) => {
   try {
     const { id } = req.params;
     const { name, description } = req.body;
+    const audience = req.body.audience?.toUpperCase();
     let image_url = undefined;
+
+    if (audience && !['FARMER', 'VENDOR', 'BOTH'].includes(audience)) {
+      return res.status(400).json({ error: 'Invalid audience. Use FARMER, VENDOR, or BOTH.' });
+    }
 
     if (req.file) {
       const b64 = Buffer.from(req.file.buffer).toString('base64');
@@ -81,6 +99,9 @@ export const updateCategory = async (req, res) => {
     }
 
     const updateData = { name, description };
+    if (audience) {
+      updateData.audience = audience;
+    }
     if (image_url) {
       updateData.image_url = image_url;
     }
