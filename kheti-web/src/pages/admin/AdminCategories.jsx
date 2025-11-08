@@ -6,6 +6,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Table,
   TableBody,
   TableCell,
@@ -70,6 +77,7 @@ const AdminCategories = () => {
   const [formData, setFormData] = useState({
     name: "",
     description: "",
+    audience: "BOTH",
   });
 
   // Calculate product counts for each category
@@ -90,12 +98,13 @@ const AdminCategories = () => {
       setFormData({
         name: category.name,
         description: category.description || "",
+        audience: category.audience || "BOTH",
       });
       setImagePreview(category.image_url || "");
       setImageFile(null);
     } else {
       setEditingCategory(null);
-      setFormData({ name: "", description: "" });
+      setFormData({ name: "", description: "", audience: "BOTH" });
       setImagePreview("");
       setImageFile(null);
     }
@@ -105,7 +114,7 @@ const AdminCategories = () => {
   const handleCloseDialog = () => {
     setIsDialogOpen(false);
     setEditingCategory(null);
-    setFormData({ name: "", description: "" });
+    setFormData({ name: "", description: "", audience: "BOTH" });
     setImagePreview("");
     setImageFile(null);
   };
@@ -136,6 +145,7 @@ const AdminCategories = () => {
       const formDataToSend = new FormData();
       formDataToSend.append('name', formData.name);
       formDataToSend.append('description', formData.description || '');
+      formDataToSend.append('audience', formData.audience || 'BOTH');
       
       if (imageFile) {
         formDataToSend.append('image', imageFile);
@@ -278,6 +288,7 @@ const AdminCategories = () => {
                     <TableHead className="w-[80px]">Image</TableHead>
                     <TableHead>Name</TableHead>
                     <TableHead className="hidden md:table-cell">Description</TableHead>
+                    <TableHead>Audience</TableHead>
                     <TableHead className="text-center">Products</TableHead>
                     <TableHead className="hidden sm:table-cell">Updated</TableHead>
                     <TableHead className="w-[60px]"></TableHead>
@@ -286,7 +297,7 @@ const AdminCategories = () => {
                 <TableBody>
                   {filteredCategories.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-24 text-center">
+                      <TableCell colSpan={7} className="h-24 text-center">
                         <p className="text-muted-foreground">No categories found</p>
                       </TableCell>
                     </TableRow>
@@ -313,6 +324,11 @@ const AdminCategories = () => {
                           <p className="line-clamp-1 text-sm text-muted-foreground">
                             {category.description || "No description"}
                           </p>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="capitalize">
+                            {category.audience?.toLowerCase() || 'both'}
+                          </Badge>
                         </TableCell>
                         <TableCell className="text-center">
                           <Badge variant="secondary">{category.product_count}</Badge>
@@ -407,6 +423,22 @@ const AdminCategories = () => {
                 }
                 rows={3}
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="audience">Seller Type</Label>
+              <Select
+                value={formData.audience}
+                onValueChange={(value) => setFormData((prev) => ({ ...prev, audience: value }))}
+              >
+                <SelectTrigger id="audience">
+                  <SelectValue placeholder="Select seller type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="BOTH">Both (Farmer + Vendor)</SelectItem>
+                  <SelectItem value="FARMER">Farmer Only</SelectItem>
+                  <SelectItem value="VENDOR">Vendor Only</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <DialogFooter>
