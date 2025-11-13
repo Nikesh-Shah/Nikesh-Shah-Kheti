@@ -29,6 +29,28 @@ const MONTH_COLUMN_MAP = {
 
 let monthlyRainfallCache = null;
 
+const isPrismaTimeoutError = (error) =>
+  (error?.code && ['ETIMEDOUT', 'P1001'].includes(error.code)) ||
+  String(error?.message || '').toUpperCase().includes('ETIMEDOUT');
+
+const findFarmerByUserIdWithRetry = async (userId, retries = 1) => {
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      return await prisma.farmer.findUnique({
+        where: { user_id: userId }
+      });
+    } catch (error) {
+      const canRetry = attempt < retries;
+      if (isPrismaTimeoutError(error) && canRetry) {
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  return null;
+};
+
 const normalizeDistrict = (district = '') => district.trim().toLowerCase();
 
 const parseMonthlyRainfallCsv = (csvText) => {
@@ -72,9 +94,7 @@ export const getCropPrediction = async (req, res) => {
       });
     }
 
-    const farmer = await prisma.farmer.findUnique({
-      where: { user_id: req.user.userId }
-    });
+    const farmer = await findFarmerByUserIdWithRetry(req.user.userId);
 
     if (!farmer) {
       return res.status(404).json({
@@ -104,7 +124,7 @@ export const getCropPrediction = async (req, res) => {
       Keep each tip to one sentence. Return only the tips as a numbered list and in simple understandable english.`;
       
       const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
+        model: "gemini-2.5-flash",
         contents: prompt
       });
       const text = response.text;
@@ -159,10 +179,17 @@ export const getCropPrediction = async (req, res) => {
     });
 
   } catch (error) {
+    if (isPrismaTimeoutError(error)) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database service is temporarily unavailable. Please try again.'
+      });
+    }
+
     console.error(MSG_PREDICTION_ERROR, error);
     res.status(500).json({
       success: false,
-      message: error.message 
+      message: MSG_PREDICTION_ERROR
     });
   }
 };
