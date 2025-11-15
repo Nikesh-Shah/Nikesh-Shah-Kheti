@@ -276,6 +276,8 @@ model SensorReading {
   nitrogen    Float
   phosphorus  Float
   potassium   Float
+  moisture    Float?
+  ec          Float?
   temperature Float
   humidity    Float
   ph          Float
