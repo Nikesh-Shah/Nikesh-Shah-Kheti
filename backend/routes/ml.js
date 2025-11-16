@@ -41,7 +41,7 @@ router.post('/predictions', authenticate, authorize(['ADMIN']), createPrediction
 router.post('/predictions/manual', authenticate, authorize(['ADMIN']), addManualRecommendation);
 router.put('/predictions/:id', authenticate, authorize(['ADMIN']), updatePrediction);
 router.delete('/predictions/bulk', authenticate, authorize(['ADMIN']), bulkDeletePredictions);
-router.delete('/predictions/:id', authenticate, authorize(['ADMIN']), deletePrediction);
+router.delete('/predictions/:id', authenticate, authorize(['ADMIN','FARMER']), deletePrediction);
 
 router.get('/farmers/:farmerId/predictions', authenticate, authorize(['ADMIN']), getPredictionsByFarmer);
 
