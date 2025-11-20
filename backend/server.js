@@ -24,6 +24,7 @@ import {MSG_SERVER_IS_RUNNING } from './constants/message.constants.js';
 import cookieParser from 'cookie-parser';
 import { initializeSocket } from './config/socket.js';
 import { startPaymentReconciliationJob } from './jobs/paymentReconciliationJob.js';
+import { startDeviceHealthCheckJob } from './jobs/deviceHealthCheckJob.js';
  
 
 
@@ -69,4 +70,5 @@ server.listen(PORT, () => {
   console.log(`${MSG_SERVER_IS_RUNNING} ${PORT}`);
   console.log('Socket.IO server initialized');
   startPaymentReconciliationJob();
+  startDeviceHealthCheckJob();
 });
