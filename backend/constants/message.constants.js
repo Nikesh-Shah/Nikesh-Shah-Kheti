@@ -4,3 +4,4 @@ export const MSG_SIGNUP_FAILED = 'Signup failed';
 export const MSG_INVALID_CREDENTIALS = 'Invalid credentials';
 export const MSG_LOGIN_FAILED = 'Login failed';
 export const MSG_MISSING_FARMER_DETAILS = 'Missing required farmer details';
+export const MSG_SERVER_RUNNING ='Server is running on port'
