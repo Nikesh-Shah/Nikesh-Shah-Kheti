@@ -26,6 +26,7 @@ import {
   Thermometer,
   Wind,
   FlaskConical,
+  BarChart3,
   RefreshCw,
   AlertTriangle,
   CheckCircle,
@@ -37,6 +38,14 @@ import { useState, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useGetDevicesByFarmerIdQuery } from "@/store/api/deviceApi";
 import { useGetAllSensorReadingsQuery } from "@/store/api/sensorReadingApi";
+import { toast } from "sonner";
+
+const DEFAULT_THRESHOLDS = {
+  moisture: { min: 30, max: 70 },
+  temperature: { min: 15, max: 35 },
+  humidity: { min: 40, max: 80 },
+  ph: { min: 5.5, max: 7.5 },
+};
 
 const getIcon = (type) => {
   switch (type) {
@@ -57,27 +66,120 @@ export default function FarmerSensors() {
   const { user } = useSelector((state) => state.auth);
   const [selectedDevice, setSelectedDevice] = useState("all");
   const [timeRange, setTimeRange] = useState("24h");
+  const [thresholds, setThresholds] = useState(() => {
+    const farmerId = user?.farmer?.farmer_id || "default";
+    const key = `farmer-sensor-thresholds-${farmerId}`;
+
+    try {
+      const saved = localStorage.getItem(key);
+      if (!saved) return DEFAULT_THRESHOLDS;
+
+      const parsed = JSON.parse(saved);
+      return {
+        ...DEFAULT_THRESHOLDS,
+        ...parsed,
+      };
+    } catch {
+      return DEFAULT_THRESHOLDS;
+    }
+  });
+
+  const getDeviceId = (device) => device?.device_id ?? device?.id;
+  const getDeviceName = (device) => device?.device_name ?? device?.name ?? "Unknown Device";
+  const getReadingDeviceId = (reading) => reading?.device_id ?? reading?.deviceId;
+  // Prefer server receive time so live charts work even if device sends old/invalid timestamp.
+  const getReadingTime = (reading) => reading?.received_at ?? reading?.receivedAt ?? reading?.timestamp ?? reading?.createdAt;
+  const getPhValue = (reading) => reading?.ph ?? reading?.pH;
+  const getMoistureValue = (reading) => reading?.soilMoisture ?? reading?.rainfall ?? 0;
+  const isPlaceholderReading = (reading) => {
+    const values = [
+      reading?.nitrogen,
+      reading?.phosphorus,
+      reading?.potassium,
+      reading?.temperature,
+      reading?.humidity,
+      getPhValue(reading),
+      reading?.rainfall,
+    ];
+
+    return values.every((value) => value === 0 || value === null || value === undefined);
+  };
+  const storageKey = `farmer-sensor-thresholds-${user?.farmer?.farmer_id || "default"}`;
+
+  const updateThreshold = (metric, bound, value) => {
+    const parsedValue = value === "" ? "" : Number(value);
+    setThresholds((prev) => ({
+      ...prev,
+      [metric]: {
+        ...prev[metric],
+        [bound]: parsedValue,
+      },
+    }));
+  };
+
+  const normalizeThreshold = (metric) => {
+    const defaultMetric = DEFAULT_THRESHOLDS[metric];
+    const rawMin = Number(thresholds[metric]?.min);
+    const rawMax = Number(thresholds[metric]?.max);
+
+    if (!Number.isFinite(rawMin) || !Number.isFinite(rawMax)) {
+      return defaultMetric;
+    }
+
+    return {
+      min: Math.min(rawMin, rawMax),
+      max: Math.max(rawMin, rawMax),
+    };
+  };
+
+  const getStatusByThreshold = (value, metric) => {
+    const { min, max } = normalizeThreshold(metric);
+    return value >= min && value <= max ? "online" : "warning";
+  };
 
   // API hooks
-  const { data: devicesData, isLoading: devicesLoading, refetch: refetchDevices } = useGetDevicesByFarmerIdQuery(user?.id, {
-    skip: !user?.id,
+  const { data: devicesData, isLoading: devicesLoading, refetch: refetchDevices } = useGetDevicesByFarmerIdQuery(user?.farmer?.farmer_id, {
+    skip: !user?.farmer?.farmer_id,
+    pollingInterval: 15000,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
   });
-  const { data: sensorReadingsData, isLoading: sensorReadingsLoading, refetch: refetchSensors } = useGetAllSensorReadingsQuery();
+  const { data: sensorReadingsData, isLoading: sensorReadingsLoading, refetch: refetchSensors } = useGetAllSensorReadingsQuery(undefined, {
+    pollingInterval: 5000,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
 
-  const myDevices = useMemo(() => devicesData?.data || [], [devicesData]);
-  const allSensorReadings = useMemo(() => sensorReadingsData?.data || [], [sensorReadingsData]);
+  const myDevices = useMemo(() => devicesData || [], [devicesData]);
+  const allSensorReadings = useMemo(() => sensorReadingsData || [], [sensorReadingsData]);
 
   // Filter sensor readings by selected device
   const filteredReadings = useMemo(() => {
     if (selectedDevice === "all") {
-      const myDeviceIds = myDevices.map(d => d.id);
-      return allSensorReadings.filter(r => myDeviceIds.includes(r.deviceId));
+      const myDeviceIds = myDevices.map((d) => getDeviceId(d));
+      return allSensorReadings.filter((r) => myDeviceIds.includes(getReadingDeviceId(r)));
     }
-    return allSensorReadings.filter(r => r.deviceId === selectedDevice);
+    const selectedId = Number(selectedDevice);
+    return allSensorReadings.filter((r) => getReadingDeviceId(r) === selectedId);
   }, [allSensorReadings, selectedDevice, myDevices]);
 
-  // Get time threshold
-  const getTimeThreshold = () => {
+  const latestLiveReading = useMemo(() => {
+    if (!filteredReadings.length) return null;
+
+    const latest = [...filteredReadings].sort(
+      (a, b) => new Date(getReadingTime(b)) - new Date(getReadingTime(a))
+    )[0];
+
+    const device = myDevices.find((d) => getDeviceId(d) === getReadingDeviceId(latest));
+
+    return {
+      reading: latest,
+      deviceName: getDeviceName(device),
+      updatedAt: getReadingTime(latest),
+    };
+  }, [filteredReadings, myDevices]);
+
+  const threshold = useMemo(() => {
     const now = new Date();
     switch (timeRange) {
       case '24h':
@@ -89,13 +191,12 @@ export default function FarmerSensors() {
       default:
         return new Date(now.setHours(now.getHours() - 24));
     }
-  };
+  }, [timeRange]);
 
   // Filter by time range
   const timeFilteredReadings = useMemo(() => {
-    const threshold = getTimeThreshold();
-    return filteredReadings.filter(r => new Date(r.timestamp) >= threshold);
-  }, [filteredReadings, timeRange]);
+    return filteredReadings.filter((r) => new Date(getReadingTime(r)) >= threshold);
+  }, [filteredReadings, threshold]);
 
   // Get latest reading for each device
   const latestReadingsByDevice = useMemo(() => {
@@ -103,11 +204,11 @@ export default function FarmerSensors() {
     
     myDevices.forEach(device => {
       const deviceReadings = allSensorReadings
-        .filter(r => r.deviceId === device.id)
-        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        .filter((r) => getReadingDeviceId(r) === getDeviceId(device))
+        .sort((a, b) => new Date(getReadingTime(b)) - new Date(getReadingTime(a)));
       
       if (deviceReadings.length > 0) {
-        deviceMap.set(device.id, {
+        deviceMap.set(getDeviceId(device), {
           device,
           reading: deviceReadings[0],
         });
@@ -118,86 +219,153 @@ export default function FarmerSensors() {
   }, [myDevices, allSensorReadings]);
 
   // Create sensor cards data
-  const sensorCards = useMemo(() => {
+  const sensorCards = (() => {
     const cards = [];
     
     latestReadingsByDevice.forEach(({ device, reading }) => {
-      const timeDiff = Math.floor((Date.now() - new Date(reading.timestamp)) / 60000); // minutes
+      const timeDiff = Math.floor((new Date().getTime() - new Date(getReadingTime(reading)).getTime()) / 60000);
       const timeAgo = timeDiff < 60 
         ? `${timeDiff} min ago` 
         : `${Math.floor(timeDiff / 60)} hr ago`;
+      const moisture = getMoistureValue(reading);
+      const temperature = reading.temperature ?? 0;
+      const humidity = reading.humidity ?? 0;
+      const ph = getPhValue(reading) ?? 0;
+      const deviceId = getDeviceId(device);
+      const deviceName = getDeviceName(device);
 
       // Moisture card
       cards.push({
-        id: `${device.id}-moisture`,
-        name: `${device.name} - Moisture`,
+        id: `${deviceId}-moisture`,
+        name: `${deviceName} - Moisture`,
         type: "moisture",
-        status: reading.soilMoisture >= 30 && reading.soilMoisture <= 70 ? "online" : "warning",
-        value: `${reading.soilMoisture?.toFixed(1) || 0}%`,
-        device: device.name,
+        status: getStatusByThreshold(moisture, "moisture"),
+        value: `${moisture.toFixed(1)}%`,
+        device: deviceName,
         lastUpdate: timeAgo,
       });
 
       // Temperature card
       cards.push({
-        id: `${device.id}-temperature`,
-        name: `${device.name} - Temperature`,
+        id: `${deviceId}-temperature`,
+        name: `${deviceName} - Temperature`,
         type: "temperature",
-        status: reading.temperature >= 15 && reading.temperature <= 35 ? "online" : "warning",
-        value: `${reading.temperature?.toFixed(1) || 0}°C`,
-        device: device.name,
+        status: getStatusByThreshold(temperature, "temperature"),
+        value: `${temperature.toFixed(1)}°C`,
+        device: deviceName,
         lastUpdate: timeAgo,
       });
 
       // Humidity card
       cards.push({
-        id: `${device.id}-humidity`,
-        name: `${device.name} - Humidity`,
+        id: `${deviceId}-humidity`,
+        name: `${deviceName} - Humidity`,
         type: "humidity",
-        status: reading.humidity >= 40 && reading.humidity <= 80 ? "online" : "warning",
-        value: `${reading.humidity?.toFixed(1) || 0}%`,
-        device: device.name,
+        status: getStatusByThreshold(humidity, "humidity"),
+        value: `${humidity.toFixed(1)}%`,
+        device: deviceName,
         lastUpdate: timeAgo,
       });
 
       // pH card
       cards.push({
-        id: `${device.id}-ph`,
-        name: `${device.name} - pH`,
+        id: `${deviceId}-ph`,
+        name: `${deviceName} - pH`,
         type: "ph",
-        status: reading.pH >= 5.5 && reading.pH <= 7.5 ? "online" : "warning",
-        value: reading.pH?.toFixed(1) || 0,
-        device: device.name,
+        status: getStatusByThreshold(ph, "ph"),
+        value: ph.toFixed(1),
+        device: deviceName,
         lastUpdate: timeAgo,
       });
     });
     
     return cards;
-  }, [latestReadingsByDevice]);
+  })();
 
-  // Prepare chart data
-  const prepareChartData = (field) => {
-    const sortedReadings = [...timeFilteredReadings].sort(
-      (a, b) => new Date(a.timestamp) - new Date(b.timestamp)
-    );
-
-    return sortedReadings.map(reading => ({
-      time: new Date(reading.timestamp).toLocaleTimeString('en-US', { 
-        hour: '2-digit', 
-        minute: '2-digit' 
-      }),
-      value: reading[field] || 0,
-    }));
+  const getBucketMinutes = () => {
+    if (timeRange === "24h") return 60;
+    if (timeRange === "7d") return 6 * 60;
+    return 24 * 60;
   };
 
-  const moistureData = useMemo(() => prepareChartData('soilMoisture'), [timeFilteredReadings]);
-  const temperatureData = useMemo(() => prepareChartData('temperature'), [timeFilteredReadings]);
-  const humidityData = useMemo(() => prepareChartData('humidity'), [timeFilteredReadings]);
-  const phData = useMemo(() => prepareChartData('pH'), [timeFilteredReadings]);
+  const formatBucketLabel = (date) => {
+    if (timeRange === "24h") {
+      return date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    if (timeRange === "7d") {
+      return date.toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "2-digit" });
+    }
+
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  };
+
+  // Prepare smoothed historical chart data (bucketed averages) instead of raw real-time points.
+  const prepareChartData = (field) => {
+    const bucketMinutes = getBucketMinutes();
+    const bucketMs = bucketMinutes * 60 * 1000;
+    const grouped = new Map();
+
+    timeFilteredReadings.forEach((reading) => {
+      if (isPlaceholderReading(reading)) return;
+
+      const readingDate = new Date(getReadingTime(reading));
+      const timestamp = readingDate.getTime();
+      if (!Number.isFinite(timestamp)) return;
+
+      let value;
+      if (field === "rainfall") {
+        value = Number(getMoistureValue(reading));
+      } else if (field === "ph") {
+        value = Number(getPhValue(reading));
+      } else {
+        value = Number(reading[field]);
+      }
+
+      if (!Number.isFinite(value)) return;
+
+      const bucketStart = Math.floor(timestamp / bucketMs) * bucketMs;
+      const current = grouped.get(bucketStart) || { sum: 0, count: 0 };
+      current.sum += value;
+      current.count += 1;
+      grouped.set(bucketStart, current);
+    });
+
+    return Array.from(grouped.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([bucketStart, stats]) => ({
+        time: formatBucketLabel(new Date(bucketStart)),
+        value: Number((stats.sum / stats.count).toFixed(2)),
+      }));
+  };
+
+  const moistureData = prepareChartData('rainfall');
+  const temperatureData = prepareChartData('temperature');
+  const humidityData = prepareChartData('humidity');
+  const phData = prepareChartData('ph');
 
   const handleRefresh = () => {
     refetchDevices();
     refetchSensors();
+  };
+
+  const handleSaveThresholds = () => {
+    const normalized = {
+      moisture: normalizeThreshold("moisture"),
+      temperature: normalizeThreshold("temperature"),
+      humidity: normalizeThreshold("humidity"),
+      ph: normalizeThreshold("ph"),
+    };
+
+    setThresholds(normalized);
+    localStorage.setItem(storageKey, JSON.stringify(normalized));
+    toast.success("Thresholds saved");
+  };
+
+  const formatReading = (value, unit = "") => {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return "N/A";
+    return `${num.toFixed(2)}${unit}`;
   };
 
   if (devicesLoading || sensorReadingsLoading) {
@@ -254,8 +422,8 @@ export default function FarmerSensors() {
               <SelectContent>
                 <SelectItem value="all">All Devices</SelectItem>
                 {myDevices.map(device => (
-                  <SelectItem key={device.id} value={device.id}>
-                    {device.name}
+                  <SelectItem key={getDeviceId(device)} value={String(getDeviceId(device))}>
+                    {getDeviceName(device)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -474,15 +642,75 @@ export default function FarmerSensors() {
           </Tabs>
         ) : (
           <Card>
-            <CardContent className="pt-6 text-center">
-              <BarChart3 className="h-12 w-12 mx-auto text-muted-foreground opacity-50 mb-4" />
-              <p className="text-muted-foreground">No data for selected time range</p>
-              <p className="text-sm text-muted-foreground mt-1">
-                Try selecting a different time period or wait for new sensor readings
-              </p>
+            <CardContent className="pt-6">
+              {sensorCards.length > 0 ? (
+                <div className="space-y-4">
+                  <div className="text-center">
+                    <p className="text-muted-foreground font-medium">Live sensor updates</p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Auto-refreshing every 5 seconds
+                    </p>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {sensorCards.slice(0, 4).map((sensor) => (
+                      <div key={sensor.id} className="flex items-center justify-between rounded-lg border border-border p-3">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 rounded-md bg-primary/10 text-primary">
+                            {getIcon(sensor.type)}
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-foreground">{sensor.name}</p>
+                            <p className="text-xs text-muted-foreground">Updated {sensor.lastUpdate}</p>
+                          </div>
+                        </div>
+                        <p className="text-base font-semibold text-primary">{sensor.value}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center">
+                  <BarChart3 className="h-12 w-12 mx-auto text-muted-foreground opacity-50 mb-4" />
+                  <p className="text-muted-foreground">No data for selected time range</p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Try selecting a different time period or wait for new sensor readings
+                  </p>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between gap-2">
+              <span>Real-time Sensor Snapshot</span>
+              {latestLiveReading?.updatedAt && (
+                <span className="text-xs font-normal text-muted-foreground">
+                  Updated {new Date(latestLiveReading.updatedAt).toLocaleTimeString()}
+                </span>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {latestLiveReading ? (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">Device: {latestLiveReading.deviceName}</p>
+                <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+                  <div className="rounded-md border border-border p-3 text-sm">Nitrogen: <span className="font-semibold">{formatReading(latestLiveReading.reading.nitrogen)}</span></div>
+                  <div className="rounded-md border border-border p-3 text-sm">Phosphorus: <span className="font-semibold">{formatReading(latestLiveReading.reading.phosphorus)}</span></div>
+                  <div className="rounded-md border border-border p-3 text-sm">Potassium: <span className="font-semibold">{formatReading(latestLiveReading.reading.potassium)}</span></div>
+                  <div className="rounded-md border border-border p-3 text-sm">Temperature: <span className="font-semibold">{formatReading(latestLiveReading.reading.temperature, " °C")}</span></div>
+                  <div className="rounded-md border border-border p-3 text-sm">Humidity: <span className="font-semibold">{formatReading(latestLiveReading.reading.humidity, " %")}</span></div>
+                  <div className="rounded-md border border-border p-3 text-sm">pH: <span className="font-semibold">{formatReading(latestLiveReading.reading.ph)}</span></div>
+                  <div className="rounded-md border border-border p-3 text-sm md:col-span-2 lg:col-span-3">Rainfall: <span className="font-semibold">{formatReading(latestLiveReading.reading.rainfall)}</span></div>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No live reading yet.</p>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Threshold Settings */}
         <Card>
@@ -501,13 +729,15 @@ export default function FarmerSensors() {
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
                     placeholder="Min: 30"
-                    defaultValue={30}
+                    value={thresholds.moisture.min}
+                    onChange={(e) => updateThreshold("moisture", "min", e.target.value)}
                   />
                   <input
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
                     placeholder="Max: 70"
-                    defaultValue={70}
+                    value={thresholds.moisture.max}
+                    onChange={(e) => updateThreshold("moisture", "max", e.target.value)}
                   />
                 </div>
               </div>
@@ -518,13 +748,15 @@ export default function FarmerSensors() {
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
                     placeholder="Min: 15"
-                    defaultValue={15}
+                    value={thresholds.temperature.min}
+                    onChange={(e) => updateThreshold("temperature", "min", e.target.value)}
                   />
                   <input
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
                     placeholder="Max: 35"
-                    defaultValue={35}
+                    value={thresholds.temperature.max}
+                    onChange={(e) => updateThreshold("temperature", "max", e.target.value)}
                   />
                 </div>
               </div>
@@ -535,13 +767,15 @@ export default function FarmerSensors() {
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
                     placeholder="Min: 40"
-                    defaultValue={40}
+                    value={thresholds.humidity.min}
+                    onChange={(e) => updateThreshold("humidity", "min", e.target.value)}
                   />
                   <input
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
                     placeholder="Max: 80"
-                    defaultValue={80}
+                    value={thresholds.humidity.max}
+                    onChange={(e) => updateThreshold("humidity", "max", e.target.value)}
                   />
                 </div>
               </div>
@@ -552,20 +786,22 @@ export default function FarmerSensors() {
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
                     placeholder="Min: 5.5"
-                    defaultValue={5.5}
+                    value={thresholds.ph.min}
+                    onChange={(e) => updateThreshold("ph", "min", e.target.value)}
                     step={0.1}
                   />
                   <input
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
                     placeholder="Max: 7.5"
-                    defaultValue={7.5}
+                    value={thresholds.ph.max}
+                    onChange={(e) => updateThreshold("ph", "max", e.target.value)}
                     step={0.1}
                   />
                 </div>
               </div>
             </div>
-            <Button className="mt-4">Save Thresholds</Button>
+            <Button className="mt-4" onClick={handleSaveThresholds}>Save Thresholds</Button>
           </CardContent>
         </Card>
       </div>
