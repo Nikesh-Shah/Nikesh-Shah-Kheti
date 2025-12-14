@@ -1,5 +1,6 @@
 import prisma from '../config/prismaClient.js';
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 import {
   MSG_USER_CREATED,
   MSG_EMAIL_EXISTS,
