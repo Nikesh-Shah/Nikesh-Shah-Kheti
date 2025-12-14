@@ -1,5 +1,3 @@
-
-
 import prisma from '../config/prismaClient.js';
 import bcrypt from 'bcrypt';
 import {
@@ -17,19 +15,23 @@ export const register = async (req, res) => {
     password,
     role,
     phone,
-    province,
-    district,
-    municipality
+    // other fields
   } = req.body;
+
+  // Only extract farmer fields if role is FARMER
+  let province, district, municipality;
+  if (role === 'FARMER') {
+    province = req.body.province;
+    district = req.body.district;
+    municipality = req.body.municipality;
+    if (!province || !district || !municipality) {
+      return res.status(400).json({ error: MSG_MISSING_FARMER_DETAILS });
+    }
+  }
+
   try {
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) return res.status(400).json({ error: MSG_EMAIL_EXISTS });
-
-    if (role === 'FARMER') {
-      if (!province || !district || !municipality) {
-        return res.status(400).json({ error: MSG_MISSING_FARMER_DETAILS });
-      }
-    }
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
