@@ -17,5 +17,8 @@ export const MSG_PASSWORD_LENGTH = 'Password must be at least 6 characters long'
 export const MSG_NAME_REQUIRED = 'First name and last name are required';
 export const MSG_PHONE_REQUIRED = 'Phone number is required';
 export const MSG_PHONE_LENGTH = 'Phone number must be exactly 10 digits';
-
-
+export const MSG_ERROR_SEEDING_ADMIN_USER = 'Error seeding admin user:';
+export const MSG_ADMIN_USER_SEEDED_SUCCESSFULLY = 'Admin user seeded successfully.';
+export const MSG_ADMIN_USER_ALREADY_EXISTS = 'Admin user already exists. Skipping seeding.';
+export const MSG_SEEDING_ADMIN_USER_DISABLED = 'Seeding admin user is disabled.';
+export const MSG_ADMIN_EMAIL_OR_PASSWORD_NOT_SET = 'Admin email or password not set in environment variables.';
