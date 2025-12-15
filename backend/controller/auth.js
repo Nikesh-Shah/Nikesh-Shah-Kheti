@@ -18,12 +18,13 @@ import {
 } from '../constants/message.constants.js';
 
 export const register = async (req, res) => {
+  try {
   const {
-    first_name,
-    last_name,
     email,
     password,
     role,
+    first_name,
+    last_name,    
     phone,
   } = req.body;
   
@@ -49,21 +50,32 @@ if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: MSG_PHONE_LENG
     if (!district) return res.status(400).json({ error: MSG_MISSING_DISTRICT });
   }
 
-  try {
+  
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) return res.status(400).json({ error: MSG_EMAIL_EXISTS });
+
+    if (role == 'ADMIN') return res.status(400).json({ error: MSG_SIGNUP_FAILED });
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
       data: {
-        first_name,
-        last_name,
         email,
         password_hash: hashedPassword,
         role,
-        phone,
       },
     });
+
+    if (role ==='BUYER') {
+      await prisma.buyer.create({
+        data: {
+          user_id: user.user_id,
+          first_name,
+          last_name,
+          phone,
+
+        },
+      });
+    }
 
     if (role === 'FARMER') {
       await prisma.farmer.create({
