@@ -8,7 +8,7 @@ export const sensorReadingApi = createApi({
   endpoints: (builder) => ({
     createSensorReading: builder.mutation({
       query: (reading) => ({
-        url: '/sensor-reading',
+        url: '/sensor-readings',
         method: 'POST',
         body: reading,
       }),
@@ -16,33 +16,33 @@ export const sensorReadingApi = createApi({
     }),
 
     getAllSensorReadings: builder.query({
-      query: () => '/sensor-reading',
+      query: () => '/sensor-readings',
       providesTags: ['SensorReading'],
     }),
 
     getSensorReadingById: builder.query({
-      query: (id) => `/sensor-reading/${id}`,
+      query: (id) => `/sensor-readings/${id}`,
       providesTags: (result, error, id) => [{ type: 'SensorReading', id }],
     }),
 
     getSensorReadingsByDeviceId: builder.query({
-      query: (deviceId) => `/sensor-reading/device/${deviceId}`,
+      query: (deviceId) => `/sensor-readings/device/${deviceId}`,
       providesTags: (result, error, deviceId) => [{ type: 'SensorReading', id: `device-${deviceId}` }],
     }),
 
     getLatestSensorReading: builder.query({
-      query: (deviceId) => `/sensor-reading/device/${deviceId}/latest`,
+      query: (deviceId) => `/sensor-readings/device/${deviceId}/latest`,
       providesTags: (result, error, deviceId) => [{ type: 'SensorReading', id: `device-${deviceId}-latest` }],
     }),
 
     getLatestSensorReadingByFieldId: builder.query({
-      query: (fieldId) => `/sensor-reading/field/${fieldId}/latest`,
+      query: (fieldId) => `/sensor-readings/field/${fieldId}/latest`,
       providesTags: (result, error, fieldId) => [{ type: 'SensorReading', id: `field-${fieldId}-latest` }],
     }),
 
     updateSensorReading: builder.mutation({
       query: ({ id, ...data }) => ({
-        url: `/sensor-reading/${id}`,
+        url: `/sensor-readings/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -51,7 +51,7 @@ export const sensorReadingApi = createApi({
 
     deleteSensorReading: builder.mutation({
       query: (id) => ({
-        url: `/sensor-reading/${id}`,
+        url: `/sensor-readings/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['SensorReading'],
