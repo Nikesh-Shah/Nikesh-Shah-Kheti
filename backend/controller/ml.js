@@ -5,6 +5,60 @@ import { MSG_MISSING_FIELDS_FOR_PREDICTION,
 } from '../constants/message.constants.js';
 import prisma from '../config/prismaClient.js';
 import { GoogleGenAI } from "@google/genai";
+import fs from 'fs/promises';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const MONTH_COLUMN_MAP = {
+  Jan: 'Jan_mm',
+  Feb: 'Feb_mm',
+  Mar: 'Mar_mm',
+  Apr: 'Apr_mm',
+  May: 'May_mm',
+  Jun: 'Jun_mm',
+  Jul: 'Jul_mm',
+  Aug: 'Aug_mm',
+  Sep: 'Sep_mm',
+  Oct: 'Oct_mm',
+  Nov: 'Nov_mm',
+  Dec: 'Dec_mm'
+};
+
+let monthlyRainfallCache = null;
+
+const normalizeDistrict = (district = '') => district.trim().toLowerCase();
+
+const parseMonthlyRainfallCsv = (csvText) => {
+  const lines = csvText.split(/\r?\n/).filter(Boolean);
+  if (lines.length <= 1) return [];
+
+  const headers = lines[0].split(',').map((header) => header.trim());
+  return lines.slice(1).map((line) => {
+    const values = line.split(',').map((value) => value.trim());
+    const row = {};
+
+    headers.forEach((header, index) => {
+      row[header] = values[index];
+    });
+
+    return row;
+  });
+};
+
+const getMonthlyRainfallData = async () => {
+  if (monthlyRainfallCache) {
+    return monthlyRainfallCache;
+  }
+
+  const csvPath = path.join(__dirname, '..', 'data', 'nepal_rainfall_monthly.csv');
+  const csvText = await fs.readFile(csvPath, 'utf-8');
+  monthlyRainfallCache = parseMonthlyRainfallCsv(csvText);
+
+  return monthlyRainfallCache;
+};
 
 
 export const getCropPrediction = async (req, res) => {
@@ -699,6 +753,74 @@ export const getMLServiceStatus = async (req, res) => {
         message: MSG_ML_SERVICE_UNAVAILABLE,
         checkedAt: new Date().toISOString()
       }
+    });
+  }
+};
+
+export const getMyDistrictMonthlyRainfall = async (req, res) => {
+  try {
+    const farmer = await prisma.farmer.findUnique({
+      where: { user_id: req.user.userId },
+      select: {
+        farmer_id: true,
+        district: true,
+        province: true
+      }
+    });
+
+    if (!farmer) {
+      return res.status(404).json({
+        success: false,
+        message: 'Farmer profile not found for this user'
+      });
+    }
+
+    if (!farmer.district) {
+      return res.status(400).json({
+        success: false,
+        message: 'Farmer district is not set'
+      });
+    }
+
+    const rainfallData = await getMonthlyRainfallData();
+    const districtRainfall = rainfallData.find(
+      (row) => normalizeDistrict(row.District) === normalizeDistrict(farmer.district)
+    );
+
+    if (!districtRainfall) {
+      return res.status(404).json({
+        success: false,
+        message: `No monthly rainfall data found for district: ${farmer.district}`
+      });
+    }
+
+    const monthShortName = new Date().toLocaleString('en-US', { month: 'short' });
+    const monthColumn = MONTH_COLUMN_MAP[monthShortName];
+    const rainfallValue = Number(districtRainfall[monthColumn]);
+
+    if (Number.isNaN(rainfallValue)) {
+      return res.status(500).json({
+        success: false,
+        message: `Invalid rainfall value for ${farmer.district} in ${monthShortName}`
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        farmerId: farmer.farmer_id,
+        district: districtRainfall.District,
+        province: districtRainfall.Province || farmer.province || null,
+        month: monthShortName,
+        rainfall: rainfallValue,
+        column: monthColumn
+      }
+    });
+  } catch (error) {
+    console.error('Error fetching district monthly rainfall:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to fetch district monthly rainfall'
     });
   }
 };
