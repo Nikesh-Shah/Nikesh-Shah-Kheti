@@ -12,6 +12,7 @@ import {
   getPredictionStats,
   getPredictionsByFarmer,
   getMLServiceStatus,
+  getMyDistrictMonthlyRainfall,
   getCropGrowingTips,
   deletePredictionByFarmer,
   getDetailedCropGuide,
@@ -23,6 +24,7 @@ import { authenticate, authorize } from '../middleware/authMiddleware.js';
 const router = express.Router();
 
 router.post('/predict', authenticate, authorize(['FARMER']), getCropPrediction);
+router.get('/my-rainfall', authenticate, authorize(['FARMER']), getMyDistrictMonthlyRainfall);
 router.get('/my-predictions', authenticate, authorize(['FARMER']), getPredictionsByFarmer);
 router.delete('/my-predictions/:id', authenticate, authorize(['FARMER']), deletePredictionByFarmer);
 router.get('/crop-tips/:cropName', authenticate, getCropGrowingTips);
