@@ -35,6 +35,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { 
   useGetCropPredictionMutation, 
   useGetPredictionsByFarmerQuery,
+  useGetMyDistrictRainfallQuery,
   useLazyGetCropGrowingTipsQuery,
   useDeletePredictionMutation
 } from "@/store/api/mlApi";
@@ -86,6 +87,9 @@ export default function FarmerRecommendations() {
   });
   const { data: sensorReadingsData } = useGetAllSensorReadingsQuery();
   const { data: predictionsData, isLoading: predictionsLoading } = useGetPredictionsByFarmerQuery();
+  const { data: districtRainfallData } = useGetMyDistrictRainfallQuery(undefined, {
+    skip: !user?.farmer?.farmer_id,
+  });
   const [getCropPrediction, { isLoading: isPredicting }] = useGetCropPredictionMutation();
   const { data: farmsData } = useGetFarmsByFarmerIdQuery(user?.farmer?.farmer_id, {
     skip: !user?.farmer?.farmer_id,
@@ -94,6 +98,11 @@ export default function FarmerRecommendations() {
   const [getCropGrowingTips] = useLazyGetCropGrowingTipsQuery();
   const [cropTips, setCropTips] = useState({});
   const [deletePrediction, { isLoading: isDeleting }] = useDeletePredictionMutation();
+
+  const isRainfallAutoFilled = useMemo(() => {
+    const hasDistrictMonthlyRainfall = districtRainfallData?.data?.rainfall !== undefined && districtRainfallData?.data?.rainfall !== null;
+    return Boolean(selectedDeviceId || hasDistrictMonthlyRainfall);
+  }, [selectedDeviceId, districtRainfallData]);
 
   const myDevices = useMemo(() => 
     devicesData || [],
@@ -136,6 +145,19 @@ export default function FarmerRecommendations() {
       }
     }
   }, [selectedDeviceId, allSensorReadings]);
+
+  // Auto-fill rainfall using current month and farmer district data.
+  useEffect(() => {
+    const monthlyRainfall = districtRainfallData?.data?.rainfall;
+    if (monthlyRainfall === undefined || monthlyRainfall === null || selectedDeviceId) {
+      return;
+    }
+
+    setFormData((prev) => ({
+      ...prev,
+      rainfall: prev.rainfall ? prev.rainfall : monthlyRainfall.toString(),
+    }));
+  }, [districtRainfallData, selectedDeviceId]);
 
   // Auto-show results if historical predictions exist
   useEffect(() => {
@@ -521,7 +543,13 @@ export default function FarmerRecommendations() {
                   value={formData.rainfall}
                   onChange={(e) => setFormData({ ...formData, rainfall: e.target.value })}
                   placeholder="20-300"
+                  disabled={isRainfallAutoFilled}
                 />
+                {isRainfallAutoFilled && (
+                  <p className="text-xs text-muted-foreground">
+                    Rainfall is auto-filled based on your district/month or selected device and cannot be edited manually.
+                  </p>
+                )}
               </div>
 
               <Button
