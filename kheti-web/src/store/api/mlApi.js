@@ -15,6 +15,10 @@ export const mlApi = createApi({
       invalidatesTags: ['Prediction'],
     }),
 
+    getMyDistrictRainfall: builder.query({
+      query: () => '/ml/my-rainfall',
+    }),
+
     getMLHealth: builder.query({
       query: () => '/ml/health',
       providesTags: ['MLHealth'],
@@ -111,6 +115,7 @@ export const mlApi = createApi({
 
 export const {
   useGetCropPredictionMutation,
+  useGetMyDistrictRainfallQuery,
   useGetMLHealthQuery,
   useLazyGetMLHealthQuery,
   useGetAllPredictionsQuery,
