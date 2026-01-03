@@ -1,31 +1,80 @@
-
-
+// ==========================
+// Generator
+// ==========================
 generator client {
   provider = "prisma-client-js"
   output   = "../generated/prisma"
 }
 
+// ==========================
+// Datasource
+// ==========================
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
+// ==========================
+// ENUMS
+// ==========================
+enum UserRole {
+  ADMIN
+  FARMER
+  BUYER
+}
+
+enum ProductStatus {
+  AVAILABLE
+  SOLD_OUT
+  HARVESTING
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum DeviceStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+}
+
+// ==========================
+// USER & PROFILES
+// ==========================
 model User {
   user_id       Int      @id @default(autoincrement())
   email         String   @unique
   password_hash String
-  role          String   @default("BUYER") 
+  role          UserRole @default(BUYER)
 
   created_at    DateTime @default(now())
   updated_at    DateTime @updatedAt
 
   farmer        Farmer?
   buyer         Buyer?
+
+  orders        Order[]
+  carts         Cart[]
+  messages      Message[]
+  buyer_chats   Chat[]   @relation("BuyerChats")
 }
 
 model Farmer {
   farmer_id     Int      @id @default(autoincrement())
   user_id       Int      @unique
+
   first_name    String
   last_name     String
   phone         String
@@ -36,18 +85,217 @@ model Farmer {
   created_at    DateTime @default(now())
   updated_at    DateTime @updatedAt
 
-  user          User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  user               User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+
+  devices            Device[]
+  products           Product[]
+  ai_recommendations AIRecommendation[]
+  farmer_chats       Chat[]  @relation("FarmerChats")
+  order_items        OrderItem[]   
 }
 
 model Buyer {
-  buyer_id   Int      @id @default(autoincrement())
-  user_id    Int      @unique
-  first_name String
-  last_name  String
-  phone      String
+  buyer_id      Int      @id @default(autoincrement())
+  user_id       Int      @unique
 
-  created_at DateTime @default(now())
-  updated_at DateTime @updatedAt
+  first_name    String
+  last_name     String
+  phone         String
 
-  user       User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  user          User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+}
+
+// ==========================
+// IOT
+// ==========================
+model Device {
+  device_id          Int          @id @default(autoincrement())
+  farmer_id          Int
+  unique_hardware_id String       @unique
+  device_name        String
+  status             DeviceStatus
+  last_seen          DateTime
+
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  farmer             Farmer   @relation(fields: [farmer_id], references: [farmer_id])
+  sensor_readings    SensorReading[]
+}
+
+model SensorReading {
+  reading_id  Int      @id @default(autoincrement())
+  device_id   Int
+  timestamp   DateTime
+  moisture    Float
+  temperature Float
+  humidity    Float
+  ph          Float
+  received_at DateTime @default(now())
+
+  device      Device   @relation(fields: [device_id], references: [device_id])
+}
+
+// ==========================
+// PRODUCT & CATEGORY
+// ==========================
+model Category {
+  category_id Int      @id @default(autoincrement())
+  name        String
+  description String?
+
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  products    Product[]
+}
+
+model Product {
+  product_id   Int      @id @default(autoincrement())
+  farmer_id    Int
+  category_id  Int
+
+  name         String
+  description  String?
+  quantity     Float
+  unit         String
+  price        Float
+  harvest_date DateTime
+  status       ProductStatus
+
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  farmer       Farmer   @relation(fields: [farmer_id], references: [farmer_id])
+  category     Category @relation(fields: [category_id], references: [category_id])
+
+  order_items  OrderItem[]
+  cart_items   CartItem[]
+}
+
+// ==========================
+// AI
+// ==========================
+model AIRecommendation {
+  rec_id           Int      @id @default(autoincrement())
+  farmer_id        Int
+  recommended_crop String
+  confidence_score Float
+  soil_summary     String
+  climate_summary  String
+  created_at       DateTime @default(now())
+
+  farmer           Farmer   @relation(fields: [farmer_id], references: [farmer_id])
+}
+
+// ==========================
+// ORDER & PAYMENT
+// ==========================
+model Order {
+  order_id         Int      @id @default(autoincrement())
+  user_id          Int
+  total_amount     Float
+  status           OrderStatus
+  order_date       DateTime @default(now())
+  delivery_address String
+
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  user             User     @relation(fields: [user_id], references: [user_id])
+  order_items      OrderItem[]
+  payment          Payment?
+}
+
+model OrderItem {
+  order_item_id Int      @id @default(autoincrement())
+  order_id      Int
+  product_id    Int
+  farmer_id     Int
+
+  quantity      Float
+  unit_price    Float
+  line_total    Float
+
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  order         Order    @relation(fields: [order_id], references: [order_id])
+  product       Product  @relation(fields: [product_id], references: [product_id])
+  farmer        Farmer   @relation(fields: [farmer_id], references: [farmer_id])
+}
+
+// Payment model
+model Payment {
+  payment_id     Int      @id @default(autoincrement())
+  order_id       Int      @unique
+  payment_method String
+  amount         Float
+  status         PaymentStatus
+  payment_date   DateTime @default(now())
+
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  order          Order    @relation(fields: [order_id], references: [order_id])
+}
+
+// ==========================
+// CART
+// ==========================
+model Cart {
+  cart_id     Int      @id @default(autoincrement())
+  user_id     Int
+
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  user        User     @relation(fields: [user_id], references: [user_id])
+  cart_items  CartItem[]
+}
+
+model CartItem {
+  cart_item_id Int      @id @default(autoincrement())
+  cart_id      Int
+  product_id   Int
+  quantity     Float
+  added_at     DateTime @default(now())
+
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  cart         Cart     @relation(fields: [cart_id], references: [cart_id])
+  product      Product  @relation(fields: [product_id], references: [product_id])
+}
+
+// ==========================
+// CHAT
+// ==========================
+model Chat {
+  chat_id         Int      @id @default(autoincrement())
+  buyer_id        Int
+  farmer_id       Int
+
+  created_at      DateTime @default(now())
+  last_message_at DateTime?
+
+  buyer           User     @relation("BuyerChats", fields: [buyer_id], references: [user_id])
+  farmer          Farmer   @relation("FarmerChats", fields: [farmer_id], references: [farmer_id])
+  messages        Message[]
+}
+
+model Message {
+  message_id Int      @id @default(autoincrement())
+  chat_id    Int
+  sender_id  Int
+
+  text       String
+  status     String
+  timestamp  DateTime @default(now())
+
+  chat       Chat     @relation(fields: [chat_id], references: [chat_id])
+  sender     User     @relation(fields: [sender_id], references: [user_id])
 }
