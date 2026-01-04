@@ -1,6 +1,7 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import authRoutes from './routes/auth.js';
+import mlRoutes from './routes/ml.js';
 import {MSG_SERVER_RUNNING } from './constants/message.constants.js';
 
 dotenv.config();
@@ -12,6 +13,7 @@ app.get('/', (req, res) => {
   res.send('server is running');
 });
 app.use('/api/auth', authRoutes);
+app.use('/api/ml', mlRoutes);
 
 app.listen(PORT, () => {
   console.log(`${MSG_SERVER_RUNNING} ${PORT}`);
