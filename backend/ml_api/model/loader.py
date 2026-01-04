@@ -1,10 +1,4 @@
-import pickle
-import os
+import joblib
 
-def load_model():
-    model_path = os.path.join(os.path.dirname(__file__), "model.pkl")
-    with open(model_path, "rb") as f:
-        model = pickle.load(f)
-    return model
-
-model = load_model()
+model = joblib.load("model/model.pkl")
+le = joblib.load("model/label_encoder.pkl")
