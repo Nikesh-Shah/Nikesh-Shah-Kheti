@@ -45,7 +45,7 @@ enum DeviceStatus {
 model User {
   user_id       Int      @id @default(autoincrement())
   email         String   @unique
-  password_hash String
+  password_hash String?  // Nullable for OAuth users
   role          UserRole @default(BUYER)
 
   created_at    DateTime @default(now())
@@ -58,6 +58,7 @@ model User {
   carts         Cart[]
   messages      Message[]
   buyer_chats   Chat[]   @relation("BuyerChats")
+  oauth         OAuth[]
 }
 
 model Farmer {
@@ -96,10 +97,17 @@ model Buyer {
 
   user          User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
 }
-// model  OAuth{
-//   OAuth_id Int         @id @default(autoincrement()).
+model OAuth {
+  OAuth_id         Int      @id @default(autoincrement())
+  provides         String
+  provider_user_id String
+  user_id          Int
+  created_at       DateTime @default(now())
 
-// }
+  user User @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+
+  @@unique([provides, provider_user_id]) // Allow multiple providers per user
+}
 
 
 model Device {

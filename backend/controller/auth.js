@@ -1,6 +1,9 @@
 import prisma from '../config/prismaClient.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import passport from 'passport';
+import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
+import { findOAuthByProviderAndProviderUserId, createOAuth } from '../services/userService.js';
 import {
   MSG_USER_CREATED,
   MSG_EMAIL_EXISTS,
@@ -101,6 +104,9 @@ export const login = async (req,res)=>{
     if (!user) {
       return res.status(400).json({error:MSG_INVALID_CREDENTIALS});
     }
+    if (!user.password_hash) {
+      return res.status(400).json({error: 'Please login with Google'});
+    }
     const isPasswordValid = await bcrypt.compare(password,user.password_hash);
     if (!isPasswordValid) {
       return res.status(400).json({error:MSG_INVALID_CREDENTIALS});
@@ -123,3 +129,133 @@ export const login = async (req,res)=>{
 
 }
 
+passport.use(new GoogleStrategy({
+  clientID: process.env.GOOGLE_CLIENT_ID,
+  clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+  callbackURL: process.env.GOOGLE_CALLBACK_URL,
+  passReqToCallback: true, 
+},
+async (req, accessToken, refreshToken, profile, done) => {
+  try {
+    const existingOAuth = await findOAuthByProviderAndProviderUserId('google', profile.id);
+    
+    if (existingOAuth) {
+      const user = await prisma.user.findUnique({ 
+        where: { user_id: existingOAuth.user_id },
+        include: { farmer: true, buyer: true }
+      });
+      return done(null, { user, isNew: false });
+    } else {
+      const intendedRole = req.query.state || 'BUYER';
+      
+      const newUser = await prisma.user.create({
+        data: {
+          email: profile.emails[0].value,
+          password_hash: null, 
+          role: intendedRole,
+        },
+      });
+
+      await createOAuth('google', profile.id, newUser.user_id);
+      
+      return done(null, { 
+        user: newUser, 
+        isNew: true, 
+        needsProfileCompletion: true,
+        googleProfile: {
+          firstName: profile.name?.givenName || '',
+          lastName: profile.name?.familyName || '',
+        }
+      });
+    }
+  } catch (err) {
+    return done(err);
+  }
+}));
+
+export const completeOAuthProfile = async (req, res) => {
+  try {
+    const { user_id, role, first_name, last_name, phone, province, district, municipality } = req.body;
+
+    if (!first_name || !last_name) return res.status(400).json({ error: MSG_NAME_REQUIRED });
+    if (!phone) return res.status(400).json({ error: MSG_PHONE_REQUIRED });
+    if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: MSG_PHONE_LENGTH });
+
+    if (role === 'FARMER') {
+      if (!province) return res.status(400).json({ error: MSG_MISSING_PROVINCE });
+      if (!district) return res.status(400).json({ error: MSG_MISSING_DISTRICT });
+
+      await prisma.farmer.create({
+        data: {
+          user_id,
+          first_name,
+          last_name,
+          phone,
+          province,
+          district,
+          municipality: municipality || '',
+        },
+      });
+    } else {
+      await prisma.buyer.create({
+        data: {
+          user_id,
+          first_name,
+          last_name,
+          phone,
+        },
+      });
+    }
+
+    const user = await prisma.user.findUnique({ 
+      where: { user_id },
+      include: { farmer: true, buyer: true }
+    });
+
+    const token = jwt.sign(
+      { userId: user.user_id, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: '1d' }
+    );
+
+    res.status(200).json({ token, user, message: 'Profile completed successfully' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to complete profile', details: err.message });
+  }
+};
+
+export const googleCallback = (req, res) => {
+  passport.authenticate('google', { session: false }, (err, data) => {
+    if (err) return res.status(500).json({ error: 'OAuth failed', details: err.message });
+    if (!data) return res.status(401).json({ error: 'Authentication failed' });
+
+    const { user, isNew, needsProfileCompletion, googleProfile } = data;
+
+    if (isNew && needsProfileCompletion) {
+      const params = new URLSearchParams({
+        user_id: user.user_id,
+        email: user.email,
+        role: user.role,
+        firstName: googleProfile?.firstName || '',
+        lastName: googleProfile?.lastName || '',
+        needsCompletion: 'true'
+      });
+      return res.redirect(`${process.env.FRONTEND_URL}/complete-profile?${params}`);
+    }
+
+    const token = jwt.sign(
+      { userId: user.user_id, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: '1d' }
+    );
+
+    res.redirect(`${process.env.FRONTEND_URL}/oauth-success?token=${token}`);
+  })(req, res);
+};
+
+export const googleAuth = (role = 'BUYER') => {
+  return passport.authenticate('google', {
+    scope: ['profile', 'email'],
+    state: role,
+  });
+};
