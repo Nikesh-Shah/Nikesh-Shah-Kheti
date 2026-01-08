@@ -4,6 +4,7 @@ import authRoutes from './routes/auth.js';
 import mlRoutes from './routes/ml.js';
 import {MSG_SERVER_RUNNING } from './constants/message.constants.js';
 
+
 dotenv.config();
 const app = express();
 const PORT = process.env.PORT;
