@@ -6,13 +6,14 @@ import {
   updateCategory,
   deleteCategory
 } from '../controller/Category.js';
+import { authenticate, authorize } from '../middleware/authorize.js';
 
 const router = express.Router();
 
-router.post('/', createCategory);
+router.post('/', authenticate, authorize(['ADMIN']), createCategory);
 router.get('/', getAllCategories);
 router.get('/:id', getCategoryById);
-router.put('/:id', updateCategory);
-router.delete('/:id', deleteCategory);
+router.put('/:id', authenticate, authorize(['ADMIN']), updateCategory);
+router.delete('/:id', authenticate, authorize(['ADMIN']), deleteCategory);
 
 export default router;
