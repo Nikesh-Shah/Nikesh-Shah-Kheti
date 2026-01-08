@@ -1,22 +1,13 @@
-// ==========================
-// Generator
-// ==========================
+
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
   output   = "../generated/prisma"
 }
 
-// ==========================
-// Datasource
-// ==========================
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
-// ==========================
-// ENUMS
-// ==========================
 enum UserRole {
   ADMIN
   FARMER
@@ -50,9 +41,7 @@ enum DeviceStatus {
   MAINTENANCE
 }
 
-// ==========================
-// USER & PROFILES
-// ==========================
+
 model User {
   user_id       Int      @id @default(autoincrement())
   email         String   @unique
@@ -107,10 +96,12 @@ model Buyer {
 
   user          User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
 }
+// model  OAuth{
+//   OAuth_id Int         @id @default(autoincrement()).
 
-// ==========================
-// IOT
-// ==========================
+// }
+
+
 model Device {
   device_id          Int          @id @default(autoincrement())
   farmer_id          Int
@@ -139,9 +130,7 @@ model SensorReading {
   device      Device   @relation(fields: [device_id], references: [device_id])
 }
 
-// ==========================
-// PRODUCT & CATEGORY
-// ==========================
+
 model Category {
   category_id Int      @id @default(autoincrement())
   name        String
@@ -176,9 +165,7 @@ model Product {
   cart_items   CartItem[]
 }
 
-// ==========================
-// AI
-// ==========================
+
 model AIRecommendation {
   rec_id           Int      @id @default(autoincrement())
   farmer_id        Int
@@ -191,9 +178,7 @@ model AIRecommendation {
   farmer           Farmer   @relation(fields: [farmer_id], references: [farmer_id])
 }
 
-// ==========================
-// ORDER & PAYMENT
-// ==========================
+
 model Order {
   order_id         Int      @id @default(autoincrement())
   user_id          Int
@@ -228,7 +213,7 @@ model OrderItem {
   farmer        Farmer   @relation(fields: [farmer_id], references: [farmer_id])
 }
 
-// Payment model
+
 model Payment {
   payment_id     Int      @id @default(autoincrement())
   order_id       Int      @unique
@@ -243,9 +228,7 @@ model Payment {
   order          Order    @relation(fields: [order_id], references: [order_id])
 }
 
-// ==========================
-// CART
-// ==========================
+
 model Cart {
   cart_id     Int      @id @default(autoincrement())
   user_id     Int
@@ -271,9 +254,7 @@ model CartItem {
   product      Product  @relation(fields: [product_id], references: [product_id])
 }
 
-// ==========================
-// CHAT
-// ==========================
+
 model Chat {
   chat_id         Int      @id @default(autoincrement())
   buyer_id        Int
@@ -299,3 +280,4 @@ model Message {
   chat       Chat     @relation(fields: [chat_id], references: [chat_id])
   sender     User     @relation(fields: [sender_id], references: [user_id])
 }
+
