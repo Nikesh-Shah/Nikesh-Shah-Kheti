@@ -4,6 +4,8 @@ import jwt from 'jsonwebtoken';
 import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { findOAuthByProviderAndProviderUserId, createOAuth } from '../services/userService.js';
+import dotenv from 'dotenv';
+dotenv.config();
 import {
   MSG_USER_CREATED,
   MSG_EMAIL_EXISTS,
