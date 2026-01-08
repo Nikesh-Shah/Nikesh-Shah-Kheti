@@ -2,6 +2,7 @@ import express from 'express';
 import dotenv from 'dotenv';
 import authRoutes from './routes/auth.js';
 import mlRoutes from './routes/ml.js';
+import productRoutes from './routes/Product.js';
 import {MSG_SERVER_RUNNING } from './constants/message.constants.js';
 
 
@@ -15,6 +16,7 @@ app.get('/', (req, res) => {
 });
 app.use('/api/auth', authRoutes);
 app.use('/api/ml', mlRoutes);
+app.use('/api/product', productRoutes);
 
 app.listen(PORT, () => {
   console.log(`${MSG_SERVER_RUNNING} ${PORT}`);
