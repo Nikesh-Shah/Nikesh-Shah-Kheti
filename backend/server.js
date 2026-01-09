@@ -5,12 +5,14 @@ import mlRoutes from './routes/ml.js';
 import productRoutes from './routes/Product.js';
 import categoryRoutes from './routes/Category.js';
 import {MSG_SERVER_RUNNING } from './constants/message.constants.js';
+import cookieParser from 'cookie-parser';
 
 
 dotenv.config();
 const app = express();
 const PORT = process.env.PORT;
 app.use(express.json());
+app.use(cookieParser());
 
 app.get('/', (req, res) => {
   res.send('server is running');
