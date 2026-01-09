@@ -17,9 +17,9 @@ export const authenticate=(rew,res,next)=>{
 
 
 }
-    export const authorize =(roles)=>(req,res,next)=>{
-    if (!roles.includes(req.user.role)) {
-        return res.status(403).json({ error: MSG_FORBIDDEN });
-    }
-    next();
-}
+export const authorize = (roles) => (req, res, next) => {
+  if (!req.user || !roles.includes(req.user.role)) {
+    return res.status(403).json({ error: MSG_FORBIDDEN });
+  }
+  next();
+};

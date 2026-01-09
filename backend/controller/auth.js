@@ -5,6 +5,7 @@ import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { findOAuthByProviderAndProviderUserId, createOAuth } from '../services/userService.js';
 import dotenv from 'dotenv';
+import cookieParser from 'cookie-parser';
 dotenv.config();
 import {
   MSG_USER_CREATED,
@@ -19,7 +20,8 @@ import {
   MSG_PASSWORD_LENGTH,
   MSG_NAME_REQUIRED,
   MSG_PHONE_REQUIRED,
-  MSG_PHONE_LENGTH
+  MSG_PHONE_LENGTH,
+  MSG_EMAIL_NOT_EXIST
 } from '../constants/message.constants.js';
 
 export const register = async (req, res) => {
@@ -104,7 +106,7 @@ export const login = async (req,res)=>{
     const {email,password}=req.body;
     const user = await prisma.user.findUnique({where:{email}});
     if (!user) {
-      return res.status(400).json({error:MSG_INVALID_CREDENTIALS});
+      return res.status(400).json({error: MSG_EMAIL_NOT_EXIST});
     }
     if (!user.password_hash) {
       return res.status(400).json({error: 'Please login with Google'});
@@ -119,7 +121,14 @@ export const login = async (req,res)=>{
       process.env.JWT_SECRET,
       {expiresIn:'1d'}
     );
-    res.status(200).json({token,
+    res.status(200)
+    .cookieParser('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 24 * 60 * 60 * 1000, 
+    })
+    .json({token,
       user:{id:user.user_id,
         first_name:user.first_name,
         last_name:user.last_name,
