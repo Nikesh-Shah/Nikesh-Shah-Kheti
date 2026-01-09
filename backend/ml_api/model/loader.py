@@ -1,7 +1,6 @@
 import joblib
 import os
 
-# Get the directory where this file is located
 base_dir = os.path.dirname(os.path.abspath(__file__))
 
 print(f"Loading model from: {base_dir}")

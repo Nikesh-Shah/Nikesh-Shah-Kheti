@@ -1,4 +1,8 @@
 import axios from 'axios';
+import { MSG_UNAVAILABLE, MSG_FAILED_TO_GET_PREDICTION,MSG_ML_API_ERROR ,
+
+
+ } from '../constants/message.constants.js';
 
 const ML_API_URL = process.env.ML_API_URL ;
 
@@ -14,8 +18,8 @@ export const predictCrop = async (features) => {
     });
     return response.data;
   } catch (error) {
-    console.error('ML API Error:', error.message);
-    throw new Error('Failed to get prediction from ML service');
+    console.error(MSG_ML_API_ERROR , error.message);
+    throw new Error(MSG_FAILED_TO_GET_PREDICTION);
   }
 };
 
@@ -27,6 +31,6 @@ export const checkMLHealth = async () => {
     const response = await axios.get(`${ML_API_URL}/`);
     return response.data;
   } catch (error) {
-    return { status: 'unavailable', error: error.message };
+    return { status: MSG_UNAVAILABLE, error: error.message };
   }
 };

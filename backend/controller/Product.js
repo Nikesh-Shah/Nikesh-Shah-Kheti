@@ -1,6 +1,12 @@
 import prisma from '../config/prismaClient.js';
+import { MSG_FAILED_TO_CREATE_PRODUCT, 
+  MSG_FAILED_TO_FETCH_PRODUCTS, 
+  MSG_PRODUCT_NOT_FOUND,
+  MSG_FAILED_TO_FETCH_PRODUCT,
+  MSG_FAILED_TO_UPDATE_PRODUCT,
+   MSG_PRODUCT_DELETED_SUCCESSFULLY 
+} from '../constants/message.constants.js';
 
-// Create Product
 export const createProduct = async (req, res) => {
   try {
     const { farmer_id, category_id, name, description, quantity, unit, price, harvest_date, status } = req.body;
@@ -19,11 +25,10 @@ export const createProduct = async (req, res) => {
     });
     res.status(201).json(product);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to create product', details: err.message });
+    res.status(500).json({ error: MSG_FAILED_TO_CREATE_PRODUCT, details: err.message });
   }
 };
 
-// Get All Products
 export const getAllProducts = async (req, res) => {
   try {
     const products = await prisma.product.findMany({
@@ -31,11 +36,10 @@ export const getAllProducts = async (req, res) => {
     });
     res.status(200).json(products);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch products', details: err.message });
+    res.status(500).json({ error: MSG_FAILED_TO_FETCH_PRODUCTS, details: err.message });
   }
 };
 
-// Get Product by ID
 export const getProductById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -43,14 +47,13 @@ export const getProductById = async (req, res) => {
       where: { product_id: Number(id) },
       include: { farmer: true, category: true },
     });
-    if (!product) return res.status(404).json({ error: 'Product not found' });
+    if (!product) return res.status(404).json({ error: MSG_PRODUCT_NOT_FOUND  });
     res.status(200).json(product);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch product', details: err.message });
+    res.status(500).json({ error: MSG_FAILED_TO_FETCH_PRODUCT, details: err.message });
   }
 };
 
-// Update Product
 export const updateProduct = async (req, res) => {
   try {
     const { id } = req.params;
@@ -70,17 +73,16 @@ export const updateProduct = async (req, res) => {
     });
     res.status(200).json(product);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update product', details: err.message });
+    res.status(500).json({ error: MSG_FAILED_TO_UPDATE_PRODUCT, details: err.message });
   }
 };
 
-// Delete Product
 export const deleteProduct = async (req, res) => {
   try {
     const { id } = req.params;
     await prisma.product.delete({ where: { product_id: Number(id) } });
-    res.status(200).json({ message: 'Product deleted successfully' });
+    res.status(200).json({ message:  MSG_PRODUCT_DELETED_SUCCESSFULLY });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to delete product', details: err.message });
+    res.status(500).json({ error: MSG_FAILED_TO_DELETE_PRODUCT, details: err.message });
   }
 };

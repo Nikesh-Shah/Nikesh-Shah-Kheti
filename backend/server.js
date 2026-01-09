@@ -23,5 +23,5 @@ app.use('/api/product', productRoutes);
 app.use('/api/category', categoryRoutes);
 
 app.listen(PORT, () => {
-  console.log(`${MSG_SERVER_RUNNING} ${PORT}`);
+  console.log(`${MSG_SERVER_IS_RUNNING} ${PORT}`);
 });
