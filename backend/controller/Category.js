@@ -1,6 +1,9 @@
 import prisma from '../config/prismaClient.js';
+import { MSG_FAILED_TO_CREATE_CATEGORY, MSG_FAILED_TO_FETCH_CATEGORIES, MSG_CATEGORY_NOT_FOUND,MSG_FAILED_TO_FETCH_CATEGORY,
+  MSG_FAILED_TO_UPDATE_CATEGORY, MSG_CATEGORY_DELETED_SUCCESSFULLY, MSG_FAILED_TO_DELETE_CATEGORY
+ } from '../constants/message.constants.js';
 
-// Create Category
+
 export const createCategory = async (req, res) => {
   try {
     const { name, image_url, description } = req.body;
@@ -9,11 +12,10 @@ export const createCategory = async (req, res) => {
     });
     res.status(201).json(category);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to create category', details: err.message });
+    res.status(500).json({ error: MSG_FAILED_TO_CREATE_CATEGORY, details: err.message });
   }
 };
 
-// Get All Categories
 export const getAllCategories = async (req, res) => {
   try {
     const categories = await prisma.category.findMany({
@@ -21,11 +23,11 @@ export const getAllCategories = async (req, res) => {
     });
     res.status(200).json(categories);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch categories', details: err.message });
+    res.status(500).json({ error: MSG_FAILED_TO_FETCH_CATEGORIES, details: err.message });
   }
 };
 
-// Get Category by ID
+
 export const getCategoryById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -33,14 +35,13 @@ export const getCategoryById = async (req, res) => {
       where: { category_id: Number(id) },
       include: { products: true },
     });
-    if (!category) return res.status(404).json({ error: 'Category not found' });
+    if (!category) return res.status(404).json({ error: MSG_CATEGORY_NOT_FOUND });
     res.status(200).json(category);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch category', details: err.message });
+    res.status(500).json({ error: MSG_FAILED_TO_FETCH_CATEGORY, details: err.message });
   }
 };
 
-// Update Category
 export const updateCategory = async (req, res) => {
   try {
     const { id } = req.params;
@@ -51,7 +52,7 @@ export const updateCategory = async (req, res) => {
     });
     res.status(200).json(category);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update category', details: err.message });
+    res.status(500).json({ error: MSG_FAILED_TO_UPDATE_CATEGORY, details: err.message });
   }
 };
 
@@ -60,8 +61,8 @@ export const deleteCategory = async (req, res) => {
   try {
     const { id } = req.params;
     await prisma.category.delete({ where: { category_id: Number(id) } });
-    res.status(200).json({ message: 'Category deleted successfully' });
+    res.status(200).json({ message: MSG_CATEGORY_DELETED_SUCCESSFULLY });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to delete category', details: err.message });
+    res.status(500).json({ error: MSG_FAILED_TO_DELETE_CATEGORY, details: err.message });
   }
 };

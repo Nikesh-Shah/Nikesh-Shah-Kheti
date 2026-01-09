@@ -45,7 +45,7 @@ enum DeviceStatus {
 model User {
   user_id       Int      @id @default(autoincrement())
   email         String   @unique
-  password_hash String?  // Nullable for OAuth users
+  password_hash String?  
   role          UserRole @default(BUYER)
 
   created_at    DateTime @default(now())
@@ -106,7 +106,7 @@ model OAuth {
 
   user User @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
 
-  @@unique([provides, provider_user_id]) // Allow multiple providers per user
+  @@unique([provides, provider_user_id]) 
 }
 
 

@@ -1,4 +1,4 @@
-/node_modules
+node_modules
 .env
 /generated/prisma
 
@@ -7,3 +7,4 @@
 /generated/prisma
 
 /generated/prisma
+

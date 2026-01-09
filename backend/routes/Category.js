@@ -6,7 +6,7 @@ import {
   updateCategory,
   deleteCategory
 } from '../controller/Category.js';
-import { authenticate, authorize } from '../middleware/authorize.js';
+import { authenticate, authorize } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 

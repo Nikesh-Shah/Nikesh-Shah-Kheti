@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { MSG_UNAUTHORIZED, MSG_FORBIDDEN } from '../constants/message.constants.js';
 
-export const authenticate=(rew,res,next)=>{
+export const authenticate=(req,res,next)=>{
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
         return res.status(401).json({ error: MSG_UNAUTHORIZED });

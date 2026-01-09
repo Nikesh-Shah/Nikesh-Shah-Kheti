@@ -5,7 +5,6 @@ import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { findOAuthByProviderAndProviderUserId, createOAuth } from '../services/userService.js';
 import dotenv from 'dotenv';
-import cookieParser from 'cookie-parser';
 dotenv.config();
 import {
   MSG_USER_CREATED,
@@ -21,7 +20,12 @@ import {
   MSG_NAME_REQUIRED,
   MSG_PHONE_REQUIRED,
   MSG_PHONE_LENGTH,
-  MSG_EMAIL_NOT_EXIST
+  MSG_EMAIL_NOT_EXIST,
+  MSG_PLEASE_LOGIN_WITH_GOOGLE,
+  MSG_PROFILE_COMPLETED,
+  MSG_FAILED_TO_COMPLETE_PROFILE,
+  MSG_AUTHENTICATION_FAILED,
+  MSG_OAUTH_FAILED
 } from '../constants/message.constants.js';
 
 export const register = async (req, res) => {
@@ -88,6 +92,9 @@ if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: MSG_PHONE_LENG
       await prisma.farmer.create({
         data: {
           user_id: user.user_id,
+          first_name,
+          last_name,
+          phone,
           province,
           district,
           municipality,
@@ -109,7 +116,7 @@ export const login = async (req,res)=>{
       return res.status(400).json({error: MSG_EMAIL_NOT_EXIST});
     }
     if (!user.password_hash) {
-      return res.status(400).json({error: 'Please login with Google'});
+      return res.status(400).json({error: MSG_PLEASE_LOGIN_WITH_GOOGLE});
     }
     const isPasswordValid = await bcrypt.compare(password,user.password_hash);
     if (!isPasswordValid) {
@@ -122,7 +129,7 @@ export const login = async (req,res)=>{
       {expiresIn:'1d'}
     );
     res.status(200)
-    .cookieParser('token', token, {
+    .cookie('token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
@@ -229,16 +236,16 @@ export const completeOAuthProfile = async (req, res) => {
       { expiresIn: '1d' }
     );
 
-    res.status(200).json({ token, user, message: 'Profile completed successfully' });
+    res.status(200).json({ token, user, message: MSG_PROFILE_COMPLETED });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to complete profile', details: err.message });
+    res.status(500).json({ error: MSG_FAILED_TO_COMPLETE_PROFILE, details: err.message });
   }
 };
 
 export const googleCallback = (req, res) => {
   passport.authenticate('google', { session: false }, (err, data) => {
-    if (err) return res.status(500).json({ error: 'OAuth failed', details: err.message });
-    if (!data) return res.status(401).json({ error: 'Authentication failed' });
+    if (err) return res.status(500).json({ error: MSG_OAUTH_FAILED, details: err.message });
+    if (!data) return res.status(401).json({ error: MSG_AUTHENTICATION_FAILED });
 
     const { user, isNew, needsProfileCompletion, googleProfile } = data;
 
