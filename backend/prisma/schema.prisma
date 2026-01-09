@@ -179,9 +179,6 @@ model AIRecommendation {
   rec_id           Int      @id @default(autoincrement())
   farmer_id        Int
   recommended_crop String
-  confidence_score Float
-  soil_summary     String
-  climate_summary  String
   created_at       DateTime @default(now())
 
   farmer           Farmer   @relation(fields: [farmer_id], references: [farmer_id])
