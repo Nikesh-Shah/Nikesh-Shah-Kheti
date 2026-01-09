@@ -27,9 +27,16 @@ export const getCropPrediction = async (req, res) => {
 
     const prediction = await predictCrop(features);
 
+    const aiRecommendation = await prisma.aiRecommendation.create({
+      data: {
+        farmer_id: req.user.farmer_id,
+        recommended_crop: prediction.recommendedCrop,
+      },
+    });
+
     res.status(200).json({
       success: true,
-      data: prediction
+      data: aiRecommendation
     });
 
   } catch (error) {
