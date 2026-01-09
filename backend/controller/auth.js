@@ -5,7 +5,6 @@ import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { findOAuthByProviderAndProviderUserId, createOAuth } from '../services/userService.js';
 import dotenv from 'dotenv';
-import cookieParser from 'cookie-parser';
 dotenv.config();
 import {
   MSG_USER_CREATED,
@@ -93,6 +92,9 @@ if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: MSG_PHONE_LENG
       await prisma.farmer.create({
         data: {
           user_id: user.user_id,
+          first_name,
+          last_name,
+          phone,
           province,
           district,
           municipality,
@@ -127,7 +129,7 @@ export const login = async (req,res)=>{
       {expiresIn:'1d'}
     );
     res.status(200)
-    .cookieParser('token', token, {
+    .cookie('token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
