@@ -4,7 +4,7 @@ import authRoutes from './routes/auth.js';
 import mlRoutes from './routes/ml.js';
 import productRoutes from './routes/Product.js';
 import categoryRoutes from './routes/Category.js';
-import {MSG_SERVER_RUNNING } from './constants/message.constants.js';
+import {MSG_SERVER_IS_RUNNING } from './constants/message.constants.js';
 import cookieParser from 'cookie-parser';
 
 
@@ -15,7 +15,7 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.get('/', (req, res) => {
-  res.send('server is running');
+  res.send(MSG_SERVER_IS_RUNNING);
 });
 app.use('/api/auth', authRoutes);
 app.use('/api/ml', mlRoutes);
