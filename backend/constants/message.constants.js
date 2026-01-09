@@ -1,6 +1,7 @@
 export const MSG_USER_CREATED = 'User created';
 export const MSG_EMAIL_EXISTS = 'Email already exists';
 export const MSG_SIGNUP_FAILED = 'Signup failed';
+export const MSG_EMAIL_NOT_EXIST = 'Email does not exist';
 export const MSG_INVALID_CREDENTIALS = 'Invalid credentials';
 export const MSG_LOGIN_FAILED = 'Login failed';
 export const MSG_MISSING_FARMER_DETAILS = 'Missing required farmer details';
