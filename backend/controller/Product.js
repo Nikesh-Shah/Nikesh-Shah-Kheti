@@ -4,8 +4,10 @@ import { MSG_FAILED_TO_CREATE_PRODUCT,
   MSG_PRODUCT_NOT_FOUND,
   MSG_FAILED_TO_FETCH_PRODUCT,
   MSG_FAILED_TO_UPDATE_PRODUCT,
-   MSG_PRODUCT_DELETED_SUCCESSFULLY 
-} from '../constants/message.constants.js';
+   MSG_PRODUCT_DELETED_SUCCESSFULLY,
+   MSG_FAILED_TO_DELETE_PRODUCT
+   
+  } from '../constants/message.constants.js';
 
 export const createProduct = async (req, res) => {
   try {
