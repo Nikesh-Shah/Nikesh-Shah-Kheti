@@ -3,7 +3,6 @@ import prisma from '../config/prismaClient.js';
 export const recordSensorReading = async (device_id, sensorData) => {
   const { nitrogen, phosphorus, potassium, temperature, humidity, ph, rainfall } = sensorData;
 
-  // Update device last_seen
   await prisma.device.update({
     where: { device_id },
     data: { last_seen: new Date() },
