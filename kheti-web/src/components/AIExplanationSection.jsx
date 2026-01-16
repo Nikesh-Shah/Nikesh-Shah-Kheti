@@ -11,7 +11,6 @@ const AIExplanationSection = () => {
     <section className="py-20 lg:py-28">
       <div className="container mx-auto px-4">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
-          {/* Left: Explanation */}
           <div className="animate-fade-in">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6">
               <Sparkles className="h-4 w-4" />
@@ -43,11 +42,9 @@ const AIExplanationSection = () => {
             </ul>
           </div>
 
-          {/* Right: Visual */}
           <div className="relative animate-fade-in delay-200">
             <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-accent/10 rounded-3xl blur-2xl" />
             <div className="relative bg-card border border-border rounded-3xl p-8">
-              {/* AI Brain Center */}
               <div className="flex justify-center mb-8">
                 <div className="relative">
                   <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center">
@@ -57,7 +54,6 @@ const AIExplanationSection = () => {
                 </div>
               </div>
 
-              {/* Input Factors */}
               <div className="grid grid-cols-3 gap-4 mb-8">
                 {factors.map((factor) => {
                   const Icon = factor.icon;
@@ -73,7 +69,6 @@ const AIExplanationSection = () => {
                 })}
               </div>
 
-              {/* Output Example */}
               <div className="bg-success/10 border border-success/30 rounded-xl p-4">
                 <p className="text-sm font-medium text-success mb-2">AI Recommendation:</p>
                 <div className="space-y-2">
