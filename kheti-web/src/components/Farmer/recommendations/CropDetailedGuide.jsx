@@ -68,11 +68,9 @@ const CropDetailedGuide = ({ crop, open, onOpenChange }) => {
           // eslint-disable-next-line
           setCompletedTasks(JSON.parse(saved));
         } catch {
-          // eslint-disable-next-line
           setCompletedTasks({});
         }
       } else {
-        // eslint-disable-next-line
         setCompletedTasks({});
       }
     }
