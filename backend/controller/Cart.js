@@ -1,0 +1,96 @@
+import prisma from '../config/prismaClient.js';
+import {
+  MSG_FAILED_TO_CREATE_CART,
+  MSG_FAILED_TO_FETCH_CARTS,
+  MSG_CART_NOT_FOUND,
+  MSG_FAILED_TO_UPDATE_CART,
+  MSG_CART_DELETED_SUCCESSFULLY,
+  MSG_FAILED_TO_DELETE_CART
+} from '../constants/message.constants.js';
+
+export const createCart = async (req, res) => {
+  try {
+    const { user_id } = req.body;
+    const cart = await prisma.cart.create({
+      data: {
+        user_id,
+      },
+      include: { cart_items: { include: { product: true } } },
+    });
+    res.status(201).json(cart);
+  } catch (err) {
+    res.status(500).json({ error: MSG_FAILED_TO_CREATE_CART, details: err.message });
+  }
+};
+
+export const getAllCarts = async (req, res) => {
+  try {
+    const carts = await prisma.cart.findMany({
+      include: { cart_items: { include: { product: true } }, user: true },
+    });
+    res.status(200).json(carts);
+  } catch (err) {
+    res.status(500).json({ error: MSG_FAILED_TO_FETCH_CARTS, details: err.message });
+  }
+};
+
+export const getCartById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const cart = await prisma.cart.findUnique({
+      where: { cart_id: Number(id) },
+      include: { cart_items: { include: { product: true } }, user: true },
+    });
+    if (!cart) {
+      return res.status(404).json({ error: MSG_CART_NOT_FOUND });
+    }
+    res.status(200).json(cart);
+  } catch (err) {
+    res.status(500).json({ error: MSG_FAILED_TO_FETCH_CARTS, details: err.message });
+  }
+};
+
+export const getCartByUserId = async (req, res) => {
+  try {
+    const { user_id } = req.params;
+    const cart = await prisma.cart.findUnique({
+      where: { user_id: Number(user_id) },
+      include: { cart_items: { include: { product: true } }, user: true },
+    });
+    if (!cart) {
+      return res.status(404).json({ error: MSG_CART_NOT_FOUND });
+    }
+    res.status(200).json(cart);
+  } catch (err) {
+    res.status(500).json({ error: MSG_FAILED_TO_FETCH_CARTS, details: err.message });
+  }
+};
+
+export const updateCart = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { user_id } = req.body;
+    const cart = await prisma.cart.update({
+      where: { cart_id: Number(id) },
+      data: {
+        user_id,
+      },
+      include: { cart_items: { include: { product: true } } },
+    });
+    res.status(200).json(cart);
+  } catch (err) {
+    res.status(500).json({ error: MSG_FAILED_TO_UPDATE_CART, details: err.message });
+  }
+};
+
+export const deleteCart = async (req, res) => {
+  try {
+    const { id } = req.params;
+    await prisma.cart.delete({
+      where: { cart_id: Number(id) },
+    });
+    res.status(200).json({ message: MSG_CART_DELETED_SUCCESSFULLY });
+  } catch (err) {
+    res.status(500).json({ error: MSG_FAILED_TO_DELETE_CART, details: err.message });
+  }
+};
