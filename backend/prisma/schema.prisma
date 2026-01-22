@@ -129,10 +129,13 @@ model SensorReading {
   reading_id  Int      @id @default(autoincrement())
   device_id   Int
   timestamp   DateTime
-  moisture    Float
+  nitrogen    Float
+  phosphorus  Float
+  potassium   Float
   temperature Float
   humidity    Float
   ph          Float
+  rainfall    Float
   received_at DateTime @default(now())
 
   device      Device   @relation(fields: [device_id], references: [device_id])
