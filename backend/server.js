@@ -7,6 +7,8 @@ import categoryRoutes from './routes/Category.js';
 import cartRoutes from './routes/Cart.js';
 import orderRoutes from './routes/Order.js';
 import paymentRoutes from './routes/Payment.js';
+import deviceRoutes from './routes/Device.js';
+import sensorReadingRoutes from './routes/SensorReading.js';
 import {MSG_SERVER_IS_RUNNING } from './constants/message.constants.js';
 import cookieParser from 'cookie-parser';
 
@@ -27,6 +29,8 @@ app.use('/api/category', categoryRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/order', orderRoutes);
 app.use('/api/payment', paymentRoutes);
+app.use('/api/device', deviceRoutes);
+app.use('/api/sensor-reading', sensorReadingRoutes);
 
 app.listen(PORT, () => {
   console.log(`${MSG_SERVER_IS_RUNNING} ${PORT}`);
