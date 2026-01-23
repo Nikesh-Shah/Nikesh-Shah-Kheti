@@ -7,7 +7,7 @@ router.post('/register', register);
 router.post('/login', login);
 
 router.get('/google', (req, res, next) => {
-  const role = req.query.role || 'BUYER'; 
+  const role = req.query.role; // Only registration will have a role
   googleAuth(role)(req, res, next);
 });
 router.get('/google/callback', googleCallback);
