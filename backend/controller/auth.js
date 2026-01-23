@@ -156,35 +156,54 @@ passport.use(new GoogleStrategy({
 async (req, accessToken, refreshToken, profile, done) => {
   try {
     const existingOAuth = await findOAuthByProviderAndProviderUserId('google', profile.id);
+    // Check if this is a registration flow (has role parameter)
+    const isRegistrationFlow = req.query.state?.includes('register');
     
     if (existingOAuth) {
       const user = await prisma.user.findUnique({ 
         where: { user_id: existingOAuth.user_id },
         include: { farmer: true, buyer: true }
       });
-      return done(null, { user, isNew: false });
+      // If user exists and this is a registration attempt, flag it
+      if (isRegistrationFlow) {
+        return done(null, { user, isNew: false, alreadyExists: true });
+      }
+      // For login flow, allow existing user to sign in
+      return done(null, { user, isNew: false, alreadyExists: false });
     } else {
-      const intendedRole = req.query.state || 'BUYER';
-      
-      const newUser = await prisma.user.create({
-        data: {
-          email: profile.emails[0].value,
-          password_hash: null, 
-          role: intendedRole,
-        },
-      });
-
-      await createOAuth('google', profile.id, newUser.user_id);
-      
-      return done(null, { 
-        user: newUser, 
-        isNew: true, 
-        needsProfileCompletion: true,
-        googleProfile: {
-          firstName: profile.name?.givenName || '',
-          lastName: profile.name?.familyName || '',
+      // New user - only allow creation if registration flow with valid role
+      let intendedRole = 'BUYER';
+      if (isRegistrationFlow) {
+        intendedRole = req.query.state?.replace('register_', '') || 'BUYER';
+        // Validate intendedRole
+        const validRoles = ['BUYER', 'FARMER'];
+        if (!validRoles.includes(intendedRole)) {
+          return done(new Error('Invalid registration role'));
         }
-      });
+        const newUser = await prisma.user.create({
+          data: {
+            email: profile.emails[0].value,
+            password_hash: null, 
+            role: intendedRole,
+          },
+        });
+        await createOAuth('google', profile.id, newUser.user_id);
+        return done(null, { 
+          user: newUser, 
+          isNew: true, 
+          needsProfileCompletion: true,
+          alreadyExists: false,
+          googleProfile: {
+            firstName: profile.name?.givenName || '',
+            lastName: profile.name?.familyName || '',
+          }
+        });
+      } else {
+        return done(null, false, {
+            message: 'No account found. Please register first.',
+            });
+
+      }
     }
   } catch (err) {
     return done(err);
@@ -243,11 +262,19 @@ export const completeOAuthProfile = async (req, res) => {
 };
 
 export const googleCallback = (req, res) => {
-  passport.authenticate('google', { session: false }, (err, data) => {
+  passport.authenticate('google', { session: false }, (err, data,info) => {
+        if (info && info.message === 'No account found. Please register first.') {
+      return res.redirect(`${process.env.FRONTEND_URL}/login?oauthError=no_account`);
+    }
     if (err) return res.status(500).json({ error: MSG_OAUTH_FAILED, details: err.message });
     if (!data) return res.status(401).json({ error: MSG_AUTHENTICATION_FAILED });
 
-    const { user, isNew, needsProfileCompletion, googleProfile } = data;
+    const { user, isNew, needsProfileCompletion, googleProfile, alreadyExists } = data;
+
+    // If account already exists during registration flow
+    if (alreadyExists) {
+      return res.redirect(`${process.env.FRONTEND_URL}/oauth-success?accountExists=true`);
+    }
 
     if (isNew && needsProfileCompletion) {
       const params = new URLSearchParams({
@@ -267,13 +294,22 @@ export const googleCallback = (req, res) => {
       { expiresIn: '1d' }
     );
 
+    // Store token in cookie and redirect to OAuth success page
+    res.cookie('token', token, { 
+      httpOnly: true, 
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 24 * 60 * 60 * 1000 // 1 day
+    });
+    
+    // Redirect to OAuth success page with token
     res.redirect(`${process.env.FRONTEND_URL}/oauth-success?token=${token}`);
   })(req, res);
 };
 
-export const googleAuth = (role = 'BUYER') => {
+export const googleAuth = (role) => {
   return passport.authenticate('google', {
     scope: ['profile', 'email'],
-    state: role,
+    // If role is provided, it's registration. Otherwise, it's login.
+    state: role ? `register_${role}` : 'login',
   });
 };
