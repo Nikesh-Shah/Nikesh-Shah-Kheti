@@ -10,6 +10,7 @@ import orderRoutes from './routes/Order.js';
 import paymentRoutes from './routes/Payment.js';
 import deviceRoutes from './routes/Device.js';
 import sensorReadingRoutes from './routes/SensorReading.js';
+import weatherRoutes from './routes/Weather.js';
 import {MSG_SERVER_IS_RUNNING } from './constants/message.constants.js';
 import cookieParser from 'cookie-parser';
 
@@ -34,13 +35,14 @@ app.get('/', (req, res) => {
 });
 app.use('/api/auth', authRoutes);
 app.use('/api/ml', mlRoutes);
-app.use('/api/product', productRoutes);
-app.use('/api/category', categoryRoutes);
+app.use('/api/products', productRoutes);
+app.use('/api/categories', categoryRoutes);
 app.use('/api/cart', cartRoutes);
-app.use('/api/order', orderRoutes);
-app.use('/api/payment', paymentRoutes);
-app.use('/api/device', deviceRoutes);
-app.use('/api/sensor-reading', sensorReadingRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/devices', deviceRoutes);
+app.use('/api/sensor-readings', sensorReadingRoutes);
+app.use('/api/weather', weatherRoutes);
 
 app.listen(PORT, () => {
   console.log(`${MSG_SERVER_IS_RUNNING} ${PORT}`);
