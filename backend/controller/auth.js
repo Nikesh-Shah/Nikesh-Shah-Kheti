@@ -313,3 +313,34 @@ export const googleAuth = (role) => {
     state: role ? `register_${role}` : 'login',
   });
 };
+
+export const getCurrentUser = async (req, res) => {
+  try {
+    const userId = req.userId; // Set by authMiddleware
+
+    const user = await prisma.user.findUnique({
+      where: { user_id: userId },
+      include: { 
+        farmer: true, 
+        buyer: true 
+      },
+      select: {
+        user_id: true,
+        email: true,
+        role: true,
+        created_at: true,
+        updated_at: true,
+        farmer: true,
+        buyer: true,
+      }
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.status(200).json({ user });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch user', details: err.message });
+  }
+};
