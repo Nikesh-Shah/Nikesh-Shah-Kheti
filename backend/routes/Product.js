@@ -6,13 +6,14 @@ import {
   updateProduct,
   deleteProduct
 } from '../controller/Product.js';
+import { upload } from '../middleware/uploadMiddleware.js';
 
 const router = express.Router();
 
-router.post('/', createProduct);
+router.post('/', upload.single('image'), createProduct);
 router.get('/', getAllProducts);
 router.get('/:id', getProductById);
-router.put('/:id', updateProduct);
+router.put('/:id', upload.single('image'), updateProduct);
 router.delete('/:id', deleteProduct);
 
 export default router;
