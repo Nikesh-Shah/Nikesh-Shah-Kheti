@@ -12,10 +12,13 @@ import {
 import { Sprout, Mail, Lock, ArrowRight, AlertCircle, Eye, EyeOff } from "lucide-react";
 import { useState,useEffect } from "react";
 import { useLoginMutation } from "@/store/api/authApi";
+import { useDispatch } from "react-redux";
+import { setCredentials } from "@/store/slices/authSlice";
 import '../App.css'
 
 const Login = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -28,14 +31,11 @@ const Login = () => {
     try {
       const result = await login({ email, password }).unwrap();
       
-      if (result.token) {
-        localStorage.setItem('token', result.token);
-      }
-
-      // Save user data
-      if (result.user) {
-        localStorage.setItem('user', JSON.stringify(result.user));
-      }
+      // Save to Redux store (which also saves to localStorage)
+      dispatch(setCredentials({
+        user: result.user,
+        token: result.token
+      }));
 
       switch (result.user.role) {
         case 'FARMER':
