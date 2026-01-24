@@ -1,4 +1,5 @@
 import prisma from '../config/prismaClient.js';
+import cloudinary from '../config/cloudinary.js';
 import { MSG_FAILED_TO_CREATE_PRODUCT, 
   MSG_FAILED_TO_FETCH_PRODUCTS, 
   MSG_PRODUCT_NOT_FOUND,
@@ -11,18 +12,37 @@ import { MSG_FAILED_TO_CREATE_PRODUCT,
 
 export const createProduct = async (req, res) => {
   try {
-    const { farmer_id, category_id, name, description, quantity, unit, price, harvest_date, status } = req.body;
+    const { farmer_id, category_id, name, description, quantity, unit, price, harvest_date, status = 'AVAILABLE' } = req.body;
+    
+    let image_url = null;
+
+    // Upload image to Cloudinary if provided
+    if (req.file) {
+      // Convert buffer to base64
+      const b64 = Buffer.from(req.file.buffer).toString('base64');
+      const dataURI = `data:${req.file.mimetype};base64,${b64}`;
+
+      // Upload to Cloudinary
+      const uploadResult = await cloudinary.uploader.upload(dataURI, {
+        folder: 'kheti/products',
+        resource_type: 'auto',
+      });
+
+      image_url = uploadResult.secure_url;
+    }
+
     const product = await prisma.product.create({
       data: {
-        farmer_id,
-        category_id,
+        farmer_id: Number(farmer_id),
+        category_id: Number(category_id),
         name,
         description,
-        quantity,
+        image_url,
+        quantity: Number(quantity),
         unit,
-        price,
+        price: Number(price),
         harvest_date: new Date(harvest_date),
-        status,
+        status: status || 'AVAILABLE', // Default to AVAILABLE
       },
     });
     res.status(201).json(product);
@@ -60,17 +80,34 @@ export const updateProduct = async (req, res) => {
   try {
     const { id } = req.params;
     const { category_id, name, description, quantity, unit, price, harvest_date, status } = req.body;
+    
+    let image_url = undefined;
+
+    // Upload new image to Cloudinary if provided
+    if (req.file) {
+      const b64 = Buffer.from(req.file.buffer).toString('base64');
+      const dataURI = `data:${req.file.mimetype};base64,${b64}`;
+
+      const uploadResult = await cloudinary.uploader.upload(dataURI, {
+        folder: 'kheti/products',
+        resource_type: 'auto',
+      });
+
+      image_url = uploadResult.secure_url;
+    }
+
     const product = await prisma.product.update({
       where: { product_id: Number(id) },
       data: {
-        category_id,
-        name,
-        description,
-        quantity,
-        unit,
-        price,
-        harvest_date: harvest_date ? new Date(harvest_date) : undefined,
-        status,
+        ...(category_id && { category_id: Number(category_id) }),
+        ...(name && { name }),
+        ...(description && { description }),
+        ...(image_url && { image_url }),
+        ...(quantity && { quantity: Number(quantity) }),
+        ...(unit && { unit }),
+        ...(price && { price: Number(price) }),
+        ...(harvest_date && { harvest_date: new Date(harvest_date) }),
+        ...(status && { status }),
       },
     });
     res.status(200).json(product);
