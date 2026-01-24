@@ -10,9 +10,11 @@ import { paymentApi } from './api/paymentApi';
 import { deviceApi } from './api/deviceApi';
 import { sensorReadingApi } from './api/sensorReadingApi';
 import { weatherApi } from './api/weatherApi';
+import authReducer from './slices/authSlice';
 
 export const store = configureStore({
   reducer: {
+    auth: authReducer,
     [authApi.reducerPath]: authApi.reducer,
     [mlApi.reducerPath]: mlApi.reducer,
     [productApi.reducerPath]: productApi.reducer,
