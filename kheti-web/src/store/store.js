@@ -9,6 +9,7 @@ import { orderApi } from './api/orderApi';
 import { paymentApi } from './api/paymentApi';
 import { deviceApi } from './api/deviceApi';
 import { sensorReadingApi } from './api/sensorReadingApi';
+import { weatherApi } from './api/weatherApi';
 
 export const store = configureStore({
   reducer: {
@@ -21,6 +22,7 @@ export const store = configureStore({
     [paymentApi.reducerPath]: paymentApi.reducer,
     [deviceApi.reducerPath]: deviceApi.reducer,
     [sensorReadingApi.reducerPath]: sensorReadingApi.reducer,
+    [weatherApi.reducerPath]: weatherApi.reducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware()
@@ -32,7 +34,8 @@ export const store = configureStore({
       .concat(orderApi.middleware)
       .concat(paymentApi.middleware)
       .concat(deviceApi.middleware)
-      .concat(sensorReadingApi.middleware),
+      .concat(sensorReadingApi.middleware)
+      .concat(weatherApi.middleware),
 });
 
 setupListeners(store.dispatch);
