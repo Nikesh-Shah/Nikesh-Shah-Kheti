@@ -3,10 +3,13 @@ import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle2, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useDispatch } from "react-redux";
+import { setCredentials } from "@/store/slices/authSlice";
 import '../App.css';
 
 const OAuthSuccess = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const [searchParams] = useSearchParams();
   const [showSuccess, setShowSuccess] = useState(false);
   const token = searchParams.get('token');
@@ -23,32 +26,81 @@ const OAuthSuccess = () => {
       return;
     }
 
-    // Decode token to get user info
+    // Decode token to get basic info
     try {
       const payload = JSON.parse(atob(token.split('.')[1]));
-      const role = payload.role;
+      
+      // Fetch full user data from backend
+      fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/me`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+        .then(res => res.json())
+        .then(data => {
+          if (data.user) {
+            // Save to Redux store (which also saves to localStorage)
+            dispatch(setCredentials({
+              user: data.user,
+              token: token
+            }));
 
-      // Store token
-      localStorage.setItem('token', token);
-
-      // Show loader for 2 seconds
-      setTimeout(() => {
-        setShowSuccess(true);
-        
-        // Show success message for 1 second, then redirect
-        setTimeout(() => {
-          if (role === 'FARMER') {
-            navigate('/farmer/dashboard');
+            // Show loader for 1 second
+            setTimeout(() => {
+              setShowSuccess(true);
+              
+              // Show success message for 1 second, then redirect
+              setTimeout(() => {
+                if (data.user.role === 'FARMER') {
+                  navigate('/farmer/dashboard');
+                } else {
+                  navigate('/');
+                }
+              }, 1000);
+            }, 1000);
           } else {
-            navigate('/');
+            // Fallback: save token and basic info from JWT
+            dispatch(setCredentials({
+              user: payload,
+              token: token
+            }));
+
+            setTimeout(() => {
+              setShowSuccess(true);
+              setTimeout(() => {
+                if (payload.role === 'FARMER') {
+                  navigate('/farmer/dashboard');
+                } else {
+                  navigate('/');
+                }
+              }, 1000);
+            }, 1000);
           }
-        }, 1000);
-      }, 1000);
+        })
+        .catch(err => {
+          console.error('Failed to fetch user:', err);
+          // Fallback: save token and basic info from JWT
+          dispatch(setCredentials({
+            user: payload,
+            token: token
+          }));
+
+          setTimeout(() => {
+            setShowSuccess(true);
+            setTimeout(() => {
+              if (payload.role === 'FARMER') {
+                navigate('/farmer/dashboard');
+              } else {
+                navigate('/');
+              }
+            }, 1000);
+          }, 1000);
+        });
     } catch (err) {
       console.error('Invalid token:', err);
       navigate('/login');
     }
-  }, [token, accountExists, navigate]);
+  }, [token, accountExists, navigate, dispatch]);
 
   // Account already exists UI
   if (accountExists === 'true') {
