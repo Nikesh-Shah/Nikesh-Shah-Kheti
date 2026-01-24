@@ -10,6 +10,7 @@ import FarmerDashboard from './pages/farmer/Dashboard';
 import AdminDashboard from './pages/admin/Dashboard';
 import Home from './pages/Home';
 import Hero from './components/Hero';
+import About from './pages/About';
 function App() {
 
   return (
@@ -22,6 +23,7 @@ function App() {
         <Route path="/farmer/dashboard" element={<FarmerDashboard />} />
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
         <Route path="/" element={<Home />} />
+        <Route path="/about" element={<About />} />
         <Route path="/hero" element={<Hero />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>

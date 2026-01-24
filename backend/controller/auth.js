@@ -316,7 +316,15 @@ export const googleAuth = (role) => {
 
 export const getCurrentUser = async (req, res) => {
   try {
+    console.log('getCurrentUser called');
+    console.log('req.userId:', req.userId);
+    console.log('req.user:', req.user);
+    
     const userId = req.userId; // Set by authMiddleware
+
+    if (!userId) {
+      return res.status(401).json({ error: 'User ID not found in token' });
+    }
 
     const user = await prisma.user.findUnique({
       where: { user_id: userId },
@@ -341,6 +349,7 @@ export const getCurrentUser = async (req, res) => {
 
     res.status(200).json({ user });
   } catch (err) {
+    console.error('getCurrentUser error:', err);
     res.status(500).json({ error: 'Failed to fetch user', details: err.message });
   }
 };
