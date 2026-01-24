@@ -1,5 +1,6 @@
 import express from 'express';
-import { register, login, googleAuth, googleCallback, completeOAuthProfile } from '../controller/auth.js';
+import { register, login, googleAuth, googleCallback, completeOAuthProfile, getCurrentUser } from '../controller/auth.js';
+import { authenticate } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
@@ -12,5 +13,8 @@ router.get('/google', (req, res, next) => {
 });
 router.get('/google/callback', googleCallback);
 router.post('/complete-profile', completeOAuthProfile);
+
+// Protected route to get current user
+router.get('/me', authenticate, getCurrentUser);
 
 export default router;
