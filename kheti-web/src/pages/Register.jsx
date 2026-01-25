@@ -2,7 +2,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Card,
   CardContent,
@@ -42,6 +48,10 @@ const Register = () => {
   const [selectedProvinceId, setSelectedProvinceId] = useState(null);
   const [selectedDistrictId, setSelectedDistrictId] = useState(null);
   
+  // Search states for dropdowns
+  const [districtSearch, setDistrictSearch] = useState("");
+  const [municipalitySearch, setMunicipalitySearch] = useState("");
+  
   const [register, { isLoading, error }] = useRegisterMutation();
   const [validationError, setValidationError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -55,6 +65,14 @@ const Register = () => {
     return selectedProvince ? selectedProvince.districtList : [];
   }, [selectedProvinceId]);
 
+  // Filter districts based on search
+  const filteredDistricts = useMemo(() => {
+    if (!districtSearch) return availableDistricts;
+    return availableDistricts.filter(d => 
+      d.name.toLowerCase().includes(districtSearch.toLowerCase())
+    );
+  }, [availableDistricts, districtSearch]);
+
   // Get available municipalities based on selected district
   const availableMunicipalities = useMemo(() => {
     if (!selectedDistrictId) return [];
@@ -62,31 +80,13 @@ const Register = () => {
     return district ? district.municipalityList : [];
   }, [selectedDistrictId, availableDistricts]);
 
-  const handleProvinceChange = (e) => {
-    const provinceId = parseInt(e.target.value);
-    setSelectedProvinceId(provinceId);
-    const selectedProvince = nepalLocationData.provinceList.find(p => p.id === provinceId);
-    setProvince(selectedProvince?.name || "");
-    // Reset district and municipality when province changes
-    setDistrict("");
-    setMunicipality("");
-    setSelectedDistrictId(null);
-  };
-
-  const handleDistrictChange = (e) => {
-    const districtId = parseInt(e.target.value);
-    setSelectedDistrictId(districtId);
-    const selectedDistrict = availableDistricts.find(d => d.id === districtId);
-    setDistrict(selectedDistrict?.name || "");
-    // Reset municipality when district changes
-    setMunicipality("");
-  };
-
-  const handleMunicipalityChange = (e) => {
-    const municipalityId = parseInt(e.target.value);
-    const selectedMunicipality = availableMunicipalities.find(m => m.id === municipalityId);
-    setMunicipality(selectedMunicipality?.name || "");
-  };
+  // Filter municipalities based on search
+  const filteredMunicipalities = useMemo(() => {
+    if (!municipalitySearch) return availableMunicipalities;
+    return availableMunicipalities.filter(m => 
+      m.name.toLowerCase().includes(municipalitySearch.toLowerCase())
+    );
+  }, [availableMunicipalities, municipalitySearch]);
 
   const handleStep1Submit = (e) => {
     e.preventDefault();
@@ -102,10 +102,8 @@ const Register = () => {
       return;
     }
 
-    // Only go to step 2 for farmers
-    if (role === "FARMER") {
-      setStep(2);
-    }
+    // Go to step 2 for both buyers and farmers
+    setStep(2);
   };
 
   const handleBuyerSubmit = async (e) => {
@@ -233,6 +231,54 @@ const Register = () => {
         <Card className="border-0 shadow-xl">
           <CardHeader className="text-center pb-2">
             <CardTitle className="text-2xl">Create Account</CardTitle>
+            
+            {/* Step Indicator */}
+            <div className="mt-6 mb-2">
+              <div className="flex items-center justify-center gap-2">
+                {/* Step 1 */}
+                <div className="flex items-center">
+                    <div className={`flex items-center justify-center w-8 h-8 rounded-full border-2 transition-all ${
+                      step === 1 
+                        ? 'border-primary bg-primary text-white' 
+                        : step > 1 
+                        ? 'border-primary bg-primary text-white'
+                        : 'border-muted-foreground/30 text-muted-foreground'
+                    }`}>
+                      {step > 1 ? (
+                        <CheckCircle2 className="h-4 w-4" />
+                      ) : (
+                        <span className="text-sm font-semibold">1</span>
+                      )}
+                    </div>
+                    <span className={`ml-2 text-sm font-medium ${
+                      step === 1 ? 'text-foreground' : 'text-muted-foreground'
+                    }`}>
+                      Account
+                    </span>
+                  </div>
+
+                  {/* Divider Line */}
+                  <div className={`w-12 h-0.5 ${
+                    step > 1 ? 'bg-primary' : 'bg-muted-foreground/30'
+                  }`} />
+
+                  {/* Step 2 */}
+                  <div className="flex items-center">
+                    <div className={`flex items-center justify-center w-8 h-8 rounded-full border-2 transition-all ${
+                      step === 2 
+                        ? 'border-primary bg-primary text-white' 
+                        : 'border-muted-foreground/30 text-muted-foreground'
+                    }`}>
+                      <span className="text-sm font-semibold">2</span>
+                    </div>
+                    <span className={`ml-2 text-sm font-medium ${
+                      step === 2 ? 'text-foreground' : 'text-muted-foreground'
+                    }`}>
+                      Details
+                    </span>
+                  </div>
+                </div>
+              </div>
           </CardHeader>
 
           <CardContent>
@@ -244,9 +290,9 @@ const Register = () => {
               </div>
             )}
 
-            {/* Buyer Registration - Single Step */}
-            {step === 1 && role === "BUYER" && (
-              <form onSubmit={handleBuyerSubmit} className="space-y-5">
+            {/* Step 1: Email, Password, Role Selection */}
+            {step === 1 && (
+              <form onSubmit={handleStep1Submit} className="space-y-5">
                 {/* Error Message */}
                 {(validationError || error) && (
                   <div className="flex items-center gap-2 p-3 bg-destructive/10 text-destructive rounded-lg text-sm">
@@ -334,6 +380,57 @@ const Register = () => {
                     </button>
                   </div>
                 </div>
+
+                {/* Role Selection */}
+                <div className="space-y-2">
+                  <Label>Do you want to register as a Farmer or Consumer?</Label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setRole("BUYER")}
+                      className={`py-2.5 px-4 rounded-lg border-2 transition-all font-medium ${
+                        role === "BUYER"
+                          ? "border-primary bg-primary text-white"
+                          : "border-border hover:border-primary/50"
+                      }`}
+                    >
+                      Buyer
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRole("FARMER")}
+                      className={`py-2.5 px-4 rounded-lg border-2 transition-all font-medium ${
+                        role === "FARMER"
+                          ? "border-primary bg-primary text-white"
+                          : "border-border hover:border-primary/50"
+                      }`}
+                    >
+                      Farmer
+                    </button>
+                  </div>
+                </div>
+
+                <Button 
+                  type="submit" 
+                  className="w-full h-11 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium" 
+                  size="lg"
+                >
+                  Continue
+                  <ArrowRight className="h-4 w-4 ml-2" />
+                </Button>
+              </form>
+            )}
+
+            {/* Step 2: Personal Details (for both Buyer and Farmer) */}
+            {step === 2 && role === "BUYER" && (
+              <form onSubmit={handleBuyerSubmit} className="space-y-5">
+                {/* Error Message */}
+                {(validationError || error) && (
+                  <div className="flex items-center gap-2 p-3 bg-destructive/10 text-destructive rounded-lg text-sm">
+                    <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                    <span>{validationError || error.data?.error || 'Something went wrong'}</span>
+                  </div>
+                )}
 
                 {/* First Name */}
                 <div className="space-y-2">
@@ -389,192 +486,41 @@ const Register = () => {
                   </div>
                 </div>
 
-                {/* Role Selection */}
-                <div className="space-y-2">
-                  <Label>Do you want to register as a Farmer or Consumer?</Label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setRole("BUYER")}
-                      className={`py-2.5 px-4 rounded-lg border-2 transition-all font-medium ${
-                        role === "BUYER"
-                          ? "border-primary bg-primary text-white"
-                          : "border-border hover:border-primary/50"
-                      }`}
-                      disabled={isLoading}
-                    >
-                      Buyer
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRole("FARMER");
-                        setStep(1);
-                      }}
-                      className={`py-2.5 px-4 rounded-lg border-2 transition-all font-medium ${
-                        role === "FARMER"
-                          ? "border-primary bg-primary text-white"
-                          : "border-border hover:border-primary/50"
-                      }`}
-                      disabled={isLoading}
-                    >
-                      Farmer
-                    </button>
-                  </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full h-11 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 font-medium"
+                    size="lg"
+                    onClick={() => setStep(1)}
+                    disabled={isLoading}
+                  >
+                    Back
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    className="w-full h-11 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium" 
+                    size="lg" 
+                    disabled={isLoading}
+                  >
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Creating Account...
+                      </>
+                    ) : (
+                      <>
+                        Create Account
+                        <ArrowRight className="h-4 w-4 ml-2" />
+                      </>
+                    )}
+                  </Button>
                 </div>
-
-                <Button 
-                  type="submit" 
-                  className="w-full h-11 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium" 
-                  size="lg" 
-                  disabled={isLoading}
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Creating Account...
-                    </>
-                  ) : (
-                    <>
-                      Create Account
-                      <ArrowRight className="h-4 w-4 ml-2" />
-                    </>
-                  )}
-                </Button>
               </form>
             )}
 
-            {/* Farmer Step 1: Email, Password, Role */}
-            {step === 1 && role === "FARMER" && (
-              <form onSubmit={handleStep1Submit} className="space-y-5">
-                {/* Error Message */}
-                {(validationError || error) && (
-                  <div className="flex items-center gap-2 p-3 bg-destructive/10 text-destructive rounded-lg text-sm">
-                    <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                    <span>{validationError || error.data?.error || 'Something went wrong'}</span>
-                  </div>
-                )}
-
-                {/* Email */}
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      id="email"
-                      type="email"
-                      placeholder="you@example.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="pl-10"
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* Password */}
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      id="password"
-                      type={showPassword ? "text" : "password"}
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="pl-10 pr-10"
-                      required
-                      minLength={8}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Confirm Password */}
-                <div className="space-y-2">
-                  <Label htmlFor="confirmPassword">Confirm Password</Label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      id="confirmPassword"
-                      type={showConfirmPassword ? "text" : "password"}
-                      placeholder="••••••••"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="pl-10 pr-10"
-                      required
-                      minLength={8}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      {showConfirmPassword ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Role Selection */}
-                <div className="space-y-2">
-                  <Label>Do you want to register as a Farmer or Consumer?</Label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRole("BUYER");
-                        setStep(1);
-                      }}
-                      className={`py-2.5 px-4 rounded-lg border-2 transition-all font-medium ${
-                        role === "BUYER"
-                          ? "border-primary bg-primary text-white"
-                          : "border-border hover:border-primary/50"
-                      }`}
-                    >
-                      Buyer
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRole("FARMER")}
-                      className={`py-2.5 px-4 rounded-lg border-2 transition-all font-medium ${
-                        role === "FARMER"
-                          ? "border-primary bg-primary text-white"
-                          : "border-border hover:border-primary/50"
-                      }`}
-                    >
-                      Farmer
-                    </button>
-                  </div>
-                </div>
-
-                <Button 
-                  type="submit" 
-                  className="w-full h-11 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium" 
-                  size="lg"
-                >
-                  Continue
-                  <ArrowRight className="h-4 w-4 ml-2" />
-                </Button>
-              </form>
-            )}
-
-            {/* Farmer Step 2: Personal Details */}
-            {step === 2 && (
+            {/* Step 2: Personal Details for Farmers */}
+            {step === 2 && role === "FARMER" && (
               <form onSubmit={handleStep2Submit} className="space-y-5">
                 {/* Error Message */}
                 {(validationError || error) && (
@@ -644,61 +590,114 @@ const Register = () => {
                     <div className="space-y-2">
                       <Label htmlFor="province" className="font-medium">Province</Label>
                       <Select
-                        id="province"
-                        value={selectedProvinceId || ""}
-                        onChange={handleProvinceChange}
-                        icon={MapPin}
-                        required
+                        value={selectedProvinceId?.toString() || ""}
+                        onValueChange={(value) => {
+                          const provinceId = parseInt(value);
+                          setSelectedProvinceId(provinceId);
+                          const selectedProvince = nepalLocationData.provinceList.find(p => p.id === provinceId);
+                          setProvince(selectedProvince?.name || "");
+                          setDistrict("");
+                          setMunicipality("");
+                          setSelectedDistrictId(null);
+                        }}
                         disabled={isLoading}
                       >
-                        <option value="" disabled>Select Province</option>
-                        {nepalLocationData.provinceList.map((prov) => (
-                          <option key={prov.id} value={prov.id}>
-                            {prov.name}
-                          </option>
-                        ))}
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select Province" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-[250px] overflow-y-auto">
+                          {nepalLocationData.provinceList.map((prov) => (
+                            <SelectItem key={prov.id} value={prov.id.toString()}>
+                              {prov.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
                       </Select>
                     </div>
 
                     <div className="space-y-2">
                       <Label htmlFor="district" className="font-medium">District</Label>
                       <Select
-                        id="district"
-                        value={selectedDistrictId || ""}
-                        onChange={handleDistrictChange}
-                        icon={MapPin}
-                        required
+                        value={selectedDistrictId?.toString() || ""}
+                        onValueChange={(value) => {
+                          const districtId = parseInt(value);
+                          setSelectedDistrictId(districtId);
+                          const selectedDistrict = availableDistricts.find(d => d.id === districtId);
+                          setDistrict(selectedDistrict?.name || "");
+                          setMunicipality("");
+                          setDistrictSearch(""); // Clear search after selection
+                        }}
                         disabled={isLoading || !selectedProvinceId}
                       >
-                        <option value="" disabled>
-                          {!selectedProvinceId ? 'Please select province first' : 'Select District'}
-                        </option>
-                        {availableDistricts.map((dist) => (
-                          <option key={dist.id} value={dist.id}>
-                            {dist.name}
-                          </option>
-                        ))}
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder={!selectedProvinceId ? 'Please select province first' : 'Select District'} />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-[300px]" position="popper" align="start" sideOffset={4}>
+                          <div className="flex items-center border-b px-3 pb-2 pt-2 sticky top-0 bg-background z-10">
+                            <Input
+                              placeholder="Search district..."
+                              value={districtSearch}
+                              onChange={(e) => setDistrictSearch(e.target.value)}
+                              className="h-8"
+                              onKeyDown={(e) => e.stopPropagation()}
+                            />
+                          </div>
+                          <div className="max-h-[250px] overflow-y-auto">
+                            {filteredDistricts.length > 0 ? (
+                              filteredDistricts.map((dist) => (
+                                <SelectItem key={dist.id} value={dist.id.toString()}>
+                                  {dist.name}
+                                </SelectItem>
+                              ))
+                            ) : (
+                              <div className="py-6 text-center text-sm text-muted-foreground">
+                                No district found
+                              </div>
+                            )}
+                          </div>
+                        </SelectContent>
                       </Select>
                     </div>
 
                     <div className="space-y-2">
                       <Label htmlFor="municipality" className="font-medium">Municipality</Label>
                       <Select
-                        id="municipality"
-                        value={municipality ? availableMunicipalities.find(m => m.name === municipality)?.id || "" : ""}
-                        onChange={handleMunicipalityChange}
-                        icon={MapPin}
-                        required
+                        value={municipality ? availableMunicipalities.find(m => m.name === municipality)?.id.toString() || "" : ""}
+                        onValueChange={(value) => {
+                          const municipalityId = parseInt(value);
+                          const selectedMunicipality = availableMunicipalities.find(m => m.id === municipalityId);
+                          setMunicipality(selectedMunicipality?.name || "");
+                          setMunicipalitySearch(""); // Clear search after selection
+                        }}
                         disabled={isLoading || !selectedDistrictId}
                       >
-                        <option value="" disabled>
-                          {!selectedDistrictId ? 'Please select district first' : 'Select Municipality'}
-                        </option>
-                        {availableMunicipalities.map((mun) => (
-                          <option key={mun.id} value={mun.id}>
-                            {mun.name}
-                          </option>
-                        ))}
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder={!selectedDistrictId ? 'Please select district first' : 'Select Municipality'} />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-[300px]" position="popper" align="start" sideOffset={4}>
+                          <div className="flex items-center border-b px-3 pb-2 pt-2 sticky top-0 bg-background z-10">
+                            <Input
+                              placeholder="Search municipality..."
+                              value={municipalitySearch}
+                              onChange={(e) => setMunicipalitySearch(e.target.value)}
+                              className="h-8"
+                              onKeyDown={(e) => e.stopPropagation()}
+                            />
+                          </div>
+                          <div className="max-h-[250px] overflow-y-auto">
+                            {filteredMunicipalities.length > 0 ? (
+                              filteredMunicipalities.map((mun) => (
+                                <SelectItem key={mun.id} value={mun.id.toString()}>
+                                  {mun.name}
+                                </SelectItem>
+                              ))
+                            ) : (
+                              <div className="py-6 text-center text-sm text-muted-foreground">
+                                No municipality found
+                              </div>
+                            )}
+                          </div>
+                        </SelectContent>
                       </Select>
                     </div>
                   </>
