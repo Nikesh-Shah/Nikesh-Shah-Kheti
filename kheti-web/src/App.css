@@ -88,6 +88,7 @@
   --google-red: oklch(0.55 0.23 25);
   --google-yellow: oklch(0.82 0.17 88);
   --google-green: oklch(0.62 0.17 148);
+  --sidebar: hsl(0 0% 98%);
 }
 
 .dark {
@@ -122,6 +123,7 @@
   --sidebar-accent-foreground: oklch(0.93 0.012 142);
   --sidebar-border: oklch(0.38 0.038 155);
   --sidebar-ring: oklch(0.65 0.14 155);
+  --sidebar: hsl(240 5.9% 10%);
 }
 
 @layer base {
