@@ -14,9 +14,15 @@ import {
   ArrowRight,
   AlertTriangle,
   CheckCircle2,
-  Brain
+  Brain,
+  Loader2,
+  DollarSign,
+  Bell
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { useMemo, useState, useEffect } from "react";
+import { getSocket } from "@/config/socket";
 import {
   LineChart,
   Line,
@@ -28,41 +34,268 @@ import {
   AreaChart,
   Area,
 } from "recharts";
+import { useGetAllProductsQuery } from "@/store/api/productApi";
+import { useGetAllOrdersQuery } from "@/store/api/orderApi";
+import { useGetDevicesByFarmerIdQuery } from "@/store/api/deviceApi";
+import { useGetAllSensorReadingsQuery } from "@/store/api/sensorReadingApi";
+import { useGetPredictionsByFarmerQuery } from "@/store/api/mlApi";
+import { useGetFarmerEarningsQuery } from "@/store/api/earningsApi";
+import { useGetUserNotificationsQuery } from "@/store/api/notificationApi";
 
 const FarmerDashboard = () => {
-  const stats = [
-    { label: "Total Farms", value: "3", icon: MapPin, change: "+1 this month", color: "text-primary" },
-    { label: "Active Products", value: "12", icon: Package, change: "4 pending orders", color: "text-accent" },
-    { label: "Total Orders", value: "47", icon: ShoppingCart, change: "₹1.2L revenue", color: "text-primary" },
-    { label: "Sensor Alerts", value: "2", icon: AlertTriangle, change: "Needs attention", color: "text-destructive" },
-  ];
+  const { user } = useSelector((state) => state.auth);
+  const socket = getSocket();
+  
+  // State for real-time notifications
+  const [notifications, setNotifications] = useState([]);
+  
+  // Fetch data from APIs
+  const { data: productsData, isLoading: productsLoading } = useGetAllProductsQuery();
+  const { data: ordersData, isLoading: ordersLoading } = useGetAllOrdersQuery();
+  const { data: devicesData, isLoading: devicesLoading } = useGetDevicesByFarmerIdQuery(user?.id, {
+    skip: !user?.id,
+  });
+  const { data: sensorReadingsData, isLoading: sensorLoading } = useGetAllSensorReadingsQuery();
+  const { data: predictionsData, isLoading: predictionsLoading } = useGetPredictionsByFarmerQuery(user?.id, {
+    skip: !user?.id,
+  });
+  const { data: earningsData, isLoading: earningsLoading } = useGetFarmerEarningsQuery(user?.farmer?.farmer_id, {
+    skip: !user?.farmer?.farmer_id,
+  });
+  const { data: notificationsData, isLoading: notificationsLoading } = useGetUserNotificationsQuery(user?.user_id, {
+    skip: !user?.user_id,
+    pollingInterval: 30000, // Poll every 30 seconds
+  });
 
-  const sensorData = [
-    { time: "6AM", moisture: 65, temperature: 22, humidity: 78 },
-    { time: "9AM", moisture: 58, temperature: 25, humidity: 72 },
-    { time: "12PM", moisture: 45, temperature: 30, humidity: 65 },
-    { time: "3PM", moisture: 42, temperature: 32, humidity: 58 },
-    { time: "6PM", moisture: 55, temperature: 28, humidity: 68 },
-    { time: "9PM", moisture: 62, temperature: 24, humidity: 75 },
-  ];
+  // Filter data for current farmer
+  const myProducts = useMemo(() => 
+    productsData?.data?.filter(p => p.farmerId === user?.id) || [],
+    [productsData, user?.id]
+  );
 
-  const recentOrders = [
-    { id: "ORD-001", product: "Organic Rice", buyer: "Hari Thapa", amount: "₹4,500", status: "pending" },
-    { id: "ORD-002", product: "Fresh Tomatoes", buyer: "Sita Rai", amount: "₹1,200", status: "approved" },
-    { id: "ORD-003", product: "Green Chilies", buyer: "Krishna KC", amount: "₹800", status: "delivered" },
-  ];
+  const myOrders = useMemo(() => 
+    ordersData?.data?.filter(o => 
+      myProducts.some(p => o.items?.some(item => item.productId === p.id))
+    ) || [],
+    [ordersData, myProducts]
+  );
 
-  const alerts = [
-    { type: "warning", message: "Low soil moisture in Farm A - Paddy Field", time: "2 hours ago" },
-    { type: "warning", message: "pH level below optimal in Farm B", time: "5 hours ago" },
-    { type: "success", message: "Temperature optimal across all farms", time: "Just now" },
-  ];
+  const myDevices = useMemo(() => 
+    devicesData?.data || [],
+    [devicesData]
+  );
 
-  const cropRecommendations = [
-    { crop: "Wheat", confidence: 94, reason: "Ideal soil pH and temperature" },
-    { crop: "Mustard", confidence: 87, reason: "Good moisture retention" },
-    { crop: "Potato", confidence: 82, reason: "Suitable soil type" },
-  ];
+  const allSensorReadings = useMemo(() => 
+    sensorReadingsData?.data || [],
+    [sensorReadingsData]
+  );
+
+  const myPredictions = useMemo(() => 
+    predictionsData?.data || [],
+    [predictionsData]
+  );
+
+  // Initialize notifications from API
+  useEffect(() => {
+    if (notificationsData?.notifications) {
+      setNotifications(notificationsData.notifications.slice(0, 10));
+    }
+  }, [notificationsData]);
+
+  // Socket.IO real-time notifications
+  useEffect(() => {
+    if (!socket) return;
+
+    // Listen for notifications
+    const handleNotification = (notification) => {
+      setNotifications((prev) => [notification, ...prev].slice(0, 10)); // Keep last 10
+    };
+
+    socket.on("notification", handleNotification);
+
+    return () => {
+      socket.off("notification", handleNotification);
+    };
+  }, [socket]);
+
+  // Calculate stats
+  const stats = useMemo(() => {
+    const pendingOrders = myOrders.filter(o => o.status === 'PENDING').length;
+    const totalRevenue = myOrders
+      .filter(o => o.status === 'COMPLETED')
+      .reduce((sum, o) => sum + (o.total || 0), 0);
+    
+    const totalEarnings = earningsData?.totalEarnings || totalRevenue;
+    const thisMonthEarnings = earningsData?.thisMonthEarnings || 0;
+    
+    const criticalAlerts = allSensorReadings.filter(r => {
+      const deviceId = r.deviceId;
+      const isMyDevice = myDevices.some(d => d.id === deviceId);
+      return isMyDevice && (
+        (r.soilMoisture && r.soilMoisture < 40) ||
+        (r.pH && (r.pH < 5.5 || r.pH > 7.5))
+      );
+    }).length;
+
+    return [
+      { label: "Total Farms", value: myDevices.length.toString(), icon: MapPin, change: "Active devices", color: "text-primary" },
+      { label: "Total Earnings", value: `₹${(totalEarnings / 1000).toFixed(1)}K`, icon: DollarSign, change: `₹${(thisMonthEarnings / 1000).toFixed(1)}K this month`, color: "text-green-600" },
+      { label: "Active Products", value: myProducts.length.toString(), icon: Package, change: `${pendingOrders} pending orders`, color: "text-accent" },
+      { label: "Sensor Alerts", value: criticalAlerts.toString(), icon: AlertTriangle, change: criticalAlerts > 0 ? "Needs attention" : "All good", color: criticalAlerts > 0 ? "text-destructive" : "text-primary" },
+    ];
+  }, [myDevices, myProducts, myOrders, allSensorReadings, earningsData]);
+
+  // Prepare sensor chart data from recent readings
+  const sensorData = useMemo(() => {
+    if (!allSensorReadings.length || !myDevices.length) return [];
+    
+    const myDeviceIds = myDevices.map(d => d.id);
+    const myReadings = allSensorReadings
+      .filter(r => myDeviceIds.includes(r.deviceId))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .slice(0, 6)
+      .reverse();
+
+    return myReadings.map(r => {
+      const time = new Date(r.createdAt).toLocaleTimeString('en-US', { 
+        hour: 'numeric', 
+        hour12: true 
+      });
+      return {
+        time,
+        moisture: r.soilMoisture || 0,
+        temperature: r.temperature || 0,
+        humidity: r.humidity || 0,
+      };
+    });
+  }, [allSensorReadings, myDevices]);
+
+  // Prepare recent orders with product details
+  const recentOrders = useMemo(() => {
+    return myOrders
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .slice(0, 3)
+      .map(order => {
+        const firstItem = order.items?.[0];
+        const product = myProducts.find(p => p.id === firstItem?.productId);
+        return {
+          id: order.id,
+          product: product?.name || 'Unknown Product',
+          buyer: order.buyer?.name || order.buyer?.email || 'Unknown Buyer',
+          amount: `₹${order.total?.toLocaleString() || 0}`,
+          status: order.status?.toLowerCase() || 'pending',
+        };
+      });
+  }, [myOrders, myProducts]);
+
+  // Generate alerts from sensor readings and real-time notifications
+  const alerts = useMemo(() => {
+    const alertsList = [];
+    
+    // Add real-time notifications first
+    notifications.forEach(notif => {
+      const timeDiff = new Date().getTime() - new Date(notif.createdAt).getTime();
+      const minutesAgo = Math.floor(timeDiff / (1000 * 60));
+      const hoursAgo = Math.floor(minutesAgo / 60);
+      const timeStr = minutesAgo < 1 ? 'Just now' : 
+                      minutesAgo < 60 ? `${minutesAgo} min ago` : 
+                      `${hoursAgo} hours ago`;
+      
+      alertsList.push({
+        type: notif.type === 'order' || notif.type === 'payment' ? 'success' : 'warning',
+        message: notif.message || notif.title,
+        time: timeStr,
+      });
+    });
+    
+    // Add sensor-based alerts if no notifications
+    if (alertsList.length === 0) {
+      const myDeviceIds = myDevices.map(d => d.id);
+      const recentReadings = allSensorReadings
+        .filter(r => myDeviceIds.includes(r.deviceId))
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .slice(0, 10);
+
+      const currentTime = new Date().getTime();
+      
+      recentReadings.forEach(reading => {
+        const device = myDevices.find(d => d.id === reading.deviceId);
+        const deviceName = device?.name || 'Unknown Device';
+        const timeDiff = currentTime - new Date(reading.createdAt).getTime();
+        const hoursAgo = Math.floor(timeDiff / (1000 * 60 * 60));
+        const timeStr = hoursAgo < 1 ? 'Just now' : `${hoursAgo} hours ago`;
+
+        if (reading.soilMoisture && reading.soilMoisture < 40) {
+          alertsList.push({
+            type: 'warning',
+            message: `Low soil moisture (${reading.soilMoisture}%) in ${deviceName}`,
+            time: timeStr,
+          });
+        }
+        if (reading.pH && (reading.pH < 5.5 || reading.pH > 7.5)) {
+          alertsList.push({
+            type: 'warning',
+            message: `pH level ${reading.pH < 5.5 ? 'below' : 'above'} optimal in ${deviceName}`,
+            time: timeStr,
+          });
+        }
+        if (reading.temperature && reading.soilMoisture && reading.soilMoisture > 60 && reading.temperature > 20 && reading.temperature < 30) {
+          alertsList.push({
+            type: 'success',
+            message: `Optimal conditions in ${deviceName}`,
+            time: timeStr,
+          });
+        }
+      });
+    }
+
+    return alertsList.slice(0, 3);
+  }, [allSensorReadings, myDevices, notifications]);
+
+  // Prepare crop recommendations from ML predictions
+  const cropRecommendations = useMemo(() => {
+    if (!myPredictions || myPredictions.length === 0) {
+      return [
+        { crop: 'No Data', confidence: 0, reason: 'Add sensor data to get AI recommendations' }
+      ];
+    }
+
+    return myPredictions
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .slice(0, 3)
+      .map(pred => ({
+        crop: pred.predictedCrop || 'Unknown',
+        confidence: Math.round((pred.confidence || 0) * 100),
+        reason: pred.soilType ? `Soil: ${pred.soilType}, pH: ${pred.pH || 'N/A'}` : 'Based on sensor data',
+      }));
+  }, [myPredictions]);
+
+  // Get latest sensor reading for current stats
+  const latestReading = useMemo(() => {
+    if (!allSensorReadings.length || !myDevices.length) return null;
+    
+    const myDeviceIds = myDevices.map(d => d.id);
+    const myReadings = allSensorReadings
+      .filter(r => myDeviceIds.includes(r.deviceId))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    
+    return myReadings[0] || null;
+  }, [allSensorReadings, myDevices]);
+
+  const isLoading = productsLoading || ordersLoading || devicesLoading || sensorLoading || predictionsLoading || earningsLoading || notificationsLoading;
+
+  if (isLoading) {
+    return (
+      <FarmerDashboardLayout>
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <div className="text-center space-y-4">
+            <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
+            <p className="text-muted-foreground">Loading dashboard...</p>
+          </div>
+        </div>
+      </FarmerDashboardLayout>
+    );
+  }
 
   return (
     <FarmerDashboardLayout>
@@ -71,7 +304,7 @@ const FarmerDashboard = () => {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold text-foreground">
-              Welcome back, Ram! 🌾
+              Welcome back, {user?.name || 'Farmer'}! 
             </h1>
             <p className="text-muted-foreground mt-1">
               Here's what's happening with your farms today
@@ -134,81 +367,108 @@ const FarmerDashboard = () => {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={sensorData}>
-                    <defs>
-                      <linearGradient id="colorMoisture" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="hsl(142, 55%, 28%)" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="hsl(142, 55%, 28%)" stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(142, 20%, 88%)" />
-                    <XAxis dataKey="time" stroke="hsl(142, 15%, 45%)" fontSize={12} />
-                    <YAxis stroke="hsl(142, 15%, 45%)" fontSize={12} />
-                    <Tooltip 
-                      contentStyle={{ 
-                        backgroundColor: "hsl(0, 0%, 100%)", 
-                        border: "1px solid hsl(142, 20%, 88%)",
-                        borderRadius: "8px"
-                      }} 
-                    />
-                    <Area 
-                      type="monotone" 
-                      dataKey="moisture" 
-                      stroke="hsl(142, 55%, 28%)" 
-                      strokeWidth={2}
-                      fill="url(#colorMoisture)" 
-                      name="Moisture %"
-                    />
-                    <Line 
-                      type="monotone" 
-                      dataKey="temperature" 
-                      stroke="hsl(142, 65%, 42%)" 
-                      strokeWidth={2}
-                      dot={false}
-                      name="Temp °C"
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="flex items-center justify-center gap-6 mt-4 text-sm">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-primary" />
-                  <span className="text-muted-foreground">Moisture</span>
+              {sensorData.length > 0 ? (
+                <>
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={sensorData}>
+                        <defs>
+                          <linearGradient id="colorMoisture" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="hsl(142, 55%, 28%)" stopOpacity={0.3}/>
+                            <stop offset="95%" stopColor="hsl(142, 55%, 28%)" stopOpacity={0}/>
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(142, 20%, 88%)" />
+                        <XAxis dataKey="time" stroke="hsl(142, 15%, 45%)" fontSize={12} />
+                        <YAxis stroke="hsl(142, 15%, 45%)" fontSize={12} />
+                        <Tooltip 
+                          contentStyle={{ 
+                            backgroundColor: "hsl(0, 0%, 100%)", 
+                            border: "1px solid hsl(142, 20%, 88%)",
+                            borderRadius: "8px"
+                          }} 
+                        />
+                        <Area 
+                          type="monotone" 
+                          dataKey="moisture" 
+                          stroke="hsl(142, 55%, 28%)" 
+                          strokeWidth={2}
+                          fill="url(#colorMoisture)" 
+                          name="Moisture %"
+                        />
+                        <Line 
+                          type="monotone" 
+                          dataKey="temperature" 
+                          stroke="hsl(142, 65%, 42%)" 
+                          strokeWidth={2}
+                          dot={false}
+                          name="Temp °C"
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="flex items-center justify-center gap-6 mt-4 text-sm">
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-3 rounded-full bg-primary" />
+                      <span className="text-muted-foreground">Moisture</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-3 rounded-full bg-accent" />
+                      <span className="text-muted-foreground">Temperature</span>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="h-64 flex items-center justify-center">
+                  <div className="text-center text-muted-foreground">
+                    <Activity className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                    <p>No sensor data available</p>
+                    <p className="text-sm mt-1">Add devices to start tracking</p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-accent" />
-                  <span className="text-muted-foreground">Temperature</span>
-                </div>
-              </div>
+              )}
             </CardContent>
           </Card>
 
           {/* Alerts */}
           <Card variant="sensor">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Activity className="h-5 w-5 text-primary" />
-                Recent Alerts
-              </CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2">
+                  <Bell className="h-5 w-5 text-primary" />
+                  Recent Alerts & Notifications
+                </CardTitle>
+                {notifications.length > 0 && (
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
+                    {notifications.length}
+                  </span>
+                )}
+              </div>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                {alerts.map((alert, index) => (
-                  <div key={index} className="flex items-start gap-3 p-3 rounded-lg bg-secondary/50">
-                    {alert.type === "warning" ? (
-                      <AlertTriangle className="h-5 w-5 text-yellow-600 shrink-0 mt-0.5" />
-                    ) : (
-                      <CheckCircle2 className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm text-foreground">{alert.message}</p>
-                      <p className="text-xs text-muted-foreground mt-1">{alert.time}</p>
+              {alerts.length > 0 ? (
+                <div className="space-y-4">
+                  {alerts.map((alert, index) => (
+                    <div key={index} className="flex items-start gap-3 p-3 rounded-lg bg-secondary/50">
+                      {alert.type === "warning" ? (
+                        <AlertTriangle className="h-5 w-5 text-yellow-600 shrink-0 mt-0.5" />
+                      ) : (
+                        <CheckCircle2 className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-foreground">{alert.message}</p>
+                        <p className="text-xs text-muted-foreground mt-1">{alert.time}</p>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-12 text-center text-muted-foreground">
+                  <Bell className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                  <p>No notifications</p>
+                  <p className="text-sm mt-1">All systems normal</p>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -228,31 +488,40 @@ const FarmerDashboard = () => {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
-                {recentOrders.map((order) => (
-                  <div key={order.id} className="flex items-center justify-between p-3 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors">
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                        <Package className="h-5 w-5 text-primary" />
+              {recentOrders.length > 0 ? (
+                <div className="space-y-3">
+                  {recentOrders.map((order) => (
+                    <div key={order.id} className="flex items-center justify-between p-3 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                          <Package className="h-5 w-5 text-primary" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-foreground">{order.product}</p>
+                          <p className="text-xs text-muted-foreground">{order.buyer}</p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-sm font-medium text-foreground">{order.product}</p>
-                        <p className="text-xs text-muted-foreground">{order.buyer}</p>
+                      <div className="text-right">
+                        <p className="text-sm font-semibold text-foreground">{order.amount}</p>
+                        <span className={`text-xs px-2 py-0.5 rounded-full ${
+                          order.status === "pending" ? "bg-yellow-100 text-yellow-700" :
+                          order.status === "approved" || order.status === "confirmed" ? "bg-blue-100 text-blue-700" :
+                          order.status === "completed" || order.status === "delivered" ? "bg-green-100 text-green-700" :
+                          "bg-gray-100 text-gray-700"
+                        }`}>
+                          {order.status}
+                        </span>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm font-semibold text-foreground">{order.amount}</p>
-                      <span className={`text-xs px-2 py-0.5 rounded-full ${
-                        order.status === "pending" ? "bg-yellow-100 text-yellow-700" :
-                        order.status === "approved" ? "bg-blue-100 text-blue-700" :
-                        "bg-green-100 text-green-700"
-                      }`}>
-                        {order.status}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-12 text-center text-muted-foreground">
+                  <ShoppingCart className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                  <p>No orders yet</p>
+                  <p className="text-sm mt-1">Orders will appear here</p>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -268,23 +537,31 @@ const FarmerDashboard = () => {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                {cropRecommendations.map((rec, index) => (
-                  <div key={index} className="p-4 rounded-lg border border-border bg-card">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-semibold text-foreground">{rec.crop}</span>
-                      <span className="text-sm font-medium text-primary">{rec.confidence}% match</span>
+              {cropRecommendations.length > 0 && cropRecommendations[0].crop !== 'No Data' ? (
+                <div className="space-y-4">
+                  {cropRecommendations.map((rec, index) => (
+                    <div key={index} className="p-4 rounded-lg border border-border bg-card">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="font-semibold text-foreground">{rec.crop}</span>
+                        <span className="text-sm font-medium text-primary">{rec.confidence}% match</span>
+                      </div>
+                      <div className="w-full bg-secondary rounded-full h-2 mb-2">
+                        <div 
+                          className="bg-gradient-to-r from-primary to-accent h-2 rounded-full transition-all"
+                          style={{ width: `${rec.confidence}%` }}
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground">{rec.reason}</p>
                     </div>
-                    <div className="w-full bg-secondary rounded-full h-2 mb-2">
-                      <div 
-                        className="bg-gradient-to-r from-primary to-accent h-2 rounded-full transition-all"
-                        style={{ width: `${rec.confidence}%` }}
-                      />
-                    </div>
-                    <p className="text-xs text-muted-foreground">{rec.reason}</p>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-12 text-center text-muted-foreground">
+                  <Brain className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                  <p>No AI recommendations yet</p>
+                  <p className="text-sm mt-1">{cropRecommendations[0]?.reason || 'Add sensor data to get predictions'}</p>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -292,10 +569,30 @@ const FarmerDashboard = () => {
         {/* Current Sensor Readings */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
-            { label: "Soil Moisture", value: "62%", icon: Droplets, status: "optimal" },
-            { label: "Temperature", value: "28°C", icon: Thermometer, status: "optimal" },
-            { label: "Humidity", value: "75%", icon: Wind, status: "optimal" },
-            { label: "Soil pH", value: "6.2", icon: Activity, status: "low" },
+            { 
+              label: "Soil Moisture", 
+              value: latestReading?.soilMoisture ? `${latestReading.soilMoisture}%` : "N/A", 
+              icon: Droplets, 
+              status: latestReading?.soilMoisture ? (latestReading.soilMoisture >= 40 ? "optimal" : "low") : "optimal" 
+            },
+            { 
+              label: "Temperature", 
+              value: latestReading?.temperature ? `${latestReading.temperature}°C` : "N/A", 
+              icon: Thermometer, 
+              status: latestReading?.temperature ? (latestReading.temperature >= 20 && latestReading.temperature <= 35 ? "optimal" : "low") : "optimal" 
+            },
+            { 
+              label: "Humidity", 
+              value: latestReading?.humidity ? `${latestReading.humidity}%` : "N/A", 
+              icon: Wind, 
+              status: "optimal" 
+            },
+            { 
+              label: "Soil pH", 
+              value: latestReading?.pH ? latestReading.pH.toFixed(1) : "N/A", 
+              icon: Activity, 
+              status: latestReading?.pH ? (latestReading.pH >= 5.5 && latestReading.pH <= 7.5 ? "optimal" : "low") : "optimal" 
+            },
           ].map((reading, index) => {
             const Icon = reading.icon;
             return (
