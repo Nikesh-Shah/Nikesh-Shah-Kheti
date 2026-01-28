@@ -1,9 +1,12 @@
 import prisma from '../config/prismaClient.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { findOAuthByProviderAndProviderUserId, createOAuth } from '../services/userService.js';
+import { sendPasswordResetEmail, sendPasswordResetConfirmation } from '../services/emailService.js';
+import cloudinary from '../config/cloudinary.js';
 import dotenv from 'dotenv';
 dotenv.config();
 import {
@@ -351,5 +354,395 @@ export const getCurrentUser = async (req, res) => {
   } catch (err) {
     console.error('getCurrentUser error:', err);
     res.status(500).json({ error: 'Failed to fetch user', details: err.message });
+  }
+};
+
+/**
+ * Forgot Password - Send OTP to email
+ * POST /api/auth/forgot-password
+ */
+export const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email || !/^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/.test(email)) {
+      return res.status(400).json({ error: MSG_INVALID_EMAIL_FORMAT });
+    }
+
+    // Find user by email
+    const user = await prisma.user.findUnique({
+      where: { email },
+      include: {
+        farmer: true,
+        buyer: true,
+      },
+    });
+
+    // Don't reveal if user exists or not (security best practice)
+    if (!user) {
+      return res.status(200).json({ 
+        message: 'If an account with that email exists, an OTP has been sent.' 
+      });
+    }
+
+    // Check if user registered with OAuth (no password)
+    if (!user.password_hash) {
+      return res.status(400).json({ 
+        error: 'This account is registered with Google. Please use Google Sign-In.' 
+      });
+    }
+
+    // Generate 6-digit OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    // OTP expires in 10 minutes
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    // Delete any existing password reset records for this user
+    await prisma.passwordReset.deleteMany({
+      where: { user_id: user.user_id },
+    });
+
+    // Create new password reset record with OTP
+    await prisma.passwordReset.create({
+      data: {
+        user_id: user.user_id,
+        otp: otp,
+        expires_at: expiresAt,
+      },
+    });
+
+    // Get user's name
+    const userName = user.farmer
+      ? `${user.farmer.first_name} ${user.farmer.last_name}`
+      : user.buyer
+      ? `${user.buyer.first_name} ${user.buyer.last_name}`
+      : 'User';
+
+    // Send OTP email
+    await sendPasswordResetEmail(user.email, otp, userName);
+
+    return res.status(200).json({
+      message: 'If an account with that email exists, an OTP has been sent.',
+    });
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    return res.status(500).json({
+      error: 'Failed to process password reset request',
+      details: error.message,
+    });
+  }
+};
+
+/**
+ * Verify OTP
+ * POST /api/auth/verify-otp
+ */
+export const verifyOTP = async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+
+    if (!email || !/^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/.test(email)) {
+      return res.status(400).json({ error: MSG_INVALID_EMAIL_FORMAT });
+    }
+
+    if (!otp || otp.length !== 6) {
+      return res.status(400).json({ error: 'OTP must be 6 digits' });
+    }
+
+    // Find user by email
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: 'Invalid OTP' });
+    }
+
+    // Find OTP record
+    const otpRecord = await prisma.passwordReset.findFirst({
+      where: {
+        user_id: user.user_id,
+        otp: otp,
+        used: false,
+      },
+      orderBy: {
+        created_at: 'desc',
+      },
+    });
+
+    if (!otpRecord) {
+      return res.status(400).json({ error: 'Invalid OTP' });
+    }
+
+    // Check if OTP has expired
+    if (otpRecord.expires_at < new Date()) {
+      await prisma.passwordReset.delete({ where: { reset_id: otpRecord.reset_id } });
+      return res.status(400).json({ error: 'OTP has expired. Please request a new one.' });
+    }
+
+    // Mark OTP as verified
+    await prisma.passwordReset.update({
+      where: { reset_id: otpRecord.reset_id },
+      data: { verified: true },
+    });
+
+    return res.status(200).json({
+      message: 'OTP verified successfully. You can now reset your password.',
+      resetId: otpRecord.reset_id,
+    });
+  } catch (error) {
+    console.error('Verify OTP error:', error);
+    return res.status(500).json({
+      error: 'Failed to verify OTP',
+      details: error.message,
+    });
+  }
+};
+
+/**
+ * Reset Password - Reset password using verified OTP
+ * POST /api/auth/reset-password
+ */
+export const resetPassword = async (req, res) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+
+    if (!email || !/^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/.test(email)) {
+      return res.status(400).json({ error: MSG_INVALID_EMAIL_FORMAT });
+    }
+
+    if (!otp || otp.length !== 6) {
+      return res.status(400).json({ error: 'OTP must be 6 digits' });
+    }
+
+    if (!newPassword) {
+      return res.status(400).json({ error: MSG_PASSWORD_REQUIRED });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: MSG_PASSWORD_LENGTH });
+    }
+
+    // Find user by email
+    const user = await prisma.user.findUnique({
+      where: { email },
+      include: {
+        farmer: true,
+        buyer: true,
+      },
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: 'Invalid request' });
+    }
+
+    // Find verified OTP record
+    const otpRecord = await prisma.passwordReset.findFirst({
+      where: {
+        user_id: user.user_id,
+        otp: otp,
+        verified: true,
+        used: false,
+      },
+      orderBy: {
+        created_at: 'desc',
+      },
+    });
+
+    if (!otpRecord) {
+      return res.status(400).json({ error: 'Invalid or unverified OTP. Please verify OTP first.' });
+    }
+
+    // Check if OTP has expired
+    if (otpRecord.expires_at < new Date()) {
+      await prisma.passwordReset.delete({ where: { reset_id: otpRecord.reset_id } });
+      return res.status(400).json({ error: 'OTP has expired. Please request a new one.' });
+    }
+
+    // Hash new password
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    // Update user password
+    await prisma.user.update({
+      where: { user_id: user.user_id },
+      data: { password_hash: hashedPassword },
+    });
+
+    // Mark OTP as used
+    await prisma.passwordReset.update({
+      where: { reset_id: otpRecord.reset_id },
+      data: { used: true },
+    });
+
+    // Get user's name
+    const userName = user.farmer
+      ? `${user.farmer.first_name} ${user.farmer.last_name}`
+      : user.buyer
+      ? `${user.buyer.first_name} ${user.buyer.last_name}`
+      : 'User';
+
+    // Send confirmation email
+    await sendPasswordResetConfirmation(user.email, userName);
+
+    return res.status(200).json({
+      message: 'Password has been reset successfully. You can now login with your new password.',
+    });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    return res.status(500).json({
+      error: 'Failed to reset password',
+      details: error.message,
+    });
+  }
+};
+
+/**
+ * Update Profile
+ * PUT /api/auth/profile
+ */
+export const updateProfile = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const { first_name, last_name, phone, address, city, district } = req.body;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    // Get user to determine role
+    const user = await prisma.user.findUnique({
+      where: { user_id: userId },
+      include: { farmer: true, buyer: true },
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Handle profile image upload if file exists
+    let profile_image = null;
+    if (req.file) {
+      // Convert buffer to base64 for Cloudinary upload
+      const base64File = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+      
+      const result = await cloudinary.uploader.upload(base64File, {
+        folder: 'kheti/profiles',
+        transformation: [
+          { width: 400, height: 400, crop: 'fill', gravity: 'face' },
+          { quality: 'auto' },
+        ],
+      });
+      profile_image = result.secure_url;
+    }
+
+    // Prepare update data
+    const updateData = {
+      first_name,
+      last_name,
+      phone,
+      address,
+      city,
+      district,
+    };
+
+    // Only add profile_image if it was uploaded
+    if (profile_image) {
+      updateData.profile_image = profile_image;
+    }
+
+    // Update based on role
+    if (user.role === 'FARMER' && user.farmer) {
+      await prisma.farmer.update({
+        where: { farmer_id: user.farmer.farmer_id },
+        data: updateData,
+      });
+    } else if (user.role === 'BUYER' && user.buyer) {
+      await prisma.buyer.update({
+        where: { buyer_id: user.buyer.buyer_id },
+        data: updateData,
+      });
+    }
+
+    // Get updated user
+    const updatedUser = await prisma.user.findUnique({
+      where: { user_id: userId },
+      include: { farmer: true, buyer: true },
+    });
+
+    return res.status(200).json({
+      message: 'Profile updated successfully',
+      user: updatedUser,
+    });
+  } catch (error) {
+    console.error('Update profile error:', error);
+    return res.status(500).json({
+      error: 'Failed to update profile',
+      details: error.message,
+    });
+  }
+};
+
+/**
+ * Change Password
+ * PUT /api/auth/change-password
+ */
+export const changePassword = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const { currentPassword, newPassword } = req.body;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Current and new password are required' });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: MSG_PASSWORD_LENGTH });
+    }
+
+    // Get user
+    const user = await prisma.user.findUnique({
+      where: { user_id: userId },
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Check if user has password (not OAuth)
+    if (!user.password_hash) {
+      return res.status(400).json({
+        error: 'Cannot change password for OAuth accounts',
+      });
+    }
+
+    // Verify current password
+    const isPasswordValid = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!isPasswordValid) {
+      return res.status(400).json({ error: 'Current password is incorrect' });
+    }
+
+    // Hash new password
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    // Update password
+    await prisma.user.update({
+      where: { user_id: userId },
+      data: { password_hash: hashedPassword },
+    });
+
+    return res.status(200).json({
+      message: 'Password changed successfully',
+    });
+  } catch (error) {
+    console.error('Change password error:', error);
+    return res.status(500).json({
+      error: 'Failed to change password',
+      details: error.message,
+    });
   }
 };
