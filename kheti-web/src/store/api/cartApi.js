@@ -46,6 +46,41 @@ export const cartApi = createApi({
       }),
       invalidatesTags: ['Cart'],
     }),
+
+    // Cart Item operations
+    addItemToCart: builder.mutation({
+      query: ({ cart_id, product_id, quantity }) => ({
+        url: '/api/cart/items',
+        method: 'POST',
+        body: { cart_id, product_id, quantity },
+      }),
+      invalidatesTags: (result, error, { cart_id }) => [{ type: 'Cart', id: cart_id }, 'Cart'],
+    }),
+
+    updateCartItem: builder.mutation({
+      query: ({ cart_item_id, quantity }) => ({
+        url: `/api/cart/items/${cart_item_id}`,
+        method: 'PUT',
+        body: { quantity },
+      }),
+      invalidatesTags: ['Cart'],
+    }),
+
+    removeCartItem: builder.mutation({
+      query: (cart_item_id) => ({
+        url: `/api/cart/items/${cart_item_id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Cart'],
+    }),
+
+    clearCart: builder.mutation({
+      query: (cart_id) => ({
+        url: `/api/cart/${cart_id}/clear`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Cart'],
+    }),
   }),
 });
 
@@ -59,4 +94,8 @@ export const {
   useLazyGetCartByUserIdQuery,
   useUpdateCartMutation,
   useDeleteCartMutation,
+  useAddItemToCartMutation,
+  useUpdateCartItemMutation,
+  useRemoveCartItemMutation,
+  useClearCartMutation,
 } = cartApi;
