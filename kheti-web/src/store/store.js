@@ -10,6 +10,13 @@ import { paymentApi } from './api/paymentApi';
 import { deviceApi } from './api/deviceApi';
 import { sensorReadingApi } from './api/sensorReadingApi';
 import { weatherApi } from './api/weatherApi';
+import { userApi } from './api/userApi';
+import { earningsApi } from './api/earningsApi';
+import { notificationApi } from './api/notificationApi';
+import chatApi from './api/chatApi';
+import returnApi from './api/returnApi';
+import reviewApi from './api/reviewApi';
+import wishlistApi from './api/wishlistApi';
 import authReducer from './slices/authSlice';
 
 export const store = configureStore({
@@ -25,6 +32,13 @@ export const store = configureStore({
     [deviceApi.reducerPath]: deviceApi.reducer,
     [sensorReadingApi.reducerPath]: sensorReadingApi.reducer,
     [weatherApi.reducerPath]: weatherApi.reducer,
+    [userApi.reducerPath]: userApi.reducer,
+    [earningsApi.reducerPath]: earningsApi.reducer,
+    [notificationApi.reducerPath]: notificationApi.reducer,
+    [chatApi.reducerPath]: chatApi.reducer,
+    [returnApi.reducerPath]: returnApi.reducer,
+    [reviewApi.reducerPath]: reviewApi.reducer,
+    [wishlistApi.reducerPath]: wishlistApi.reducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware()
@@ -37,7 +51,14 @@ export const store = configureStore({
       .concat(paymentApi.middleware)
       .concat(deviceApi.middleware)
       .concat(sensorReadingApi.middleware)
-      .concat(weatherApi.middleware),
+      .concat(weatherApi.middleware)
+      .concat(userApi.middleware)
+      .concat(earningsApi.middleware)
+      .concat(notificationApi.middleware)
+      .concat(chatApi.middleware)
+      .concat(returnApi.middleware)
+      .concat(reviewApi.middleware)
+      .concat(wishlistApi.middleware),
 });
 
 setupListeners(store.dispatch);
