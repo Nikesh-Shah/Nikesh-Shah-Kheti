@@ -39,6 +39,42 @@ export const authApi = createApi({
         body: profileData,
       }),
     }),
+    forgotPassword: builder.mutation({
+      query: (data) => ({
+        url: '/api/auth/forgot-password',
+        method: 'POST',
+        body: data,
+      }),
+    }),
+    verifyOTP: builder.mutation({
+      query: (data) => ({
+        url: '/api/auth/verify-otp',
+        method: 'POST',
+        body: data,
+      }),
+    }),
+    resetPassword: builder.mutation({
+      query: (data) => ({
+        url: '/api/auth/reset-password',
+        method: 'POST',
+        body: data,
+      }),
+    }),
+    updateProfile: builder.mutation({
+      query: (data) => ({
+        url: '/api/auth/profile',
+        method: 'PUT',
+        body: data,
+      }),
+      invalidatesTags: ['Auth'],
+    }),
+    changePassword: builder.mutation({
+      query: (data) => ({
+        url: '/api/auth/change-password',
+        method: 'PUT',
+        body: data,
+      }),
+    }),
   }),
 });
 
@@ -50,4 +86,9 @@ export const {
   useGoogleCallbackQuery,
   useLazyGoogleCallbackQuery,
   useCompleteOAuthProfileMutation,
+  useForgotPasswordMutation,
+  useVerifyOTPMutation,
+  useResetPasswordMutation,
+  useUpdateProfileMutation,
+  useChangePasswordMutation,
 } = authApi;
