@@ -1,4 +1,6 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useDispatch } from "react-redux";
+import { logout } from "@/store/slices/authSlice";
 import { 
   Sprout, 
   LayoutDashboard, 
@@ -34,10 +36,17 @@ const adminLinks = [
 
 const AdminSidebar = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
   const { state } = useSidebar();
   const isCollapsed = state === "collapsed";
 
   const isActive = (path) => location.pathname === path;
+
+  const handleLogout = () => {
+    dispatch(logout());
+    navigate('/login');
+  };
 
   return (
     <Sidebar collapsible="icon" className="border-r border-border">
@@ -100,12 +109,15 @@ const AdminSidebar = () => {
               </div>
             </div>
           )}
-          <Link to="/">
-            <Button variant="outline" className="w-full justify-start gap-2" size="sm">
-              <LogOut className="h-4 w-4" />
-              {!isCollapsed && "Sign Out"}
-            </Button>
-          </Link>
+          <Button 
+            variant="outline" 
+            className="w-full justify-start gap-2" 
+            size="sm"
+            onClick={handleLogout}
+          >
+            <LogOut className="h-4 w-4" />
+            {!isCollapsed && "Sign Out"}
+          </Button>
         </div>
       </SidebarFooter>
     </Sidebar>
