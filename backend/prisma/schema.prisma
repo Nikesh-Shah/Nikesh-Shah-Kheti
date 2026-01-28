@@ -28,6 +28,13 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
 enum PaymentStatus {
   PENDING
   COMPLETED
@@ -56,9 +63,14 @@ model User {
 
   orders        Order[]
   carts         Cart[]
+  wishlists     Wishlist[]
   messages      Message[]
   buyer_chats   Chat[]   @relation("BuyerChats")
   oauth         OAuth[]
+  activity_logs ActivityLog[]
+  password_resets PasswordReset[]
+  reviews       Review[]
+  returns       Return[]
 }
 
 model Farmer {
@@ -71,6 +83,7 @@ model Farmer {
   province      String
   district      String
   municipality  String
+  profile_image String?
 
   created_at    DateTime @default(now())
   updated_at    DateTime @updatedAt
@@ -91,6 +104,10 @@ model Buyer {
   first_name    String
   last_name     String
   phone         String
+  address       String?
+  city          String?
+  district      String?
+  profile_image String?
 
   created_at    DateTime @default(now())
   updated_at    DateTime @updatedAt
@@ -175,7 +192,9 @@ model Product {
   category     Category @relation(fields: [category_id], references: [category_id])
 
   order_items  OrderItem[]
+  wishlists    Wishlist[]
   cart_items   CartItem[]
+  reviews      Review[]
 }
 
 
@@ -264,6 +283,21 @@ model CartItem {
   product      Product  @relation(fields: [product_id], references: [product_id])
 }
 
+model Wishlist {
+  wishlist_id Int      @id @default(autoincrement())
+  user_id     Int
+  product_id  Int
+  added_at    DateTime @default(now())
+
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  user        User     @relation(fields: [user_id], references: [user_id])
+  product     Product  @relation(fields: [product_id], references: [product_id])
+
+  @@unique([user_id, product_id])
+}
+
 
 model Chat {
   chat_id         Int      @id @default(autoincrement())
@@ -291,3 +325,69 @@ model Message {
   sender     User     @relation(fields: [sender_id], references: [user_id])
 }
 
+model ActivityLog {
+  log_id      Int      @id @default(autoincrement())
+  user_id     Int?
+  action      String
+  entity_type String?
+  entity_id   Int?
+  details     String?
+  ip_address  String?
+  user_agent  String?
+  
+  created_at  DateTime @default(now())
+
+  user        User?    @relation(fields: [user_id], references: [user_id])
+}
+
+model PasswordReset {
+  reset_id   Int      @id @default(autoincrement())
+  user_id    Int
+  otp        String
+  expires_at DateTime
+  verified   Boolean  @default(false)
+  used       Boolean  @default(false)
+  
+  created_at DateTime @default(now())
+
+  user       User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  
+  @@index([user_id, otp])
+}
+
+model Review {
+  review_id  Int      @id @default(autoincrement())
+  user_id    Int
+  product_id Int
+  order_id   Int?
+  rating     Int
+  comment    String?
+  
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  user       User     @relation(fields: [user_id], references: [user_id])
+  product    Product  @relation(fields: [product_id], references: [product_id])
+  
+  @@unique([user_id, product_id, order_id])
+}
+
+model Return {
+  return_id     Int          @id @default(autoincrement())
+  order_id      Int
+  user_id       Int
+  reason        String
+  description   String?
+  status        ReturnStatus @default(REQUESTED)
+  refund_amount Float?
+  
+  created_at    DateTime     @default(now())
+  updated_at    DateTime     @updatedAt
+  approved_at   DateTime?
+  completed_at  DateTime?
+
+  user          User         @relation(fields: [user_id], references: [user_id])
+  
+  @@index([order_id])
+  @@index([user_id])
+}
