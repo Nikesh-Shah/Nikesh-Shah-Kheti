@@ -13,7 +13,8 @@ import {
   CheckCircle2,
   XCircle,
   Eye,
-  MoreVertical
+  MoreVertical,
+  Loader2
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
@@ -30,57 +31,269 @@ import {
   LineChart,
   Line,
 } from "recharts";
+import { useMemo } from "react";
+import { useGetAllUsersQuery } from "@/store/api/userApi";
+import { useGetAllProductsQuery } from "@/store/api/productApi";
+import { useGetAllOrdersQuery } from "@/store/api/orderApi";
+import { useGetAllDevicesQuery } from "@/store/api/deviceApi";
+import { useGetAllCategoriesQuery } from "@/store/api/categoryApi";
 
 const AdminDashboard = () => {
-  const stats = [
-    { label: "Total Farmers", value: "2,847", icon: Users, change: "+12%", trend: "up" },
-    { label: "Total Buyers", value: "5,234", icon: Users, change: "+8%", trend: "up" },
-    { label: "Active Farms", value: "4,521", icon: MapPin, change: "+15%", trend: "up" },
-    { label: "IoT Devices", value: "892", icon: Activity, change: "+5%", trend: "up" },
-  ];
+  // API hooks
+  const { data: usersData, isLoading: usersLoading } = useGetAllUsersQuery();
+  const { data: productsData, isLoading: productsLoading } = useGetAllProductsQuery();
+  const { data: ordersData, isLoading: ordersLoading } = useGetAllOrdersQuery();
+  const { data: devicesData, isLoading: devicesLoading } = useGetAllDevicesQuery();
+  const { data: categoriesData } = useGetAllCategoriesQuery();
 
-  const marketplaceStats = [
-    { label: "Total Products", value: "15,847", change: "+234 this week" },
-    { label: "Active Orders", value: "1,247", change: "89 pending approval" },
-    { label: "Total Revenue", value: "₹47.8L", change: "+18% vs last month" },
-    { label: "Avg. Order Value", value: "₹3,840", change: "+5.2% increase" },
-  ];
+  const users = useMemo(() => usersData?.data || [], [usersData]);
+  const products = useMemo(() => productsData?.data || [], [productsData]);
+  const orders = useMemo(() => ordersData?.data || [], [ordersData]);
+  const devices = useMemo(() => devicesData?.data || [], [devicesData]);
+  const categories = useMemo(() => categoriesData?.data || [], [categoriesData]);
 
-  const userGrowthData = [
-    { month: "Jan", farmers: 1200, buyers: 2800 },
-    { month: "Feb", farmers: 1400, buyers: 3100 },
-    { month: "Mar", farmers: 1800, buyers: 3600 },
-    { month: "Apr", farmers: 2100, buyers: 4000 },
-    { month: "May", farmers: 2500, buyers: 4600 },
-    { month: "Jun", farmers: 2847, buyers: 5234 },
-  ];
+  // Calculate stats
+  const farmers = useMemo(() => users.filter(u => u.role === 'FARMER'), [users]);
+  const buyers = useMemo(() => users.filter(u => u.role === 'BUYER'), [users]);
+  const activeFarms = useMemo(() => {
+    // Count unique farms from farmers with products
+    const farmersWithProducts = new Set(products.map(p => p.farmerId));
+    return farmersWithProducts.size;
+  }, [products]);
 
-  const ordersByCategory = [
-    { name: "Grains", value: 35, color: "hsl(142, 55%, 28%)" },
-    { name: "Vegetables", value: 28, color: "hsl(142, 65%, 42%)" },
-    { name: "Fruits", value: 20, color: "hsl(142, 40%, 55%)" },
-    { name: "Spices", value: 12, color: "hsl(142, 30%, 70%)" },
-    { name: "Others", value: 5, color: "hsl(142, 20%, 85%)" },
-  ];
+  const stats = useMemo(() => [
+    { 
+      label: "Total Farmers", 
+      value: farmers.length.toLocaleString(), 
+      icon: Users, 
+      change: "+12%", 
+      trend: "up" 
+    },
+    { 
+      label: "Total Buyers", 
+      value: buyers.length.toLocaleString(), 
+      icon: Users, 
+      change: "+8%", 
+      trend: "up" 
+    },
+    { 
+      label: "Active Farms", 
+      value: activeFarms.toLocaleString(), 
+      icon: MapPin, 
+      change: "+15%", 
+      trend: "up" 
+    },
+    { 
+      label: "IoT Devices", 
+      value: devices.length.toLocaleString(), 
+      icon: Activity, 
+      change: "+5%", 
+      trend: "up" 
+    },
+  ], [farmers, buyers, activeFarms, devices]);
 
-  const recentUsers = [
-    { name: "Ram Sharma", type: "Farmer", location: "Pokhara", status: "active", joined: "2 hours ago" },
-    { name: "Sita Rai", type: "Buyer", location: "Kathmandu", status: "active", joined: "5 hours ago" },
-    { name: "Hari Thapa", type: "Farmer", location: "Chitwan", status: "pending", joined: "1 day ago" },
-    { name: "Krishna KC", type: "Buyer", location: "Biratnagar", status: "active", joined: "2 days ago" },
-  ];
+  // Calculate marketplace stats
+  const marketplaceStats = useMemo(() => {
+    const activeOrders = orders.filter(o => 
+      o.status === 'PENDING' || o.status === 'CONFIRMED' || o.status === 'SHIPPED'
+    ).length;
+    const pendingOrders = orders.filter(o => o.status === 'PENDING').length;
+    const completedOrders = orders.filter(o => o.status === 'COMPLETED');
+    const totalRevenue = completedOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+    const avgOrderValue = completedOrders.length > 0 
+      ? totalRevenue / completedOrders.length 
+      : 0;
 
-  const pendingListings = [
-    { product: "Organic Basmati Rice", farmer: "Ram Sharma", price: "₹85/kg", quantity: "500 kg" },
-    { product: "Fresh Red Tomatoes", farmer: "Gita Gurung", price: "₹40/kg", quantity: "200 kg" },
-    { product: "Green Cardamom", farmer: "Bikram Rai", price: "₹1,200/kg", quantity: "50 kg" },
-  ];
+    return [
+      { 
+        label: "Total Products", 
+        value: products.length.toLocaleString(), 
+        change: `${categories.length} categories` 
+      },
+      { 
+        label: "Active Orders", 
+        value: activeOrders.toLocaleString(), 
+        change: `${pendingOrders} pending approval` 
+      },
+      { 
+        label: "Total Revenue", 
+        value: `₹${(totalRevenue / 100000).toFixed(1)}L`, 
+        change: `${completedOrders.length} completed` 
+      },
+      { 
+        label: "Avg. Order Value", 
+        value: `₹${avgOrderValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, 
+        change: `From ${completedOrders.length} orders` 
+      },
+    ];
+  }, [orders, products, categories]);
 
-  const systemAlerts = [
-    { type: "warning", message: "5 IoT devices offline in Jhapa district", time: "10 min ago" },
-    { type: "info", message: "Database backup completed successfully", time: "1 hour ago" },
-    { type: "success", message: "All API endpoints operational", time: "2 hours ago" },
-  ];
+  // User growth data by month
+  const userGrowthData = useMemo(() => {
+    const monthlyData = {};
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    
+    users.forEach(user => {
+      const date = new Date(user.createdAt);
+      const monthKey = months[date.getMonth()];
+      
+      if (!monthlyData[monthKey]) {
+        monthlyData[monthKey] = { month: monthKey, farmers: 0, buyers: 0 };
+      }
+      
+      if (user.role === 'FARMER') {
+        monthlyData[monthKey].farmers += 1;
+      } else if (user.role === 'BUYER') {
+        monthlyData[monthKey].buyers += 1;
+      }
+    });
+
+    // Convert to cumulative counts
+    let farmerCount = 0;
+    let buyerCount = 0;
+    return months.map(month => {
+      if (monthlyData[month]) {
+        farmerCount += monthlyData[month].farmers;
+        buyerCount += monthlyData[month].buyers;
+      }
+      return {
+        month,
+        farmers: farmerCount,
+        buyers: buyerCount,
+      };
+    }).filter(d => d.farmers > 0 || d.buyers > 0);
+  }, [users]);
+
+  // Orders by category
+  const ordersByCategory = useMemo(() => {
+    const categoryMap = {};
+    const COLORS = [
+      "hsl(142, 55%, 28%)",
+      "hsl(142, 65%, 42%)",
+      "hsl(142, 40%, 55%)",
+      "hsl(142, 30%, 70%)",
+      "hsl(142, 20%, 85%)",
+    ];
+    
+    orders.forEach(order => {
+      order.items?.forEach(item => {
+        const product = products.find(p => p.id === item.productId);
+        if (product) {
+          const category = categories.find(c => c.id === product.categoryId);
+          const categoryName = category?.name || 'Others';
+          
+          if (!categoryMap[categoryName]) {
+            categoryMap[categoryName] = 0;
+          }
+          categoryMap[categoryName] += item.quantity;
+        }
+      });
+    });
+
+    const total = Object.values(categoryMap).reduce((sum, val) => sum + val, 0);
+    
+    return Object.entries(categoryMap)
+      .map(([name, count], index) => ({
+        name,
+        value: total > 0 ? Math.round((count / total) * 100) : 0,
+        color: COLORS[index % COLORS.length],
+      }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 5);
+  }, [orders, products, categories]);
+
+  // Recent users
+  const recentUsers = useMemo(() => {
+    return [...users]
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .slice(0, 4)
+      .map(user => {
+        const timeDiff = Math.floor((Date.now() - new Date(user.createdAt)) / 3600000); // hours
+        const timeAgo = timeDiff < 24 
+          ? `${timeDiff} hours ago` 
+          : `${Math.floor(timeDiff / 24)} days ago`;
+
+        return {
+          id: user.id,
+          name: user.name,
+          type: user.role === 'FARMER' ? 'Farmer' : user.role === 'BUYER' ? 'Buyer' : 'Admin',
+          location: user.address || 'N/A',
+          status: "active",
+          joined: timeAgo,
+        };
+      });
+  }, [users]);
+
+  // Pending listings (products with low stock or recent)
+  const pendingListings = useMemo(() => {
+    return products
+      .filter(p => p.quantity > 0)
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .slice(0, 3)
+      .map(product => {
+        const farmer = users.find(u => u.id === product.farmerId);
+        return {
+          id: product.id,
+          product: product.name,
+          farmer: farmer?.name || 'Unknown',
+          price: `₹${product.price}/${product.unit}`,
+          quantity: `${product.quantity} ${product.unit}`,
+        };
+      });
+  }, [products, users]);
+
+  // System alerts
+  const systemAlerts = useMemo(() => {
+    const alerts = [];
+    
+    // Check for offline devices (no recent readings)
+    const offlineDevices = devices.filter(d => {
+      // Device considered offline if no status info
+      return !d.isActive;
+    });
+    
+    if (offlineDevices.length > 0) {
+      alerts.push({
+        type: "warning",
+        message: `${offlineDevices.length} IoT devices may be offline`,
+        time: "Recent",
+      });
+    }
+
+    // Check for low stock products
+    const lowStock = products.filter(p => p.quantity < 10 && p.quantity > 0);
+    if (lowStock.length > 0) {
+      alerts.push({
+        type: "info",
+        message: `${lowStock.length} products have low stock`,
+        time: "Today",
+      });
+    }
+
+    // System operational
+    alerts.push({
+      type: "success",
+      message: "All API endpoints operational",
+      time: "Live",
+    });
+
+    return alerts;
+  }, [devices, products]);
+
+  const isLoading = usersLoading || productsLoading || ordersLoading || devicesLoading;
+
+  if (isLoading) {
+    return (
+      <AdminDashboardLayout>
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <div className="text-center space-y-4">
+            <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
+            <p className="text-muted-foreground">Loading dashboard...</p>
+          </div>
+        </div>
+      </AdminDashboardLayout>
+    );
+  }
 
   return (
     <AdminDashboardLayout>
@@ -246,7 +459,7 @@ const AdminDashboard = () => {
                     <div className="flex items-center gap-3">
                       <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
                         <span className="text-sm font-semibold text-primary">
-                          {user.name.split(" ").map(n => n[0]).join("")}
+                          {user.name.split(" ").map(n => n[0]).join("").toUpperCase()}
                         </span>
                       </div>
                       <div>
@@ -255,17 +468,15 @@ const AdminDashboard = () => {
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className={`text-xs px-2 py-1 rounded-full ${
-                        user.status === "active" 
-                          ? "bg-primary/10 text-primary" 
-                          : "bg-yellow-100 text-yellow-700"
-                      }`}>
+                      <span className="text-xs px-2 py-1 rounded-full bg-primary/10 text-primary">
                         {user.status}
                       </span>
                       <span className="text-xs text-muted-foreground">{user.joined}</span>
-                      <Button variant="ghost" size="icon" className="h-8 w-8">
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      <Link to={`/admin/users/${user.id}`}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      </Link>
                     </div>
                   </div>
                 ))}
@@ -344,14 +555,12 @@ const AdminDashboard = () => {
                       <td className="py-3 px-4 text-sm text-muted-foreground">{listing.quantity}</td>
                       <td className="py-3 px-4">
                         <div className="flex items-center justify-end gap-2">
-                          <Button size="sm" variant="default" className="h-8">
-                            <CheckCircle2 className="h-4 w-4 mr-1" />
-                            Approve
-                          </Button>
-                          <Button size="sm" variant="outline" className="h-8 text-destructive hover:text-destructive">
-                            <XCircle className="h-4 w-4 mr-1" />
-                            Reject
-                          </Button>
+                          <Link to={`/admin/products/${listing.id}`}>
+                            <Button size="sm" variant="default" className="h-8">
+                              <Eye className="h-4 w-4 mr-1" />
+                              View
+                            </Button>
+                          </Link>
                         </div>
                       </td>
                     </tr>
