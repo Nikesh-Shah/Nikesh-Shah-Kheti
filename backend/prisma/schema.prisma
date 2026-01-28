@@ -188,7 +188,7 @@ model Product {
   created_at   DateTime @default(now())
   updated_at   DateTime @updatedAt
 
-  farmer       Farmer   @relation(fields: [farmer_id], references: [farmer_id])
+  farmer       Farmer   @relation(fields: [farmer_id], references: [farmer_id], onDelete: Cascade)
   category     Category @relation(fields: [category_id], references: [category_id])
 
   order_items  OrderItem[]
