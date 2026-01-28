@@ -4,6 +4,7 @@ import {
   MSG_FAILED_TO_FETCH_PRODUCTS,
   MSG_PRODUCT_NOT_FOUND,
 } from '../constants/message.constants.js';
+import { notifyFarmerNewOrder, notifyBuyerOrderStatus } from '../services/notificationService.js';
 
 export const createOrder = async (req, res) => {
   try {
@@ -27,9 +28,24 @@ export const createOrder = async (req, res) => {
       },
       include: {
         order_items: { include: { product: true, farmer: true } },
-        user: true,
+        user: {
+          include: {
+            buyer: true,
+          },
+        },
       },
     });
+
+    // Send real-time notifications to farmers
+    const farmerIds = [...new Set(order_items.map(item => item.farmer_id))];
+    const buyerName = order.user.buyer 
+      ? `${order.user.buyer.first_name} ${order.user.buyer.last_name}`
+      : order.user.email;
+
+    for (const farmerId of farmerIds) {
+      await notifyFarmerNewOrder(farmerId, order, buyerName);
+    }
+
     res.status(201).json(order);
   } catch (err) {
     res.status(500).json({ error: 'Failed to create order', details: err.message });
@@ -105,6 +121,12 @@ export const updateOrder = async (req, res) => {
         payment: true,
       },
     });
+
+    // Send notification to buyer if status changed
+    if (status && ['CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED'].includes(status)) {
+      await notifyBuyerOrderStatus(order.user_id, order, status);
+    }
+
     res.status(200).json(order);
   } catch (err) {
     res.status(500).json({ error: 'Failed to update order', details: err.message });
@@ -120,5 +142,69 @@ export const deleteOrder = async (req, res) => {
     res.status(200).json({ message: 'Order deleted successfully' });
   } catch (err) {
     res.status(500).json({ error: 'Failed to delete order', details: err.message });
+  }
+};
+
+/**
+ * Cancel an order
+ * PUT /api/orders/:id/cancel
+ */
+export const cancelOrder = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user_id = req.userId;
+    const { cancellation_reason } = req.body;
+
+    // Check if order exists
+    const order = await prisma.order.findUnique({
+      where: { order_id: Number(id) },
+      include: {
+        user: {
+          include: {
+            buyer: true,
+          },
+        },
+      },
+    });
+
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    // Check if order belongs to user
+    if (order.user_id !== user_id) {
+      return res.status(403).json({ error: 'You can only cancel your own orders' });
+    }
+
+    // Check if order can be cancelled
+    if (['DELIVERED', 'CANCELLED'].includes(order.status)) {
+      return res.status(400).json({ 
+        error: `Cannot cancel order with status: ${order.status}` 
+      });
+    }
+
+    // Update order status
+    const updatedOrder = await prisma.order.update({
+      where: { order_id: Number(id) },
+      data: {
+        status: 'CANCELLED',
+      },
+      include: {
+        order_items: { include: { product: true, farmer: true } },
+        user: {
+          include: {
+            buyer: true,
+          },
+        },
+        payment: true,
+      },
+    });
+
+    // Notify about cancellation
+    await notifyBuyerOrderStatus(user_id, updatedOrder, 'CANCELLED');
+
+    res.status(200).json(updatedOrder);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to cancel order', details: err.message });
   }
 };
