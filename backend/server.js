@@ -1,6 +1,7 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
+import { createServer } from 'http';
 import authRoutes from './routes/auth.js';
 import mlRoutes from './routes/ml.js';
 import productRoutes from './routes/Product.js';
@@ -11,13 +12,24 @@ import paymentRoutes from './routes/Payment.js';
 import deviceRoutes from './routes/Device.js';
 import sensorReadingRoutes from './routes/SensorReading.js';
 import weatherRoutes from './routes/Weather.js';
+import userRoutes from './routes/User.js';
+import chatRoutes from './routes/Chat.js';
+import wishlistRoutes from './routes/Wishlist.js';
+import reviewRoutes from './routes/Review.js';
+import returnRoutes from './routes/Return.js';
+import logRoutes from './routes/Log.js';
 import {MSG_SERVER_IS_RUNNING } from './constants/message.constants.js';
 import cookieParser from 'cookie-parser';
+import { initializeSocket } from './config/socket.js';
 
 
 dotenv.config();
 const app = express();
+const server = createServer(app);
 const PORT = process.env.PORT;
+
+// Initialize Socket.IO
+initializeSocket(server);
 
 // CORS configuration
 app.use(cors({
@@ -43,7 +55,16 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/sensor-readings', sensorReadingRoutes);
 app.use('/api/weather', weatherRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/chat', chatRoutes);
+app.use('/api/wishlist', wishlistRoutes);
+app.use('/api/reviews', reviewRoutes);
+app.use('/api/returns', returnRoutes);
+app.use('/api/reviews', reviewRoutes);
+app.use('/api/returns', returnRoutes);
+app.use('/api/logs', logRoutes);
 
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`${MSG_SERVER_IS_RUNNING} ${PORT}`);
+  console.log('Socket.IO server initialized');
 });
