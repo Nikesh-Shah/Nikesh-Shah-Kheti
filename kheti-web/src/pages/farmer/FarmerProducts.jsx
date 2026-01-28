@@ -1,0 +1,596 @@
+import FarmerDashboardLayout from "@/components/Farmer/FarmerDashboardLayout";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Plus, Edit, Trash2, Eye, Package, Loader2, Upload } from "lucide-react";
+import { useState, useMemo } from "react";
+import { useSelector } from "react-redux";
+import { 
+  useGetAllProductsQuery, 
+  useCreateProductMutation, 
+  useUpdateProductMutation, 
+  useDeleteProductMutation 
+} from "@/store/api/productApi";
+import { useGetAllCategoriesQuery } from "@/store/api/categoryApi";
+
+export default function FarmerProducts() {
+  const { user } = useSelector((state) => state.auth);
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+
+  // Form state
+  const [formData, setFormData] = useState({
+    name: "",
+    categoryId: "",
+    description: "",
+    price: "",
+    quantity: "",
+    unit: "kg",
+    harvestDate: "",
+  });
+
+  // API hooks
+  const { data: productsData, isLoading: productsLoading } = useGetAllProductsQuery();
+  const { data: categoriesData, isLoading: categoriesLoading } = useGetAllCategoriesQuery();
+  const [createProduct, { isLoading: isCreating }] = useCreateProductMutation();
+  const [updateProduct, { isLoading: isUpdating }] = useUpdateProductMutation();
+  const [deleteProduct, { isLoading: isDeleting }] = useDeleteProductMutation();
+
+  // Filter products for current farmer
+  const myProducts = useMemo(() => 
+    productsData?.data?.filter(p => p.farmerId === user?.id) || [],
+    [productsData, user?.id]
+  );
+
+  const categories = categoriesData?.data || [];
+
+  // Calculate stats
+  const stats = useMemo(() => {
+    const available = myProducts.filter(p => p.status === 'AVAILABLE').length;
+    const sold = myProducts.filter(p => p.status === 'SOLD_OUT').length;
+    const totalViews = myProducts.reduce((sum, p) => sum + (p.views || 0), 0);
+
+    return {
+      total: myProducts.length,
+      available,
+      sold,
+      totalViews,
+    };
+  }, [myProducts]);
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setImageFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      name: "",
+      categoryId: "",
+      description: "",
+      price: "",
+      quantity: "",
+      unit: "kg",
+      harvestDate: "",
+    });
+    setImageFile(null);
+    setImagePreview(null);
+    setSelectedProduct(null);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    
+    try {
+      const formDataToSend = new FormData();
+      formDataToSend.append('name', formData.name);
+      formDataToSend.append('categoryId', parseInt(formData.categoryId));
+      formDataToSend.append('description', formData.description);
+      formDataToSend.append('price', parseFloat(formData.price));
+      formDataToSend.append('quantity', parseFloat(formData.quantity));
+      formDataToSend.append('unit', formData.unit);
+      formDataToSend.append('farmerId', user?.id);
+      if (formData.harvestDate) {
+        formDataToSend.append('harvestDate', new Date(formData.harvestDate).toISOString());
+      }
+      if (imageFile) {
+        formDataToSend.append('image', imageFile);
+      }
+
+      if (selectedProduct) {
+        await updateProduct({ id: selectedProduct.id, data: formDataToSend }).unwrap();
+        setIsEditOpen(false);
+      } else {
+        await createProduct(formDataToSend).unwrap();
+        setIsAddOpen(false);
+      }
+      
+      resetForm();
+    } catch (error) {
+      console.error('Failed to save product:', error);
+      alert(error?.data?.message || 'Failed to save product');
+    }
+  };
+
+  const handleEdit = (product) => {
+    setSelectedProduct(product);
+    setFormData({
+      name: product.name,
+      categoryId: product.categoryId?.toString() || "",
+      description: product.description || "",
+      price: product.price?.toString() || "",
+      quantity: product.quantity?.toString() || "",
+      unit: product.unit || "kg",
+      harvestDate: product.harvestDate ? new Date(product.harvestDate).toISOString().split('T')[0] : "",
+    });
+    setImagePreview(product.imageUrl || null);
+    setIsEditOpen(true);
+  };
+
+  const handleDelete = async (id) => {
+    if (window.confirm('Are you sure you want to delete this product?')) {
+      try {
+        await deleteProduct(id).unwrap();
+      } catch (error) {
+        console.error('Failed to delete product:', error);
+        alert('Failed to delete product');
+      }
+    }
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case "AVAILABLE":
+        return "default";
+      case "SOLD_OUT":
+        return "secondary";
+      case "PENDING":
+        return "outline";
+      default:
+        return "default";
+    }
+  };
+
+  const getCategoryName = (categoryId) => {
+    const category = categories.find(c => c.id === categoryId);
+    return category?.name || "Unknown";
+  };
+
+  if (productsLoading || categoriesLoading) {
+    return (
+      <FarmerDashboardLayout>
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <div className="text-center space-y-4">
+            <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
+            <p className="text-muted-foreground">Loading products...</p>
+          </div>
+        </div>
+      </FarmerDashboardLayout>
+    );
+  }
+
+  return (
+    <FarmerDashboardLayout>
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-foreground">My Products</h1>
+            <p className="text-muted-foreground">
+              Manage your crop listings and inventory
+            </p>
+          </div>
+          <Dialog open={isAddOpen} onOpenChange={(open) => {
+            setIsAddOpen(open);
+            if (!open) resetForm();
+          }}>
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                Add Product
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[500px]">
+              <DialogHeader>
+                <DialogTitle>Add New Product</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="grid gap-4 py-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="productName">Product Name</Label>
+                  <Input 
+                    id="productName" 
+                    placeholder="Enter product name"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="category">Category</Label>
+                  <Select value={formData.categoryId} onValueChange={(value) => setFormData({ ...formData, categoryId: value })}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((category) => (
+                        <SelectItem key={category.id} value={category.id.toString()}>
+                          {category.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="quantity">Quantity</Label>
+                    <Input 
+                      id="quantity" 
+                      type="number"
+                      placeholder="100"
+                      value={formData.quantity}
+                      onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="unit">Unit</Label>
+                    <Select value={formData.unit} onValueChange={(value) => setFormData({ ...formData, unit: value })}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="kg">kg</SelectItem>
+                        <SelectItem value="liter">liter</SelectItem>
+                        <SelectItem value="piece">piece</SelectItem>
+                        <SelectItem value="dozen">dozen</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="price">Price per {formData.unit}</Label>
+                  <Input 
+                    id="price" 
+                    type="number"
+                    placeholder="Rs. 0"
+                    value={formData.price}
+                    onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="harvestDate">Harvest Date</Label>
+                  <Input 
+                    id="harvestDate" 
+                    type="date"
+                    value={formData.harvestDate}
+                    onChange={(e) => setFormData({ ...formData, harvestDate: e.target.value })}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="description">Description</Label>
+                  <Textarea
+                    id="description"
+                    placeholder="Describe your product..."
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="image">Product Image</Label>
+                  <div className="flex items-center gap-4">
+                    <Input
+                      id="image"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageChange}
+                      className="flex-1"
+                    />
+                    {imagePreview && (
+                      <img src={imagePreview} alt="Preview" className="h-16 w-16 object-cover rounded" />
+                    )}
+                  </div>
+                </div>
+                <Button type="submit" disabled={isCreating}>
+                  {isCreating ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Adding...
+                    </>
+                  ) : (
+                    'Add Product'
+                  )}
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+
+          {/* Edit Dialog */}
+          <Dialog open={isEditOpen} onOpenChange={(open) => {
+            setIsEditOpen(open);
+            if (!open) resetForm();
+          }}>
+            <DialogContent className="sm:max-w-[500px]">
+              <DialogHeader>
+                <DialogTitle>Edit Product</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="grid gap-4 py-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="editProductName">Product Name</Label>
+                  <Input 
+                    id="editProductName" 
+                    placeholder="Enter product name"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="editCategory">Category</Label>
+                  <Select value={formData.categoryId} onValueChange={(value) => setFormData({ ...formData, categoryId: value })}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((category) => (
+                        <SelectItem key={category.id} value={category.id.toString()}>
+                          {category.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="editQuantity">Quantity</Label>
+                    <Input 
+                      id="editQuantity" 
+                      type="number"
+                      placeholder="100"
+                      value={formData.quantity}
+                      onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="editUnit">Unit</Label>
+                    <Select value={formData.unit} onValueChange={(value) => setFormData({ ...formData, unit: value })}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="kg">kg</SelectItem>
+                        <SelectItem value="liter">liter</SelectItem>
+                        <SelectItem value="piece">piece</SelectItem>
+                        <SelectItem value="dozen">dozen</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="editPrice">Price per {formData.unit}</Label>
+                  <Input 
+                    id="editPrice" 
+                    type="number"
+                    placeholder="Rs. 0"
+                    value={formData.price}
+                    onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="editHarvestDate">Harvest Date</Label>
+                  <Input 
+                    id="editHarvestDate" 
+                    type="date"
+                    value={formData.harvestDate}
+                    onChange={(e) => setFormData({ ...formData, harvestDate: e.target.value })}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="editDescription">Description</Label>
+                  <Textarea
+                    id="editDescription"
+                    placeholder="Describe your product..."
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="editImage">Product Image</Label>
+                  <div className="flex items-center gap-4">
+                    <Input
+                      id="editImage"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageChange}
+                      className="flex-1"
+                    />
+                    {imagePreview && (
+                      <img src={imagePreview} alt="Preview" className="h-16 w-16 object-cover rounded" />
+                    )}
+                  </div>
+                </div>
+                <Button type="submit" disabled={isUpdating}>
+                  {isUpdating ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Updating...
+                    </>
+                  ) : (
+                    'Update Product'
+                  )}
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        {/* Stats */}
+        <div className="grid gap-4 md:grid-cols-4">
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-lg bg-primary/10">
+                  <Package className="h-6 w-6 text-primary" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">
+                    Total Products
+                  </p>
+                  <p className="text-2xl font-bold">{stats.total}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-lg bg-primary/10">
+                  <Eye className="h-6 w-6 text-primary" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Total Views</p>
+                  <p className="text-2xl font-bold">{stats.totalViews}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="text-center">
+                <p className="text-sm text-muted-foreground">Available</p>
+                <p className="text-2xl font-bold text-primary">{stats.available}</p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="text-center">
+                <p className="text-sm text-muted-foreground">Sold</p>
+                <p className="text-2xl font-bold">{stats.sold}</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Products Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Product Listings</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {myProducts.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Product</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Quantity</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead>Harvest Date</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Views</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {myProducts.map((product) => (
+                    <TableRow key={product.id}>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-3">
+                          {product.imageUrl && (
+                            <img 
+                              src={product.imageUrl} 
+                              alt={product.name}
+                              className="h-10 w-10 rounded object-cover"
+                            />
+                          )}
+                          <span>{product.name}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>{getCategoryName(product.categoryId)}</TableCell>
+                      <TableCell>{product.quantity} {product.unit}</TableCell>
+                      <TableCell>Rs. {product.price}/{product.unit}</TableCell>
+                      <TableCell>
+                        {product.harvestDate 
+                          ? new Date(product.harvestDate).toLocaleDateString() 
+                          : 'N/A'}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={getStatusColor(product.status)}>
+                          {product.status?.toLowerCase()}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{product.views || 0}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button 
+                            variant="ghost" 
+                            size="icon"
+                            onClick={() => handleEdit(product)}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive"
+                            onClick={() => handleDelete(product.id)}
+                            disabled={isDeleting}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <div className="py-12 text-center text-muted-foreground">
+                <Package className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                <p>No products yet</p>
+                <p className="text-sm mt-1">Click "Add Product" to create your first listing</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </FarmerDashboardLayout>
+  );
+}
