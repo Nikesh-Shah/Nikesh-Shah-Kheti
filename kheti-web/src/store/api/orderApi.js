@@ -8,7 +8,7 @@ export const orderApi = createApi({
   endpoints: (builder) => ({
     createOrder: builder.mutation({
       query: (order) => ({
-        url: '/api/order',
+        url: '/api/orders',
         method: 'POST',
         body: order,
       }),
@@ -16,23 +16,23 @@ export const orderApi = createApi({
     }),
 
     getAllOrders: builder.query({
-      query: () => '/api/order',
+      query: () => '/api/orders',
       providesTags: ['Order'],
     }),
 
     getOrderById: builder.query({
-      query: (id) => `/api/order/${id}`,
+      query: (id) => `/api/orders/${id}`,
       providesTags: (result, error, id) => [{ type: 'Order', id }],
     }),
 
     getOrdersByUserId: builder.query({
-      query: (userId) => `/api/order/user/${userId}`,
+      query: (userId) => `/api/orders/user/${userId}`,
       providesTags: (result, error, userId) => [{ type: 'Order', id: `user-${userId}` }],
     }),
 
     updateOrder: builder.mutation({
       query: ({ id, ...data }) => ({
-        url: `/api/order/${id}`,
+        url: `/api/orders/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -41,10 +41,19 @@ export const orderApi = createApi({
 
     deleteOrder: builder.mutation({
       query: (id) => ({
-        url: `/api/order/${id}`,
+        url: `/api/orders/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Order'],
+    }),
+
+    // Cancel order
+    cancelOrder: builder.mutation({
+      query: (id) => ({
+        url: `/api/orders/${id}/cancel`,
+        method: 'PUT',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'Order', id }, 'Order'],
     }),
   }),
 });
@@ -59,4 +68,5 @@ export const {
   useLazyGetOrdersByUserIdQuery,
   useUpdateOrderMutation,
   useDeleteOrderMutation,
+  useCancelOrderMutation,
 } = orderApi;
