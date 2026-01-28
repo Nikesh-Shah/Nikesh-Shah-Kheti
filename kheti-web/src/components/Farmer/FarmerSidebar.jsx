@@ -1,6 +1,7 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import { logout, selectCurrentUser } from "@/store/slices/authSlice";
 import { 
-  Sprout, 
   LayoutDashboard, 
   MapPin, 
   Activity, 
@@ -39,22 +40,29 @@ const farmerLinks = [
 
 const FarmerSidebar = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const user = useSelector(selectCurrentUser);
   const { state } = useSidebar();
   const isCollapsed = state === "collapsed";
 
   const isActive = (path) => location.pathname === path;
+
+  const handleLogout = () => {
+    dispatch(logout());
+    navigate('/login');
+  };
 
   return (
     <Sidebar collapsible="icon" className="border-r border-border">
       {/* Header */}
       <SidebarHeader className="border-b border-border">
         <div className="flex h-14 items-center gap-2 px-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Sprout className="h-5 w-5" />
+          <div className="flex h-14 w-auto items-center justify-center ">
+            <img src="/khetipng4.png" alt="Kheti" className="h-10 w-auto object-contain" />
           </div>
           {!isCollapsed && (
             <>
-              <span className="text-xl font-bold text-foreground">Kheti</span>
               <span className="ml-auto text-xs font-medium text-muted-foreground uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded">
                 Farmer
               </span>
@@ -97,20 +105,29 @@ const FarmerSidebar = () => {
           {!isCollapsed && (
             <div className="flex items-center gap-3 mb-3">
               <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                <span className="text-sm font-semibold text-primary">F</span>
+                <span className="text-sm font-semibold text-primary">
+                  {user?.farmer?.first_name?.charAt(0) || user?.email?.charAt(0).toUpperCase() || "F"}
+                </span>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-foreground truncate">Ram Sharma</p>
-                <p className="text-xs text-muted-foreground truncate">farmer@kheti.com</p>
+                <p className="text-sm font-medium text-foreground truncate">
+                  {user?.farmer?.first_name && user?.farmer?.last_name 
+                    ? `${user.farmer.first_name} ${user.farmer.last_name}` 
+                    : "Farmer"}
+                </p>
+                <p className="text-xs text-muted-foreground truncate">{user?.email || "farmer@kheti.com"}</p>
               </div>
             </div>
           )}
-          <Link to="/">
-            <Button variant="outline" className="w-full justify-start gap-2" size="sm">
-              <LogOut className="h-4 w-4" />
-              {!isCollapsed && "Sign Out"}
-            </Button>
-          </Link>
+          <Button 
+            variant="outline" 
+            className="w-full justify-start gap-2 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950 border-red-200 dark:border-red-900" 
+            size="sm"
+            onClick={handleLogout}
+          >
+            <LogOut className="h-4 w-4" />
+            {!isCollapsed && "Sign Out"}
+          </Button>
         </div>
       </SidebarFooter>
     </Sidebar>
