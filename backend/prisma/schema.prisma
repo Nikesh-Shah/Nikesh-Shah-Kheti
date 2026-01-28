@@ -204,7 +204,7 @@ model AIRecommendation {
   recommended_crop String
   created_at       DateTime @default(now())
 
-  farmer           Farmer   @relation(fields: [farmer_id], references: [farmer_id])
+  farmer           Farmer   @relation(fields: [farmer_id], references: [farmer_id], onDelete: Cascade)
 }
 
 
