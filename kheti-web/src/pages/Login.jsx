@@ -37,19 +37,22 @@ const Login = () => {
         token: result.token
       }));
 
-      switch (result.user.role) {
-        case 'FARMER':
-          navigate('/farmer/dashboard');
-          break;
-        case 'BUYER':
-          navigate('/');
-          break;
-        case 'ADMIN':
-          navigate('/admin/dashboard');
-          break;
-        default:
-          navigate('/');
-      }
+      // Use setTimeout to ensure Redux state is updated before navigation
+      setTimeout(() => {
+        switch (result.user.role) {
+          case 'FARMER':
+            navigate('/farmer/dashboard');
+            break;
+          case 'BUYER':
+            navigate('/');
+            break;
+          case 'ADMIN':
+            navigate('/admin/dashboard');
+            break;
+          default:
+            navigate('/');
+        }
+      }, 100);
     } catch (err) {
       console.error('Login failed:', err);
     }
