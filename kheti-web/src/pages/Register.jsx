@@ -205,10 +205,10 @@ const Register = () => {
       setTimeout(() => {
         switch (result.user.role) {
           case 'FARMER':
-            navigate('/farmer/dashboard');
+            navigate('/login');
             break;
           case 'BUYER':
-            navigate('/');
+            navigate('/login');
             break;
           default:
             navigate('/');
@@ -440,7 +440,7 @@ const Register = () => {
                     <Input
                       id="firstName"
                       type="text"
-                      placeholder="John"
+                      placeholder="Ram"
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
                       className="pl-10"
@@ -458,7 +458,7 @@ const Register = () => {
                     <Input
                       id="lastName"
                       type="text"
-                      placeholder="Doe"
+                      placeholder="Shah"
                       value={lastName}
                       onChange={(e) => setLastName(e.target.value)}
                       className="pl-10"
