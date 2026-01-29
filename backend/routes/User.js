@@ -1,5 +1,5 @@
 import express from 'express';
-import { getAllUsers, getUserById, updateUser, deleteUser } from '../controller/User.js';
+import { getAllUsers, getUserById, updateUser, deleteUser, getFarmerByUserId } from '../controller/User.js';
 import { authenticate } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
@@ -18,5 +18,8 @@ router.put('/:id', updateUser);
 
 // Delete user
 router.delete('/:id', deleteUser);
+
+// Get farmer profile by user ID
+router.get('/farmer/:userId', getFarmerByUserId);
 
 export default router;
