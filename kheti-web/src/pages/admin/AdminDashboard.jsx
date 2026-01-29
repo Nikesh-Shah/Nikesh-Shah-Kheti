@@ -117,12 +117,12 @@ const AdminDashboard = () => {
       },
       { 
         label: "Total Revenue", 
-        value: `₹${(totalRevenue / 100000).toFixed(1)}L`, 
+        value: `रू ${(totalRevenue / 100000).toFixed(1)}L`, 
         change: `${completedOrders.length} completed` 
       },
       { 
         label: "Avg. Order Value", 
-        value: `₹${avgOrderValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, 
+        value: `रू${avgOrderValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, 
         change: `From ${completedOrders.length} orders` 
       },
     ];
