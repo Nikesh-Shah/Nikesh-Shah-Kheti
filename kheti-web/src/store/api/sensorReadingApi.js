@@ -8,7 +8,7 @@ export const sensorReadingApi = createApi({
   endpoints: (builder) => ({
     createSensorReading: builder.mutation({
       query: (reading) => ({
-        url: '/api/sensor-reading',
+        url: '/sensor-reading',
         method: 'POST',
         body: reading,
       }),
@@ -16,28 +16,28 @@ export const sensorReadingApi = createApi({
     }),
 
     getAllSensorReadings: builder.query({
-      query: () => '/api/sensor-reading',
+      query: () => '/sensor-reading',
       providesTags: ['SensorReading'],
     }),
 
     getSensorReadingById: builder.query({
-      query: (id) => `/api/sensor-reading/${id}`,
+      query: (id) => `/sensor-reading/${id}`,
       providesTags: (result, error, id) => [{ type: 'SensorReading', id }],
     }),
 
     getSensorReadingsByDeviceId: builder.query({
-      query: (deviceId) => `/api/sensor-reading/device/${deviceId}`,
+      query: (deviceId) => `/sensor-reading/device/${deviceId}`,
       providesTags: (result, error, deviceId) => [{ type: 'SensorReading', id: `device-${deviceId}` }],
     }),
 
     getLatestSensorReading: builder.query({
-      query: (deviceId) => `/api/sensor-reading/device/${deviceId}/latest`,
+      query: (deviceId) => `/sensor-reading/device/${deviceId}/latest`,
       providesTags: (result, error, deviceId) => [{ type: 'SensorReading', id: `device-${deviceId}-latest` }],
     }),
 
     updateSensorReading: builder.mutation({
       query: ({ id, ...data }) => ({
-        url: `/api/sensor-reading/${id}`,
+        url: `/sensor-reading/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -46,7 +46,7 @@ export const sensorReadingApi = createApi({
 
     deleteSensorReading: builder.mutation({
       query: (id) => ({
-        url: `/api/sensor-reading/${id}`,
+        url: `/sensor-reading/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['SensorReading'],
