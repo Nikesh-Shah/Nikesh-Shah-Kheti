@@ -7,16 +7,19 @@ export const userApi = createApi({
   tagTypes: ['Users'],
   endpoints: (builder) => ({
     getAllUsers: builder.query({
-      query: () => '/api/users',
+      query: () => '/users',
       providesTags: ['Users'],
     }),
     getUserById: builder.query({
-      query: (id) => `/api/users/${id}`,
+      query: (id) => `/users/${id}`,
       providesTags: (result, error, id) => [{ type: 'Users', id }],
+    }),
+    getFarmerByUserId: builder.query({
+      query: (userId) => `/users/farmer/${userId}`,
     }),
     updateUser: builder.mutation({
       query: ({ id, ...data }) => ({
-        url: `/api/users/${id}`,
+        url: `/users/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -27,7 +30,7 @@ export const userApi = createApi({
     }),
     deleteUser: builder.mutation({
       query: (id) => ({
-        url: `/api/users/${id}`,
+        url: `/users/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Users'],
@@ -40,4 +43,5 @@ export const {
   useGetUserByIdQuery,
   useUpdateUserMutation,
   useDeleteUserMutation,
+  useGetFarmerByUserIdQuery,
 } = userApi;
