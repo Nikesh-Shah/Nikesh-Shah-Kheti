@@ -58,7 +58,7 @@ export const store = configureStore({
       .concat(chatApi.middleware)
       .concat(returnApi.middleware)
       .concat(reviewApi.middleware)
-      .concat(wishlistApi.middleware),
+      .concat(wishlistApi.middleware)
 });
 
 setupListeners(store.dispatch);
