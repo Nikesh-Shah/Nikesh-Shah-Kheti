@@ -36,6 +36,7 @@ import ProductDetail from './pages/ProductDetail';
 import ProtectedRoute from './components/ProtectedRoute';
 import ForgotPassword from './pages/ForgotPassword';
 import { initializeSocket, disconnectSocket } from './config/socket';
+import AdminCategories from './pages/admin/AdminCategories';
 
 function App() {
   const { token, isAuthenticated } = useSelector((state) => state.auth);
@@ -127,6 +128,14 @@ function App() {
             </ProtectedRoute>
           } 
         />
+        <Route
+          path="/admin/devices"
+          element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <AdminDevices />
+            </ProtectedRoute>
+          }       
+        />
         <Route 
           path="/admin/marketplace" 
           element={
@@ -150,6 +159,14 @@ function App() {
               <AdminUsers />
             </ProtectedRoute>
           } 
+        />
+        <Route
+          path="/admin/categories"
+          element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <AdminCategories />
+            </ProtectedRoute>
+          }
         />
         <Route 
           path="/admin/devices" 
