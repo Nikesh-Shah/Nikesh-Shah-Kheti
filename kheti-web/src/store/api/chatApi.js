@@ -3,7 +3,7 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 const chatApi = createApi({
   reducerPath: "chatApi",
   baseQuery: fetchBaseQuery({
-    baseUrl: "http://localhost:5000/api",
+    baseUrl: import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api",
     prepareHeaders: (headers) => {
       const token = localStorage.getItem("token");
       if (token) {
@@ -14,7 +14,6 @@ const chatApi = createApi({
   }),
   tagTypes: ["Chat", "Message"],
   endpoints: (builder) => ({
-    // Get or create chat
     getOrCreateChat: builder.mutation({
       query: ({ buyerId, farmerId }) => ({
         url: "/chat/create",
