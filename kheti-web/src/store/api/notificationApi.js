@@ -8,20 +8,20 @@ export const notificationApi = createApi({
   endpoints: (builder) => ({
     // Get all notifications for a user
     getUserNotifications: builder.query({
-      query: (userId) => `/api/notifications/user/${userId}`,
+      query: (userId) => `/notifications/user/${userId}`,
       providesTags: ['Notification'],
     }),
 
     // Get unread notification count
     getUnreadCount: builder.query({
-      query: (userId) => `/api/notifications/user/${userId}/unread-count`,
+      query: (userId) => `/notifications/user/${userId}/unread-count`,
       providesTags: ['Notification'],
     }),
 
     // Mark notification as read
     markAsRead: builder.mutation({
       query: (notificationId) => ({
-        url: `/api/notifications/${notificationId}/read`,
+        url: `/notifications/${notificationId}/read`,
         method: 'PATCH',
       }),
       invalidatesTags: ['Notification'],
@@ -30,7 +30,7 @@ export const notificationApi = createApi({
     // Mark all notifications as read
     markAllAsRead: builder.mutation({
       query: (userId) => ({
-        url: `/api/notifications/user/${userId}/read-all`,
+        url: `/notifications/user/${userId}/read-all`,
         method: 'PATCH',
       }),
       invalidatesTags: ['Notification'],
@@ -39,7 +39,7 @@ export const notificationApi = createApi({
     // Delete notification
     deleteNotification: builder.mutation({
       query: (notificationId) => ({
-        url: `/api/notifications/${notificationId}`,
+        url: `/notifications/${notificationId}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Notification'],
