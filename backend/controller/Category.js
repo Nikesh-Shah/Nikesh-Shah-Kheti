@@ -1,4 +1,5 @@
 import prisma from '../config/prismaClient.js';
+import cloudinary from '../config/cloudinary.js';
 import { MSG_FAILED_TO_CREATE_CATEGORY, MSG_FAILED_TO_FETCH_CATEGORIES, MSG_CATEGORY_NOT_FOUND,MSG_FAILED_TO_FETCH_CATEGORY,
   MSG_FAILED_TO_UPDATE_CATEGORY, MSG_CATEGORY_DELETED_SUCCESSFULLY, MSG_FAILED_TO_DELETE_CATEGORY
  } from '../constants/message.constants.js';
@@ -6,7 +7,22 @@ import { MSG_FAILED_TO_CREATE_CATEGORY, MSG_FAILED_TO_FETCH_CATEGORIES, MSG_CATE
 
 export const createCategory = async (req, res) => {
   try {
-    const { name, image_url, description } = req.body;
+    const { name, description } = req.body;
+    let image_url = null;
+
+    // Upload image to Cloudinary if provided
+    if (req.file) {
+      const b64 = Buffer.from(req.file.buffer).toString('base64');
+      const dataURI = `data:${req.file.mimetype};base64,${b64}`;
+
+      const uploadResult = await cloudinary.uploader.upload(dataURI, {
+        folder: 'kheti/categories',
+        resource_type: 'auto',
+      });
+
+      image_url = uploadResult.secure_url;
+    }
+
     const category = await prisma.category.create({
       data: { name, image_url, description },
     });
@@ -45,10 +61,30 @@ export const getCategoryById = async (req, res) => {
 export const updateCategory = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, image_url, description } = req.body;
+    const { name, description } = req.body;
+    let image_url = undefined;
+
+    // Upload new image to Cloudinary if provided
+    if (req.file) {
+      const b64 = Buffer.from(req.file.buffer).toString('base64');
+      const dataURI = `data:${req.file.mimetype};base64,${b64}`;
+
+      const uploadResult = await cloudinary.uploader.upload(dataURI, {
+        folder: 'kheti/categories',
+        resource_type: 'auto',
+      });
+
+      image_url = uploadResult.secure_url;
+    }
+
+    const updateData = { name, description };
+    if (image_url) {
+      updateData.image_url = image_url;
+    }
+
     const category = await prisma.category.update({
       where: { category_id: Number(id) },
-      data: { name, image_url, description },
+      data: updateData,
     });
     res.status(200).json(category);
   } catch (err) {
