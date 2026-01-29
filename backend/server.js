@@ -21,6 +21,7 @@ import logRoutes from './routes/Log.js';
 import {MSG_SERVER_IS_RUNNING } from './constants/message.constants.js';
 import cookieParser from 'cookie-parser';
 import { initializeSocket } from './config/socket.js';
+ 
 
 
 dotenv.config();
@@ -48,7 +49,7 @@ app.get('/', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/ml', mlRoutes);
 app.use('/api/products', productRoutes);
-app.use('/api/categories', categoryRoutes);
+app.use('/api/category', categoryRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/payments', paymentRoutes);
