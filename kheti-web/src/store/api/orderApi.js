@@ -8,7 +8,7 @@ export const orderApi = createApi({
   endpoints: (builder) => ({
     createOrder: builder.mutation({
       query: (order) => ({
-        url: '/api/orders',
+        url: '/orders',
         method: 'POST',
         body: order,
       }),
@@ -16,23 +16,23 @@ export const orderApi = createApi({
     }),
 
     getAllOrders: builder.query({
-      query: () => '/api/orders',
+      query: () => '/orders',
       providesTags: ['Order'],
     }),
 
     getOrderById: builder.query({
-      query: (id) => `/api/orders/${id}`,
+      query: (id) => `/orders/${id}`,
       providesTags: (result, error, id) => [{ type: 'Order', id }],
     }),
 
     getOrdersByUserId: builder.query({
-      query: (userId) => `/api/orders/user/${userId}`,
+      query: (userId) => `/orders/user/${userId}`,
       providesTags: (result, error, userId) => [{ type: 'Order', id: `user-${userId}` }],
     }),
 
     updateOrder: builder.mutation({
       query: ({ id, ...data }) => ({
-        url: `/api/orders/${id}`,
+        url: `/orders/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -41,7 +41,7 @@ export const orderApi = createApi({
 
     deleteOrder: builder.mutation({
       query: (id) => ({
-        url: `/api/orders/${id}`,
+        url: `/orders/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Order'],
@@ -50,7 +50,7 @@ export const orderApi = createApi({
     // Cancel order
     cancelOrder: builder.mutation({
       query: (id) => ({
-        url: `/api/orders/${id}/cancel`,
+        url: `/orders/${id}/cancel`,
         method: 'PUT',
       }),
       invalidatesTags: (result, error, id) => [{ type: 'Order', id }, 'Order'],
