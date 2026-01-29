@@ -13,7 +13,7 @@ export const weatherApi = createApi({
         if (lat) params.append('lat', lat);
         if (lon) params.append('lon', lon);
         
-        return `/api/weather/current?${params.toString()}`;
+        return `/weather/current?${params.toString()}`;
       },
       providesTags: ['Weather'],
       // Cache weather data for 10 minutes (600 seconds)
@@ -21,7 +21,7 @@ export const weatherApi = createApi({
     }),
 
     getWeatherHealth: builder.query({
-      query: () => '/api/weather/health',
+      query: () => '/weather/health',
     }),
   }),
 });
