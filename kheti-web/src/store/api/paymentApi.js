@@ -8,7 +8,7 @@ export const paymentApi = createApi({
   endpoints: (builder) => ({
     createPayment: builder.mutation({
       query: (payment) => ({
-        url: '/api/payment',
+        url: '/payment',
         method: 'POST',
         body: payment,
       }),
@@ -16,23 +16,23 @@ export const paymentApi = createApi({
     }),
 
     getAllPayments: builder.query({
-      query: () => '/api/payment',
+      query: () => '/payment',
       providesTags: ['Payment'],
     }),
 
     getPaymentById: builder.query({
-      query: (id) => `/api/payment/${id}`,
+      query: (id) => `/payment/${id}`,
       providesTags: (result, error, id) => [{ type: 'Payment', id }],
     }),
 
     getPaymentByOrderId: builder.query({
-      query: (orderId) => `/api/payment/order/${orderId}`,
+      query: (orderId) => `/payment/order/${orderId}`,
       providesTags: (result, error, orderId) => [{ type: 'Payment', id: `order-${orderId}` }],
     }),
 
     updatePayment: builder.mutation({
       query: ({ id, ...data }) => ({
-        url: `/api/payment/${id}`,
+        url: `/payment/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -41,7 +41,7 @@ export const paymentApi = createApi({
 
     deletePayment: builder.mutation({
       query: (id) => ({
-        url: `/api/payment/${id}`,
+        url: `/payment/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Payment'],
