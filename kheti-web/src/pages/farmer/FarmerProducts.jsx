@@ -37,9 +37,11 @@ import {
   useDeleteProductMutation 
 } from "@/store/api/productApi";
 import { useGetAllCategoriesQuery } from "@/store/api/categoryApi";
+import { useGetFarmerByUserIdQuery } from "@/store/api/userApi";
 
 export default function FarmerProducts() {
   const { user } = useSelector((state) => state.auth);
+  const { data: farmerData, isLoading: farmerLoading } = useGetFarmerByUserIdQuery(user?.user_id);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -66,12 +68,13 @@ export default function FarmerProducts() {
 
   // Filter products for current farmer
   const myProducts = useMemo(() => 
-    productsData?.data?.filter(p => p.farmerId === user?.id) || [],
-    [productsData, user?.id]
+    productsData?.filter(p => p.farmer_id === farmerData?.farmer_id) || [],
+    [productsData, farmerData?.farmer_id]
   );
 
-  const categories = categoriesData?.data || [];
+  const categories = categoriesData || [];
 
+ 
   // Calculate stats
   const stats = useMemo(() => {
     const available = myProducts.filter(p => p.status === 'AVAILABLE').length;
@@ -116,24 +119,29 @@ export default function FarmerProducts() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
+    console.log('User object:', user);
+    console.log('Farmer object:', farmerData);
+    console.log('Farmer ID:', farmerData?.farmer_id);
+    
     try {
       const formDataToSend = new FormData();
       formDataToSend.append('name', formData.name);
-      formDataToSend.append('categoryId', parseInt(formData.categoryId));
+      formDataToSend.append('category_id', parseInt(formData.categoryId));
       formDataToSend.append('description', formData.description);
       formDataToSend.append('price', parseFloat(formData.price));
       formDataToSend.append('quantity', parseFloat(formData.quantity));
       formDataToSend.append('unit', formData.unit);
-      formDataToSend.append('farmerId', user?.id);
+      formDataToSend.append('farmer_id', farmerData?.farmer_id);
+      formDataToSend.append('status', 'AVAILABLE');
       if (formData.harvestDate) {
-        formDataToSend.append('harvestDate', new Date(formData.harvestDate).toISOString());
+        formDataToSend.append('harvest_date', new Date(formData.harvestDate).toISOString());
       }
       if (imageFile) {
         formDataToSend.append('image', imageFile);
       }
 
       if (selectedProduct) {
-        await updateProduct({ id: selectedProduct.id, data: formDataToSend }).unwrap();
+        await updateProduct({ id: selectedProduct.product_id, data: formDataToSend }).unwrap();
         setIsEditOpen(false);
       } else {
         await createProduct(formDataToSend).unwrap();
@@ -151,14 +159,14 @@ export default function FarmerProducts() {
     setSelectedProduct(product);
     setFormData({
       name: product.name,
-      categoryId: product.categoryId?.toString() || "",
+      categoryId: product.category_id?.toString() || "",
       description: product.description || "",
       price: product.price?.toString() || "",
       quantity: product.quantity?.toString() || "",
       unit: product.unit || "kg",
-      harvestDate: product.harvestDate ? new Date(product.harvestDate).toISOString().split('T')[0] : "",
+      harvestDate: product.harvest_date ? new Date(product.harvest_date).toISOString().split('T')[0] : "",
     });
-    setImagePreview(product.imageUrl || null);
+    setImagePreview(product.image_url || null);
     setIsEditOpen(true);
   };
 
@@ -187,11 +195,11 @@ export default function FarmerProducts() {
   };
 
   const getCategoryName = (categoryId) => {
-    const category = categories.find(c => c.id === categoryId);
+    const category = categories.find(c => c.category_id === categoryId);
     return category?.name || "Unknown";
   };
 
-  if (productsLoading || categoriesLoading) {
+  if (productsLoading || categoriesLoading || farmerLoading) {
     return (
       <FarmerDashboardLayout>
         <div className="flex items-center justify-center min-h-[60vh]">
@@ -247,7 +255,7 @@ export default function FarmerProducts() {
                     </SelectTrigger>
                     <SelectContent>
                       {categories.map((category) => (
-                        <SelectItem key={category.id} value={category.id.toString()}>
+                        <SelectItem key={category.category_id} value={category.category_id.toString()}>
                           {category.name}
                         </SelectItem>
                       ))}
@@ -367,7 +375,7 @@ export default function FarmerProducts() {
                     </SelectTrigger>
                     <SelectContent>
                       {categories.map((category) => (
-                        <SelectItem key={category.id} value={category.id.toString()}>
+                        <SelectItem key={category.category_id} value={category.category_id.toString()}>
                           {category.name}
                         </SelectItem>
                       ))}
@@ -530,12 +538,12 @@ export default function FarmerProducts() {
                 </TableHeader>
                 <TableBody>
                   {myProducts.map((product) => (
-                    <TableRow key={product.id}>
+                    <TableRow key={product.product_id}>
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-3">
-                          {product.imageUrl && (
+                          {product.image_url && (
                             <img 
-                              src={product.imageUrl} 
+                              src={product.image_url} 
                               alt={product.name}
                               className="h-10 w-10 rounded object-cover"
                             />
@@ -543,12 +551,12 @@ export default function FarmerProducts() {
                           <span>{product.name}</span>
                         </div>
                       </TableCell>
-                      <TableCell>{getCategoryName(product.categoryId)}</TableCell>
+                      <TableCell>{getCategoryName(product.category_id)}</TableCell>
                       <TableCell>{product.quantity} {product.unit}</TableCell>
                       <TableCell>Rs. {product.price}/{product.unit}</TableCell>
                       <TableCell>
-                        {product.harvestDate 
-                          ? new Date(product.harvestDate).toLocaleDateString() 
+                        {product.harvest_date 
+                          ? new Date(product.harvest_date).toLocaleDateString() 
                           : 'N/A'}
                       </TableCell>
                       <TableCell>
@@ -570,7 +578,7 @@ export default function FarmerProducts() {
                             variant="ghost"
                             size="icon"
                             className="text-destructive"
-                            onClick={() => handleDelete(product.id)}
+                            onClick={() => handleDelete(product.product_id)}
                             disabled={isDeleting}
                           >
                             <Trash2 className="h-4 w-4" />
