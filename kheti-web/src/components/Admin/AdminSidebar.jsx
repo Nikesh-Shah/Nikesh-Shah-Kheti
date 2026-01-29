@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useDispatch } from "react-redux";
-import { logout } from "@/store/slices/authSlice";
+import { useDispatch, useSelector } from "react-redux";
+import { logout, selectCurrentUser } from "@/store/slices/authSlice";
 import { 
   Sprout, 
   LayoutDashboard, 
@@ -9,9 +9,13 @@ import {
   LogOut,
   BarChart3,
   Users,
-  Shield
+  FolderTree,
+  DollarSign
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 import {
   Sidebar,
   SidebarContent,
@@ -28,9 +32,12 @@ import {
 
 const adminLinks = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/categories", label: "Categories", icon: FolderTree },
   { href: "/admin/users", label: "User Management", icon: Users },
-  { href: "/admin/farms", label: "Farms & Devices", icon: MapPin },
+  { href: "/admin/devices", label: "Devices", icon: MapPin },
   { href: "/admin/marketplace", label: "Marketplace", icon: ShoppingCart },
+    { href: "/admin/earnings", label: "Earnings", icon: DollarSign },
+
   { href: "/admin/reports", label: "Reports", icon: BarChart3 },
 ];
 
@@ -40,11 +47,18 @@ const AdminSidebar = () => {
   const dispatch = useDispatch();
   const { state } = useSidebar();
   const isCollapsed = state === "collapsed";
+  const user = useSelector(selectCurrentUser);
 
   const isActive = (path) => location.pathname === path;
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    toast.loading("Logging out...", { id: "logout" });
+    await new Promise((resolve) => setTimeout(resolve, 500));
     dispatch(logout());
+    toast.success("Logged out successfully!", { id: "logout" });
+    setIsLoggingOut(false);
     navigate('/login');
   };
 
@@ -53,12 +67,11 @@ const AdminSidebar = () => {
       {/* Header */}
       <SidebarHeader className="border-b border-border">
         <div className="flex h-14 items-center gap-2 px-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Shield className="h-5 w-5" />
+          <div className="flex h-10 w-auto items-center justify-center">
+            <img src="/khetipng4.png" alt="Kheti" className="h-10 w-auto object-contain" />
           </div>
           {!isCollapsed && (
             <>
-              <span className="text-xl font-bold text-foreground">Kheti</span>
               <span className="ml-auto text-xs font-medium text-destructive uppercase tracking-wider bg-destructive/10 px-2 py-0.5 rounded">
                 Admin
               </span>
@@ -95,28 +108,38 @@ const AdminSidebar = () => {
         </SidebarGroup>
       </SidebarContent>
 
-      {/* User Section */}
       <SidebarFooter className="border-t border-border">
         <div className="p-4">
           {!isCollapsed && (
             <div className="flex items-center gap-3 mb-3">
               <div className="h-10 w-10 rounded-full bg-destructive/10 flex items-center justify-center">
-                <span className="text-sm font-semibold text-destructive">A</span>
+                <span className="text-sm font-semibold text-destructive">
+                  {user?.first_name ? user.first_name[0] : 'A'}
+                </span>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-foreground truncate">Admin User</p>
-                <p className="text-xs text-muted-foreground truncate">admin@kheti.com</p>
+                <p className="text-sm font-medium text-foreground truncate">
+                  {user?.first_name && user?.last_name ? `${user.first_name} ${user.last_name}` : 'Admin User'}
+                </p>
+                <p className="text-xs text-muted-foreground truncate">
+                  {user?.email || 'admin@kheti.com'}
+                </p>
               </div>
             </div>
           )}
           <Button 
-            variant="outline" 
-            className="w-full justify-start gap-2" 
+            variant="outline"
+            className={`transition-all${isCollapsed ? ' flex items-center justify-center p-0 w-8 h-8 rounded-full border-2 border-border bg-background shadow-sm -ml-4' : ' w-full justify-start gap-2'}`}
             size="sm"
             onClick={handleLogout}
+            disabled={isLoggingOut}
           >
-            <LogOut className="h-4 w-4" />
-            {!isCollapsed && "Sign Out"}
+            {isLoggingOut ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <LogOut className={`h-4 w-3`} />
+            )}
+            {!isCollapsed && (isLoggingOut ? "Logging out..." : "Sign Out")}
           </Button>
         </div>
       </SidebarFooter>
