@@ -41,12 +41,13 @@ export const createProduct = async (req, res) => {
         quantity: Number(quantity),
         unit,
         price: Number(price),
-        harvest_date: new Date(harvest_date),
+        harvest_date: harvest_date ? new Date(harvest_date) : new Date(),
         status: status || 'AVAILABLE', // Default to AVAILABLE
       },
     });
     res.status(201).json(product);
   } catch (err) {
+    console.error('Create product error:', err);
     res.status(500).json({ error: MSG_FAILED_TO_CREATE_PRODUCT, details: err.message });
   }
 };
@@ -83,7 +84,6 @@ export const updateProduct = async (req, res) => {
     
     let image_url = undefined;
 
-    // Upload new image to Cloudinary if provided
     if (req.file) {
       const b64 = Buffer.from(req.file.buffer).toString('base64');
       const dataURI = `data:${req.file.mimetype};base64,${b64}`;
@@ -99,15 +99,15 @@ export const updateProduct = async (req, res) => {
     const product = await prisma.product.update({
       where: { product_id: Number(id) },
       data: {
-        ...(category_id && { category_id: Number(category_id) }),
-        ...(name && { name }),
-        ...(description && { description }),
-        ...(image_url && { image_url }),
-        ...(quantity && { quantity: Number(quantity) }),
-        ...(unit && { unit }),
-        ...(price && { price: Number(price) }),
-        ...(harvest_date && { harvest_date: new Date(harvest_date) }),
-        ...(status && { status }),
+        ...(category_id !== undefined ? { category_id: Number(category_id) } : {}),
+        ...(name !== undefined ? { name } : {}),
+        ...(description !== undefined ? { description } : {}),
+        ...(image_url !== undefined ? { image_url } : {}),
+        ...(quantity !== undefined ? { quantity: Number(quantity) } : {}),
+        ...(unit !== undefined ? { unit } : {}),
+        ...(price !== undefined ? { price: Number(price) } : {}),
+        ...(harvest_date !== undefined ? { harvest_date: new Date(harvest_date) } : {}),
+        ...(status !== undefined ? { status } : {}),
       },
     });
     res.status(200).json(product);
