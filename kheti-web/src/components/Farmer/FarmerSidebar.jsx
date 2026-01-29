@@ -1,6 +1,8 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { logout, selectCurrentUser } from "@/store/slices/authSlice";
+import { useState } from "react";
+import { toast } from "sonner";
 import { 
   LayoutDashboard, 
   MapPin, 
@@ -10,7 +12,8 @@ import {
   MessageSquare,
   LogOut,
   BarChart3,
-  Lightbulb
+  Lightbulb,
+  Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,7 +32,6 @@ import {
 
 const farmerLinks = [
   { href: "/farmer/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/farmer/farms", label: "My Farms", icon: MapPin },
   { href: "/farmer/sensors", label: "Sensor Data", icon: Activity },
   { href: "/farmer/products", label: "My Products", icon: Package },
   { href: "/farmer/orders", label: "Orders", icon: ShoppingCart },
@@ -47,12 +49,19 @@ const FarmerSidebar = () => {
   const isCollapsed = state === "collapsed";
 
   const isActive = (path) => location.pathname === path;
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  
 
-  const handleLogout = () => {
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    toast.loading("Logging out...", { id: "logout" });
+    await new Promise((resolve) => setTimeout(resolve, 500));
     dispatch(logout());
+    toast.success("Logged out successfully!", { id: "logout" });
+    setIsLoggingOut(false);
     navigate('/login');
   };
-
   return (
     <Sidebar collapsible="icon" className="border-r border-border">
       {/* Header */}
@@ -120,13 +129,18 @@ const FarmerSidebar = () => {
             </div>
           )}
           <Button 
-            variant="outline" 
-            className="w-full justify-start gap-2 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950 border-red-200 dark:border-red-900" 
+            variant="outline"
+            className={`transition-all${isCollapsed ? ' flex items-center justify-center p-0 w-8 h-8 rounded-full border-2 border-border bg-background shadow-sm -ml-4' : ' w-full justify-start gap-2'}`}
             size="sm"
             onClick={handleLogout}
+            disabled={isLoggingOut}
           >
-            <LogOut className="h-4 w-4" />
-            {!isCollapsed && "Sign Out"}
+            {isLoggingOut ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <LogOut className={`h-4 w-3`} />
+            )}
+            {!isCollapsed && (isLoggingOut ? "Logging out..." : "Sign Out")}
           </Button>
         </div>
       </SidebarFooter>
