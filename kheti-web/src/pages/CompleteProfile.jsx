@@ -2,7 +2,13 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Card,
   CardContent,
@@ -13,11 +19,14 @@ import {
 import { User, Phone, MapPin, Loader2, AlertCircle, CheckCircle2, ArrowRight } from "lucide-react";
 import { useState, useMemo } from "react";
 import { useCompleteOAuthProfileMutation } from "@/store/api/authApi";
+import { useDispatch } from "react-redux";
+import { setCredentials } from "@/store/slices/authSlice";
 import nepalLocationData from '@/Data/nepal_location.json';
 import '../App.css';
 
 const CompleteProfile = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const [searchParams] = useSearchParams();
   
   const userId = searchParams.get('user_id');
@@ -37,6 +46,10 @@ const CompleteProfile = () => {
   const [selectedProvinceId, setSelectedProvinceId] = useState(null);
   const [selectedDistrictId, setSelectedDistrictId] = useState(null);
   
+  // Search states for dropdowns
+  const [districtSearch, setDistrictSearch] = useState("");
+  const [municipalitySearch, setMunicipalitySearch] = useState("");
+  
   const [completeProfile, { isLoading, error }] = useCompleteOAuthProfileMutation();
   const [validationError, setValidationError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -49,6 +62,14 @@ const CompleteProfile = () => {
     );
     return selectedProvince ? selectedProvince.districtList : [];
   }, [selectedProvinceId]);
+
+  // Filter districts based on search
+  const filteredDistricts = useMemo(() => {
+    if (!districtSearch) return availableDistricts;
+    return availableDistricts.filter(d => 
+      d.name.toLowerCase().includes(districtSearch.toLowerCase())
+    );
+  }, [availableDistricts, districtSearch]);
 
   // Get available municipalities based on selected district
   const availableMunicipalities = useMemo(() => {
@@ -83,6 +104,14 @@ const CompleteProfile = () => {
     setMunicipality(selectedMunicipality?.name || "");
   };
 
+  // Filter municipalities based on search
+  const filteredMunicipalities = useMemo(() => {
+    if (!municipalitySearch) return availableMunicipalities;
+    return availableMunicipalities.filter(m => 
+      m.name.toLowerCase().includes(municipalitySearch.toLowerCase())
+    );
+  }, [availableMunicipalities, municipalitySearch]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setValidationError("");
@@ -113,12 +142,12 @@ const CompleteProfile = () => {
         await new Promise(resolve => setTimeout(resolve, 1000 - elapsedTime));
       }
       
-      if (result.token) {
-        localStorage.setItem('token', result.token);
-      }
-
-      if (result.user) {
-        localStorage.setItem('user', JSON.stringify(result.user));
+      // Dispatch credentials to Redux store to log the user in
+      if (result.token && result.user) {
+        dispatch(setCredentials({
+          user: result.user,
+          token: result.token
+        }));
       }
 
       setSuccessMessage("Profile completed successfully! Redirecting...");
@@ -186,7 +215,7 @@ const CompleteProfile = () => {
                   <Input
                     id="firstName"
                     type="text"
-                    placeholder="John"
+                    placeholder="Ram"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                     className="pl-10 h-11 rounded-lg shadow-sm transition-all duration-200 hover:border-primary/50 hover:shadow-md focus:shadow-md"
@@ -204,7 +233,7 @@ const CompleteProfile = () => {
                   <Input
                     id="lastName"
                     type="text"
-                    placeholder="Doe"
+                    placeholder="Shrestha"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
                     className="pl-10 h-11 rounded-lg shadow-sm transition-all duration-200 hover:border-primary/50 hover:shadow-md focus:shadow-md"
@@ -238,61 +267,114 @@ const CompleteProfile = () => {
                   <div className="space-y-2">
                     <Label htmlFor="province" className="font-medium">Province</Label>
                     <Select
-                      id="province"
-                      value={selectedProvinceId || ""}
-                      onChange={handleProvinceChange}
-                      icon={MapPin}
-                      required
+                      value={selectedProvinceId?.toString() || ""}
+                      onValueChange={(value) => {
+                        const provinceId = parseInt(value);
+                        setSelectedProvinceId(provinceId);
+                        const selectedProvince = nepalLocationData.provinceList.find(p => p.id === provinceId);
+                        setProvince(selectedProvince?.name || "");
+                        setDistrict("");
+                        setMunicipality("");
+                        setSelectedDistrictId(null);
+                      }}
                       disabled={isLoading}
                     >
-                      <option value="" disabled>Select Province</option>
-                      {nepalLocationData.provinceList.map((prov) => (
-                        <option key={prov.id} value={prov.id}>
-                          {prov.name}
-                        </option>
-                      ))}
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select Province" />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-[250px] overflow-y-auto">
+                        {nepalLocationData.provinceList.map((prov) => (
+                          <SelectItem key={prov.id} value={prov.id.toString()}>
+                            {prov.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-2">
                     <Label htmlFor="district" className="font-medium">District</Label>
                     <Select
-                      id="district"
-                      value={selectedDistrictId || ""}
-                      onChange={handleDistrictChange}
-                      icon={MapPin}
-                      required
+                      value={selectedDistrictId?.toString() || ""}
+                      onValueChange={(value) => {
+                        const districtId = parseInt(value);
+                        setSelectedDistrictId(districtId);
+                        const selectedDistrict = availableDistricts.find(d => d.id === districtId);
+                        setDistrict(selectedDistrict?.name || "");
+                        setMunicipality("");
+                        setDistrictSearch("");
+                      }}
                       disabled={isLoading || !selectedProvinceId}
                     >
-                      <option value="" disabled>
-                        {!selectedProvinceId ? 'Please select province first' : 'Select District'}
-                      </option>
-                      {availableDistricts.map((dist) => (
-                        <option key={dist.id} value={dist.id}>
-                          {dist.name}
-                        </option>
-                      ))}
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder={!selectedProvinceId ? 'Please select province first' : 'Select District'} />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-[300px]" position="popper" align="start" sideOffset={4}>
+                        <div className="flex items-center border-b px-3 pb-2 pt-2 sticky top-0 bg-background z-10">
+                          <Input
+                            placeholder="Search district..."
+                            value={districtSearch}
+                            onChange={(e) => setDistrictSearch(e.target.value)}
+                            className="h-8"
+                            onKeyDown={(e) => e.stopPropagation()}
+                          />
+                        </div>
+                        <div className="max-h-[250px] overflow-y-auto">
+                          {filteredDistricts.length > 0 ? (
+                            filteredDistricts.map((dist) => (
+                              <SelectItem key={dist.id} value={dist.id.toString()}>
+                                {dist.name}
+                              </SelectItem>
+                            ))
+                          ) : (
+                            <div className="py-6 text-center text-sm text-muted-foreground">
+                              No district found
+                            </div>
+                          )}
+                        </div>
+                      </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-2">
                     <Label htmlFor="municipality" className="font-medium">Municipality</Label>
                     <Select
-                      id="municipality"
-                      value={municipality ? availableMunicipalities.find(m => m.name === municipality)?.id || "" : ""}
-                      onChange={handleMunicipalityChange}
-                      icon={MapPin}
-                      required
+                      value={municipality ? availableMunicipalities.find(m => m.name === municipality)?.id.toString() || "" : ""}
+                      onValueChange={(value) => {
+                        const municipalityId = parseInt(value);
+                        const selectedMunicipality = availableMunicipalities.find(m => m.id === municipalityId);
+                        setMunicipality(selectedMunicipality?.name || "");
+                        setMunicipalitySearch("");
+                      }}
                       disabled={isLoading || !selectedDistrictId}
                     >
-                      <option value="" disabled>
-                        {!selectedDistrictId ? 'Please select district first' : 'Select Municipality'}
-                      </option>
-                      {availableMunicipalities.map((mun) => (
-                        <option key={mun.id} value={mun.id}>
-                          {mun.name}
-                        </option>
-                      ))}
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder={!selectedDistrictId ? 'Please select district first' : 'Select Municipality'} />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-[300px]" position="popper" align="start" sideOffset={4}>
+                        <div className="flex items-center border-b px-3 pb-2 pt-2 sticky top-0 bg-background z-10">
+                          <Input
+                            placeholder="Search municipality..."
+                            value={municipalitySearch}
+                            onChange={(e) => setMunicipalitySearch(e.target.value)}
+                            className="h-8"
+                            onKeyDown={(e) => e.stopPropagation()}
+                          />
+                        </div>
+                        <div className="max-h-[250px] overflow-y-auto">
+                          {filteredMunicipalities.length > 0 ? (
+                            filteredMunicipalities.map((mun) => (
+                              <SelectItem key={mun.id} value={mun.id.toString()}>
+                                {mun.name}
+                              </SelectItem>
+                            ))
+                          ) : (
+                            <div className="py-6 text-center text-sm text-muted-foreground">
+                              No municipality found
+                            </div>
+                          )}
+                        </div>
+                      </SelectContent>
                     </Select>
                   </div>
                 </>
