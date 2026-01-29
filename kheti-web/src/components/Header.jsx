@@ -7,9 +7,11 @@ import { selectCurrentUser, selectIsAuthenticated, logout } from "@/store/slices
 import UserMenuPopover from "./UserMenuPopover";
 import CartPopover from "./CartPopover";
 import NotificationPopover from "./NotificationPopover";
+import { toast } from "sonner";
 
 const Header = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -25,9 +27,22 @@ const Header = () => {
 
   const isActive = (path) => location.pathname === path;
 
-  const handleLogout = () => {
-    dispatch(logout());
-    navigate('/');
+  const handleLogout = async () => {
+    try {
+      setIsLoggingOut(true);
+      toast.loading("Logging out...", { id: "logout" });
+      
+      // Small delay to show the loading state
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      dispatch(logout());
+      toast.success("Logged out successfully!", { id: "logout" });
+      navigate('/');
+    } catch (error) {
+      toast.error("Failed to logout. Please try again.", { id: "logout" });
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   return (
@@ -87,7 +102,7 @@ const Header = () => {
             {/* Cart Icon - Only for BUYER */}
             {user?.role === 'BUYER' && <CartPopover />}
             {/* User Menu */}
-            <UserMenuPopover onLogout={handleLogout} />
+            <UserMenuPopover onLogout={handleLogout} isLoggingOut={isLoggingOut} />
           </div>
         )}
 
@@ -107,7 +122,7 @@ const Header = () => {
               )}
               <NotificationPopover />
               {user?.role === 'BUYER' && <CartPopover />}
-              <UserMenuPopover onLogout={handleLogout} />
+              <UserMenuPopover onLogout={handleLogout} isLoggingOut={isLoggingOut} />
             </>
           )}
           <button
