@@ -4,29 +4,37 @@ import prisma from '../config/prismaClient.js';
 export const getAllUsers = async (req, res) => {
   try {
     const users = await prisma.user.findMany({
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        role: true,
-        address: true,
-        province: true,
-        district: true,
-        municipality: true,
-        createdAt: true,
-        updatedAt: true,
+      include: {
+        farmer: true,
+        buyer: true,
       },
       orderBy: {
-        createdAt: 'desc',
+        created_at: 'desc',
       },
     });
 
-    res.status(200).json({
-      success: true,
-      message: 'Users fetched successfully',
-      data: users,
+    // Transform data to a flatter structure for easier frontend consumption
+    const transformedUsers = users.map(user => {
+      const profile = user.farmer || user.buyer;
+      return {
+        user_id: user.user_id,
+        email: user.email,
+        role: user.role,
+        created_at: user.created_at,
+        updated_at: user.updated_at,
+        first_name: profile?.first_name || null,
+        last_name: profile?.last_name || null,
+        phone: profile?.phone || null,
+        province: user.farmer?.province || null,
+        district: user.farmer?.district || user.buyer?.district || null,
+        municipality: user.farmer?.municipality || null,
+        city: user.buyer?.city || null,
+        address: user.buyer?.address || null,
+        profile_image: profile?.profile_image || null,
+      };
     });
+
+    res.status(200).json(transformedUsers);
   } catch (error) {
     console.error('Error fetching users:', error);
     res.status(500).json({
@@ -43,19 +51,10 @@ export const getUserById = async (req, res) => {
     const { id } = req.params;
 
     const user = await prisma.user.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        role: true,
-        address: true,
-        province: true,
-        district: true,
-        municipality: true,
-        createdAt: true,
-        updatedAt: true,
+      where: { user_id: Number(id) },
+      include: {
+        farmer: true,
+        buyer: true,
       },
     });
 
@@ -66,11 +65,25 @@ export const getUserById = async (req, res) => {
       });
     }
 
-    res.status(200).json({
-      success: true,
-      message: 'User fetched successfully',
-      data: user,
-    });
+    const profile = user.farmer || user.buyer;
+    const transformedUser = {
+      user_id: user.user_id,
+      email: user.email,
+      role: user.role,
+      created_at: user.created_at,
+      updated_at: user.updated_at,
+      first_name: profile?.first_name || null,
+      last_name: profile?.last_name || null,
+      phone: profile?.phone || null,
+      province: user.farmer?.province || null,
+      district: user.farmer?.district || user.buyer?.district || null,
+      municipality: user.farmer?.municipality || null,
+      city: user.buyer?.city || null,
+      address: user.buyer?.address || null,
+      profile_image: profile?.profile_image || null,
+    };
+
+    res.status(200).json(transformedUser);
   } catch (error) {
     console.error('Error fetching user:', error);
     res.status(500).json({
@@ -130,7 +143,7 @@ export const deleteUser = async (req, res) => {
     const { id } = req.params;
 
     await prisma.user.delete({
-      where: { id },
+      where: { user_id: Number(id) },
     });
 
     res.status(200).json({
@@ -144,5 +157,18 @@ export const deleteUser = async (req, res) => {
       message: 'Failed to delete user',
       error: error.message,
     });
+  }
+};
+
+export const getFarmerByUserId = async (req, res) => {
+  const { userId } = req.params;
+    try {
+    const farmer = await prisma.farmer.findUnique({
+        where: { user_id: Number(userId) }
+    });
+    if (!farmer) return res.status(404).json({ error: 'Farmer not found' });
+    res.json(farmer);
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
   }
 };
