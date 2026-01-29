@@ -9,7 +9,7 @@ export const mlApi = createApi({
     // Farmer endpoint
     getCropPrediction: builder.mutation({
       query: (data) => ({
-        url: '/api/ml/predict',
+        url: '/ml/predict',
         method: 'POST',
         body: data,
       }),
@@ -18,29 +18,29 @@ export const mlApi = createApi({
 
     // Health check
     getMLHealth: builder.query({
-      query: () => '/api/ml/health',
+      query: () => '/ml/health',
       providesTags: ['MLHealth'],
     }),
 
     // Admin endpoints for predictions CRUD
     getAllPredictions: builder.query({
-      query: () => '/api/ml/predictions',
+      query: () => '/ml/predictions',
       providesTags: ['Prediction'],
     }),
 
     getPredictionStats: builder.query({
-      query: () => '/api/ml/predictions/stats',
+      query: () => '/ml/predictions/stats',
       providesTags: ['Prediction'],
     }),
 
     getPredictionById: builder.query({
-      query: (id) => `/api/ml/predictions/${id}`,
+      query: (id) => `/ml/predictions/${id}`,
       providesTags: (result, error, id) => [{ type: 'Prediction', id }],
     }),
 
     createPredictionForFarmer: builder.mutation({
       query: (data) => ({
-        url: '/api/ml/predictions',
+        url: '/ml/predictions',
         method: 'POST',
         body: data,
       }),
@@ -49,7 +49,7 @@ export const mlApi = createApi({
 
     addManualRecommendation: builder.mutation({
       query: (data) => ({
-        url: '/api/ml/predictions/manual',
+        url: '/ml/predictions/manual',
         method: 'POST',
         body: data,
       }),
@@ -58,7 +58,7 @@ export const mlApi = createApi({
 
     updatePrediction: builder.mutation({
       query: ({ id, ...data }) => ({
-        url: `/api/ml/predictions/${id}`,
+        url: `/ml/predictions/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -67,7 +67,7 @@ export const mlApi = createApi({
 
     deletePrediction: builder.mutation({
       query: (id) => ({
-        url: `/api/ml/predictions/${id}`,
+        url: `/ml/predictions/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Prediction'],
@@ -75,7 +75,7 @@ export const mlApi = createApi({
 
     bulkDeletePredictions: builder.mutation({
       query: (ids) => ({
-        url: '/api/ml/predictions/bulk',
+        url: '/ml/predictions/bulk',
         method: 'DELETE',
         body: { ids },
       }),
@@ -83,12 +83,12 @@ export const mlApi = createApi({
     }),
 
     getPredictionsByFarmer: builder.query({
-      query: (farmerId) => `/api/ml/farmers/${farmerId}/predictions`,
+      query: (farmerId) => `/ml/farmers/${farmerId}/predictions`,
       providesTags: (result, error, farmerId) => [{ type: 'Prediction', id: `farmer-${farmerId}` }],
     }),
 
     getMLServiceStatus: builder.query({
-      query: () => '/api/ml/status',
+      query: () => '/ml/status',
       providesTags: ['MLHealth'],
     }),
   }),
