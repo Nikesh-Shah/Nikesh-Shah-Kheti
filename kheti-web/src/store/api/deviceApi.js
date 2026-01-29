@@ -8,7 +8,7 @@ export const deviceApi = createApi({
   endpoints: (builder) => ({
     createDevice: builder.mutation({
       query: (device) => ({
-        url: '/api/device',
+        url: '/device',
         method: 'POST',
         body: device,
       }),
@@ -16,28 +16,28 @@ export const deviceApi = createApi({
     }),
 
     getAllDevices: builder.query({
-      query: () => '/api/device',
+      query: () => '/device',
       providesTags: ['Device'],
     }),
 
     getDeviceById: builder.query({
-      query: (id) => `/api/device/${id}`,
+      query: (id) => `/device/${id}`,
       providesTags: (result, error, id) => [{ type: 'Device', id }],
     }),
 
     getDevicesByFarmerId: builder.query({
-      query: (farmerId) => `/api/device/farmer/${farmerId}`,
+      query: (farmerId) => `/device/farmer/${farmerId}`,
       providesTags: (result, error, farmerId) => [{ type: 'Device', id: `farmer-${farmerId}` }],
     }),
 
     getDeviceByHardwareId: builder.query({
-      query: (hardwareId) => `/api/device/hardware/${hardwareId}`,
+      query: (hardwareId) => `/device/hardware/${hardwareId}`,
       providesTags: (result, error, hardwareId) => [{ type: 'Device', id: `hardware-${hardwareId}` }],
     }),
 
     updateDevice: builder.mutation({
       query: ({ id, ...data }) => ({
-        url: `/api/device/${id}`,
+        url: `/device/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -46,7 +46,7 @@ export const deviceApi = createApi({
 
     deleteDevice: builder.mutation({
       query: (id) => ({
-        url: `/api/device/${id}`,
+        url: `/device/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Device'],
