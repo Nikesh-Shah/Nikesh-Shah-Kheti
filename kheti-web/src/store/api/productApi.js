@@ -8,7 +8,7 @@ export const productApi = createApi({
   endpoints: (builder) => ({
     createProduct: builder.mutation({
       query: (product) => ({
-        url: '/api/product',
+        url: '/products',
         method: 'POST',
         body: product,
       }),
@@ -16,27 +16,27 @@ export const productApi = createApi({
     }),
 
     getAllProducts: builder.query({
-      query: () => '/api/product',
+      query: () => '/products',
       providesTags: ['Product'],
     }),
 
     getProductById: builder.query({
-      query: (id) => `/api/product/${id}`,
+      query: (id) => `/products/${id}`,
       providesTags: (result, error, id) => [{ type: 'Product', id }],
     }),
 
     updateProduct: builder.mutation({
-      query: ({ id, ...data }) => ({
-        url: `/api/product/${id}`,
+      query: ({ id, data }) => ({
+        url: `/products/${id}`,
         method: 'PUT',
-        body: data,
+        body: data, // data should be a FormData instance
       }),
       invalidatesTags: (result, error, { id }) => [{ type: 'Product', id }, 'Product'],
     }),
 
     deleteProduct: builder.mutation({
       query: (id) => ({
-        url: `/api/product/${id}`,
+        url: `/products/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Product'],
