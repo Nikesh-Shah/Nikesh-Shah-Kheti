@@ -8,7 +8,7 @@ export const cartApi = createApi({
   endpoints: (builder) => ({
     createCart: builder.mutation({
       query: (cart) => ({
-        url: '/api/cart',
+        url: '/cart',
         method: 'POST',
         body: cart,
       }),
@@ -16,23 +16,23 @@ export const cartApi = createApi({
     }),
 
     getAllCarts: builder.query({
-      query: () => '/api/cart',
+      query: () => '/cart',
       providesTags: ['Cart'],
     }),
 
     getCartById: builder.query({
-      query: (id) => `/api/cart/${id}`,
+      query: (id) => `/cart/${id}`,
       providesTags: (result, error, id) => [{ type: 'Cart', id }],
     }),
 
     getCartByUserId: builder.query({
-      query: (userId) => `/api/cart/user/${userId}`,
+      query: (userId) => `/cart/user/${userId}`,
       providesTags: (result, error, userId) => [{ type: 'Cart', id: `user-${userId}` }],
     }),
 
     updateCart: builder.mutation({
       query: ({ id, ...data }) => ({
-        url: `/api/cart/${id}`,
+        url: `/cart/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -41,7 +41,7 @@ export const cartApi = createApi({
 
     deleteCart: builder.mutation({
       query: (id) => ({
-        url: `/api/cart/${id}`,
+        url: `/cart/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Cart'],
@@ -50,7 +50,7 @@ export const cartApi = createApi({
     // Cart Item operations
     addItemToCart: builder.mutation({
       query: ({ cart_id, product_id, quantity }) => ({
-        url: '/api/cart/items',
+        url: '/cart/items',
         method: 'POST',
         body: { cart_id, product_id, quantity },
       }),
@@ -59,7 +59,7 @@ export const cartApi = createApi({
 
     updateCartItem: builder.mutation({
       query: ({ cart_item_id, quantity }) => ({
-        url: `/api/cart/items/${cart_item_id}`,
+        url: `/cart/items/${cart_item_id}`,
         method: 'PUT',
         body: { quantity },
       }),
@@ -68,7 +68,7 @@ export const cartApi = createApi({
 
     removeCartItem: builder.mutation({
       query: (cart_item_id) => ({
-        url: `/api/cart/items/${cart_item_id}`,
+        url: `/cart/items/${cart_item_id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Cart'],
@@ -76,7 +76,7 @@ export const cartApi = createApi({
 
     clearCart: builder.mutation({
       query: (cart_id) => ({
-        url: `/api/cart/${cart_id}/clear`,
+        url: `/cart/${cart_id}/clear`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Cart'],
