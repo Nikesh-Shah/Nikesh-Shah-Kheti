@@ -46,9 +46,9 @@ export default function AdminUsers() {
   const { data: ordersData } = useGetAllOrdersQuery();
   const [deleteUser] = useDeleteUserMutation();
 
-  const users = useMemo(() => usersData?.data || [], [usersData]);
-  const products = useMemo(() => productsData?.data || [], [productsData]);
-  const orders = useMemo(() => ordersData?.data || [], [ordersData]);
+  const users = useMemo(() => usersData || [], [usersData]);
+  const products = useMemo(() => productsData || [], [productsData]);
+  const orders = useMemo(() => ordersData || [], [ordersData]);
 
   // Calculate stats
   const stats = useMemo(() => {
@@ -75,10 +75,10 @@ export default function AdminUsers() {
     return users
       .filter(u => u.role !== 'ADMIN') // Don't show admin users
       .map(user => {
-        const userProducts = products.filter(p => p.farmerId === user.id);
-        const userOrders = orders.filter(o => o.buyerId === user.id);
+        const userProducts = products.filter(p => p.farmer_id === user.user_id);
+        const userOrders = orders.filter(o => o.user_id === user.user_id);
         
-        const timeDiff = Date.now() - new Date(user.updatedAt || user.createdAt).getTime();
+        const timeDiff = Date.now() - new Date(user.updated_at || user.created_at).getTime();
         const lastActive = timeDiff < 3600000 
           ? `${Math.floor(timeDiff / 60000)} min ago`
           : timeDiff < 86400000
@@ -86,20 +86,26 @@ export default function AdminUsers() {
           : `${Math.floor(timeDiff / 86400000)} days ago`;
 
         // Determine status based on activity
-        const isRecent = (Date.now() - new Date(user.createdAt).getTime()) < 7 * 24 * 60 * 60 * 1000;
+        const isRecent = (Date.now() - new Date(user.created_at).getTime()) < 7 * 24 * 60 * 60 * 1000;
         const status = isRecent ? 'pending' : 'active';
 
+        const fullName = user.first_name && user.last_name 
+          ? `${user.first_name} ${user.last_name}` 
+          : 'N/A';
+
         return {
-          id: user.id,
-          name: user.name,
+          id: user.user_id,
+          name: fullName,
           email: user.email,
           role: user.role.toLowerCase(),
           status,
           farms: userProducts.length,
           orders: userOrders.length,
-          joinDate: new Date(user.createdAt).toLocaleDateString('en-GB'),
+          joinDate: new Date(user.created_at).toLocaleDateString('en-GB'),
           lastActive,
-          location: `${user.district || 'N/A'}, ${user.province || 'N/A'}`,
+          location: user.district && user.province 
+            ? `${user.district}, ${user.province}` 
+            : user.city || 'N/A',
         };
       });
   }, [users, products, orders]);
