@@ -8,61 +8,61 @@ export const authApi = createApi({
   endpoints: (builder) => ({
     register: builder.mutation({
       query: (credentials) => ({
-        url: '/api/auth/register',
+        url: '/auth/register',
         method: 'POST',
         body: credentials,
       }),
     }),
     login: builder.mutation({
       query: (credentials) => ({
-        url: '/api/auth/login',
+        url: '/auth/login',
         method: 'POST',
         body: credentials,
       }),
     }),
     googleAuth: builder.query({
       query: (role = 'BUYER') => ({
-        url: `/api/auth/google?role=${role}`,
+        url: `/auth/google?role=${role}`,
         method: 'GET',
       }),
     }),
     googleCallback: builder.query({
       query: () => ({
-        url: '/api/auth/google/callback',
+        url: '/auth/google/callback',
         method: 'GET',
       }),
     }),
     completeOAuthProfile: builder.mutation({
       query: (profileData) => ({
-        url: '/api/auth/complete-profile',
+        url: '/auth/complete-profile',
         method: 'POST',
         body: profileData,
       }),
     }),
     forgotPassword: builder.mutation({
       query: (data) => ({
-        url: '/api/auth/forgot-password',
+        url: '/auth/forgot-password',
         method: 'POST',
         body: data,
       }),
     }),
     verifyOTP: builder.mutation({
       query: (data) => ({
-        url: '/api/auth/verify-otp',
+        url: '/auth/verify-otp',
         method: 'POST',
         body: data,
       }),
     }),
     resetPassword: builder.mutation({
       query: (data) => ({
-        url: '/api/auth/reset-password',
+        url: '/auth/reset-password',
         method: 'POST',
         body: data,
       }),
     }),
     updateProfile: builder.mutation({
       query: (data) => ({
-        url: '/api/auth/profile',
+        url: '/auth/profile',
         method: 'PUT',
         body: data,
       }),
@@ -70,7 +70,7 @@ export const authApi = createApi({
     }),
     changePassword: builder.mutation({
       query: (data) => ({
-        url: '/api/auth/change-password',
+        url: '/auth/change-password',
         method: 'PUT',
         body: data,
       }),
