@@ -7,27 +7,27 @@ export const categoryApi = createApi({
   tagTypes: ['Category'],
   endpoints: (builder) => ({
     createCategory: builder.mutation({
-      query: (category) => ({
-        url: '/api/category',
+      query: (formData) => ({
+        url: '/category',
         method: 'POST',
-        body: category,
+        body: formData,
       }),
       invalidatesTags: ['Category'],
     }),
 
     getAllCategories: builder.query({
-      query: () => '/api/category',
+      query: () => '/category',
       providesTags: ['Category'],
     }),
 
     getCategoryById: builder.query({
-      query: (id) => `/api/category/${id}`,
+      query: (id) => `/category/${id}`,
       providesTags: (result, error, id) => [{ type: 'Category', id }],
     }),
 
     updateCategory: builder.mutation({
-      query: ({ id, ...data }) => ({
-        url: `/api/category/${id}`,
+      query: ({ id, data }) => ({
+        url: `/category/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -36,7 +36,7 @@ export const categoryApi = createApi({
 
     deleteCategory: builder.mutation({
       query: (id) => ({
-        url: `/api/category/${id}`,
+        url: `/category/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Category'],
