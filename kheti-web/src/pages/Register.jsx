@@ -538,7 +538,7 @@ const Register = () => {
                     <Input
                       id="firstName"
                       type="text"
-                      placeholder="John"
+                      placeholder="Ram"
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
                       className="pl-10"
@@ -556,7 +556,7 @@ const Register = () => {
                     <Input
                       id="lastName"
                       type="text"
-                      placeholder="Doe"
+                      placeholder="Shrestha"
                       value={lastName}
                       onChange={(e) => setLastName(e.target.value)}
                       className="pl-10"
@@ -753,7 +753,7 @@ const Register = () => {
               className="w-full hover:bg-primary group"
               size="lg"
               onClick={() => {
-                window.location.href = `${import.meta.env.VITE_API_URL}/api/auth/google?role=${role}`;
+                window.location.href = `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'}/auth/google?role=${role}`;
               }}
               disabled={isLoading}
             >
