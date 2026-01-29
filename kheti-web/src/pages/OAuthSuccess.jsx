@@ -31,7 +31,7 @@ const OAuthSuccess = () => {
       const payload = JSON.parse(atob(token.split('.')[1]));
       
       // Fetch full user data from backend
-      fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/me`, {
+      fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/me`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
