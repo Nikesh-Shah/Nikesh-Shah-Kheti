@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { useSelector } from "react-redux";
-import { Link } from "react-router-dom";
 import {
   Popover,
   PopoverContent,
@@ -8,23 +7,27 @@ import {
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Bell, Package, Tag, MessageCircle, CheckCircle, DollarSign } from "lucide-react";
+import { Bell, Package, Tag, MessageCircle, CheckCircle, DollarSign, Trash2 } from "lucide-react";
 import { getSocket } from "@/config/socket";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
 const NotificationPopover = () => {
   const { user } = useSelector((state) => state.auth);
   const navigate = useNavigate();
-  const [notifications, setNotifications] = useState([]);
   const [open, setOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
 
   useEffect(() => {
     const socket = getSocket();
     if (!socket) return;
 
-    // Listen for notifications
+    // Listen for new notifications and add to list
     socket.on("notification", (notification) => {
-      setNotifications((prev) => [notification, ...prev]);
+      toast.info(notification.title, {
+        description: notification.message,
+      });
+      setNotifications((prev) => [notification, ...prev].slice(0, 20)); // Keep last 20
     });
 
     return () => {
@@ -32,33 +35,47 @@ const NotificationPopover = () => {
     };
   }, []);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const unreadCount = notifications.filter(n => !n.is_read).length;
 
   const handleMarkAllRead = () => {
     setNotifications((prev) =>
-      prev.map((notif) => ({ ...notif, read: true }))
+      prev.map((notif) => ({ ...notif, is_read: true }))
     );
+    toast.success("All notifications marked as read");
   };
 
   const handleNotificationClick = (notification) => {
     // Mark as read
     setNotifications((prev) =>
       prev.map((n) =>
-        n.id === notification.id ? { ...n, read: true } : n
+        n.id === notification.id ? { ...n, is_read: true } : n
       )
     );
 
     // Navigate based on notification type
-    if (notification.type === "order" && notification.data?.orderId) {
-      navigate("/buyer/orders");
+    const userRole = user?.role?.toLowerCase() || 'buyer';
+    if (notification.type === "ORDER" && notification.data?.orderId) {
+      navigate(`/${userRole}/orders`);
       setOpen(false);
-    } else if (notification.type === "message" && notification.data?.chatId) {
-      navigate("/buyer/chat");
+    } else if (notification.type === "MESSAGE" && notification.data?.chatId) {
+      navigate(`/${userRole}/chat`);
       setOpen(false);
-    } else if (notification.type === "payment" && notification.data?.paymentId) {
-      navigate("/buyer/orders");
+    } else if (notification.type === "PAYMENT" && notification.data?.paymentId) {
+      navigate(`/${userRole}/orders`);
       setOpen(false);
     }
+  };
+
+  const handleDeleteNotification = (e, notificationId) => {
+    e.stopPropagation();
+    setNotifications((prev) => prev.filter((n) => n.id !== notificationId));
+    toast.success("Notification deleted");
+  };
+
+  const handleClearAllNotifications = () => {
+    if (notifications.length === 0) return;
+    setNotifications([]);
+    toast.success("All notifications cleared");
   };
 
   const formatTime = (timestamp) => {
@@ -109,16 +126,28 @@ const NotificationPopover = () => {
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3">
           <h3 className="font-semibold text-foreground">Notifications</h3>
-          {unreadCount > 0 && (
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              className="text-xs text-primary"
-              onClick={handleMarkAllRead}
-            >
-              Mark all as read
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {unreadCount > 0 && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="text-xs text-primary hover:text-primary/80"
+                onClick={handleMarkAllRead}
+              >
+                Mark all read
+              </Button>
+            )}
+            {notifications.length > 0 && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="text-xs text-destructive hover:text-destructive/80"
+                onClick={handleClearAllNotifications}
+              >
+                Clear all
+              </Button>
+            )}
+          </div>
         </div>
         <Separator />
 
@@ -135,27 +164,27 @@ const NotificationPopover = () => {
               
               return (
                 <div
-                  key={notification.id}
-                  className={`flex items-start gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors cursor-pointer ${
-                    !notification.read ? "bg-primary/5" : ""
+                  key={notification.id || Math.random()}
+                  className={`flex items-start gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors cursor-pointer group ${
+                    !notification.is_read ? "bg-primary/5" : ""
                   }`}
                   onClick={() => handleNotificationClick(notification)}
                 >
                   <div
                     className={`flex-shrink-0 h-9 w-9 rounded-full flex items-center justify-center ${
-                      !notification.read ? "bg-primary/10" : "bg-secondary"
+                      !notification.is_read ? "bg-primary/10" : "bg-secondary"
                     }`}
                   >
                     <Icon
                       className={`h-4 w-4 ${
-                        !notification.read ? "text-primary" : "text-muted-foreground"
+                        !notification.is_read ? "text-primary" : "text-muted-foreground"
                       }`}
                     />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p
                       className={`text-sm font-medium truncate ${
-                        !notification.read ? "text-foreground" : "text-muted-foreground"
+                        !notification.is_read ? "text-foreground" : "text-muted-foreground"
                       }`}
                     >
                       {notification.title}
@@ -164,24 +193,26 @@ const NotificationPopover = () => {
                       {notification.message}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {formatTime(notification.createdAt)}
+                      {formatTime(notification.created_at || notification.createdAt || new Date())}
                     </p>
                   </div>
-                  {!notification.read && (
-                    <div className="flex-shrink-0 h-2 w-2 rounded-full bg-primary mt-1.5" />
-                  )}
+                  <div className="flex items-center gap-1">
+                    {!notification.is_read && (
+                      <div className="flex-shrink-0 h-2 w-2 rounded-full bg-primary" />
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-opacity"
+                      onClick={(e) => handleDeleteNotification(e, notification.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </div>
               );
             })
           )}
-        </div>
-
-        <Separator />
-        {/* Footer */}
-        <div className="p-2">
-          <Button variant="ghost" className="w-full text-sm" asChild>
-            <Link to="/buyer/notifications">View All Notifications</Link>
-          </Button>
         </div>
       </PopoverContent>
     </Popover>
