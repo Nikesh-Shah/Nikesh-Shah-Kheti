@@ -13,11 +13,12 @@ import {
   Heart,
   RotateCcw,
   Star,
+  Loader2,
 } from "lucide-react";
 import { useSelector } from "react-redux";
 import { selectCurrentUser } from "@/store/slices/authSlice";
 
-const UserMenuPopover = ({ onLogout }) => {
+const UserMenuPopover = ({ onLogout, isLoggingOut }) => {
   const user = useSelector(selectCurrentUser);
 
   const menuItems = [
@@ -69,10 +70,15 @@ const UserMenuPopover = ({ onLogout }) => {
         {/* Logout */}
         <button
           onClick={onLogout}
-          className="flex items-center gap-3 w-full px-2 py-2 text-sm text-primary hover:bg-primary/10 rounded-lg transition-colors"
+          disabled={isLoggingOut}
+          className="flex items-center gap-3 w-full px-2 py-2 text-sm text-primary hover:bg-primary/10 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <LogOut className="h-4 w-4" strokeWidth={1.5} />
-          Logout
+          {isLoggingOut ? (
+            <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+          ) : (
+            <LogOut className="h-4 w-4" strokeWidth={1.5} />
+          )}
+          {isLoggingOut ? "Logging out..." : "Logout"}
         </button>
       </PopoverContent>
     </Popover>
