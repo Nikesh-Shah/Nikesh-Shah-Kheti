@@ -8,14 +8,14 @@ export const earningsApi = createApi({
   endpoints: (builder) => ({
     // Get farmer earnings summary
     getFarmerEarnings: builder.query({
-      query: (farmerId) => `/api/payment/farmer/${farmerId}/earnings`,
+      query: (farmerId) => `/payment/farmer/${farmerId}/earnings`,
       providesTags: ['Earnings'],
     }),
 
     // Get farmer transaction history
     getFarmerTransactions: builder.query({
       query: ({ farmerId, period }) => ({
-        url: `/api/payment/farmer/${farmerId}/transactions`,
+        url: `/payment/farmer/${farmerId}/transactions`,
         params: period ? { period } : {},
       }),
       providesTags: ['Earnings'],
@@ -23,14 +23,14 @@ export const earningsApi = createApi({
 
     // Get monthly earnings stats
     getMonthlyEarnings: builder.query({
-      query: (farmerId) => `/api/payment/farmer/${farmerId}/monthly-stats`,
+      query: (farmerId) => `/payment/farmer/${farmerId}/monthly-stats`,
       providesTags: ['Earnings'],
     }),
 
     // Request withdrawal
     requestWithdrawal: builder.mutation({
       query: (withdrawalData) => ({
-        url: '/api/payment/withdrawal',
+        url: '/payment/withdrawal',
         method: 'POST',
         body: withdrawalData,
       }),
@@ -39,7 +39,7 @@ export const earningsApi = createApi({
 
     // Get withdrawal history
     getWithdrawalHistory: builder.query({
-      query: (farmerId) => `/api/payment/farmer/${farmerId}/withdrawals`,
+      query: (farmerId) => `/payment/farmer/${farmerId}/withdrawals`,
       providesTags: ['Earnings'],
     }),
   }),
