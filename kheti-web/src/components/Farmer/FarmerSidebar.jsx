@@ -13,7 +13,8 @@ import {
   LogOut,
   BarChart3,
   Lightbulb,
-  Loader2
+  Loader2,
+  IndianRupee
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +36,7 @@ const farmerLinks = [
   { href: "/farmer/sensors", label: "Sensor Data", icon: Activity },
   { href: "/farmer/products", label: "My Products", icon: Package },
   { href: "/farmer/orders", label: "Orders", icon: ShoppingCart },
+  { href: "/farmer/earnings", label: "Earnings", icon: IndianRupee },
   { href: "/farmer/recommendations", label: "AI Recommendations", icon: Lightbulb },
   { href: "/farmer/reports", label: "Reports", icon: BarChart3 },
   { href: "/farmer/chat", label: "Messages", icon: MessageSquare },
