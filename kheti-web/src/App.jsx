@@ -37,6 +37,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import ForgotPassword from './pages/ForgotPassword';
 import { initializeSocket, disconnectSocket } from './config/socket';
 import AdminCategories from './pages/admin/AdminCategories';
+import FarmerEarnings from './pages/farmer/FarmerEarnings';
 
 function App() {
   const { token, isAuthenticated } = useSelector((state) => state.auth);
@@ -95,6 +96,14 @@ function App() {
               <FarmerRecommendations />
             </ProtectedRoute>
           } 
+        />
+        <Route
+          path="/farmer/earnings"
+          element={
+            <ProtectedRoute allowedRoles={['FARMER']}>
+              <FarmerEarnings />
+            </ProtectedRoute>
+          }
         />
         <Route 
           path="/farmer/reports" 
