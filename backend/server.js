@@ -18,6 +18,9 @@ import wishlistRoutes from './routes/Wishlist.js';
 import reviewRoutes from './routes/Review.js';
 import returnRoutes from './routes/Return.js';
 import logRoutes from './routes/Log.js';
+import farmRoutes from './routes/Farm.js';
+import fieldRoutes from './routes/Field.js';
+import cropRoutes from './routes/Crop.js';
 import {MSG_SERVER_IS_RUNNING } from './constants/message.constants.js';
 import cookieParser from 'cookie-parser';
 import { initializeSocket } from './config/socket.js';
@@ -61,9 +64,10 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/wishlist', wishlistRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/returns', returnRoutes);
-app.use('/api/reviews', reviewRoutes);
-app.use('/api/returns', returnRoutes);
 app.use('/api/logs', logRoutes);
+app.use('/api/farms', farmRoutes);
+app.use('/api/fields', fieldRoutes);
+app.use('/api/crops', cropRoutes);
 
 server.listen(PORT, () => {
   console.log(`${MSG_SERVER_IS_RUNNING} ${PORT}`);
