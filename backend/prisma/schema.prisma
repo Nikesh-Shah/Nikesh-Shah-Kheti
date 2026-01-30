@@ -48,6 +48,15 @@ enum DeviceStatus {
   MAINTENANCE
 }
 
+enum CropStatus {
+  PLANNED
+  PLANTED
+  GROWING
+  HARVESTING
+  HARVESTED
+  SOLD
+}
+
 
 model User {
   user_id       Int      @id @default(autoincrement())
@@ -90,6 +99,7 @@ model Farmer {
 
   user               User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
 
+  farms              Farm[]
   devices            Device[]
   products           Product[]
   ai_recommendations AIRecommendation[]
@@ -126,6 +136,71 @@ model OAuth {
   @@unique([provides, provider_user_id]) 
 }
 
+model Farm {
+  farm_id      Int      @id @default(autoincrement())
+  farmer_id    Int
+  name         String
+  location     String?
+  area         Float?
+  unit         String?
+  
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  farmer       Farmer   @relation(fields: [farmer_id], references: [farmer_id], onDelete: Cascade)
+  fields       Field[]
+}
+
+model Field {
+  field_id           Int      @id @default(autoincrement())
+  farm_id            Int
+  name               String
+  area               Float?
+  current_device_id  Int?
+  
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  farm               Farm     @relation(fields: [farm_id], references: [farm_id], onDelete: Cascade)
+  current_device     Device?  @relation("CurrentDevice", fields: [current_device_id], references: [device_id])
+  device_assignments DeviceAssignment[]
+  crops              Crop[]
+  ai_recommendations AIRecommendation[]
+}
+
+model DeviceAssignment {
+  assignment_id  Int      @id @default(autoincrement())
+  device_id      Int
+  field_id       Int
+  assigned_at    DateTime @default(now())
+  removed_at     DateTime?
+  
+  created_at     DateTime @default(now())
+
+  device         Device   @relation(fields: [device_id], references: [device_id], onDelete: Cascade)
+  field          Field    @relation(fields: [field_id], references: [field_id], onDelete: Cascade)
+  
+  @@index([device_id, field_id])
+  @@index([assigned_at, removed_at])
+}
+
+model Crop {
+  crop_id       Int        @id @default(autoincrement())
+  field_id      Int
+  crop_name     String
+  variety       String?
+  planting_date DateTime
+  harvest_date  DateTime?
+  status        CropStatus @default(PLANTED)
+  quantity      Float?
+  notes         String?
+  
+  created_at    DateTime   @default(now())
+  updated_at    DateTime   @updatedAt
+
+  field         Field      @relation(fields: [field_id], references: [field_id], onDelete: Cascade)
+  products      Product[]
+}
 
 model Device {
   device_id          Int          @id @default(autoincrement())
@@ -133,18 +208,22 @@ model Device {
   unique_hardware_id String       @unique
   device_name        String
   status             DeviceStatus
+  is_portable        Boolean      @default(false)
   last_seen          DateTime
 
   created_at         DateTime @default(now())
   updated_at         DateTime @updatedAt
 
-  farmer             Farmer   @relation(fields: [farmer_id], references: [farmer_id])
+  farmer             Farmer              @relation(fields: [farmer_id], references: [farmer_id], onDelete: Cascade)
+  current_fields     Field[]             @relation("CurrentDevice")
+  assignments        DeviceAssignment[]
   sensor_readings    SensorReading[]
 }
 
 model SensorReading {
   reading_id  Int      @id @default(autoincrement())
   device_id   Int
+  field_id    Int?
   timestamp   DateTime
   nitrogen    Float
   phosphorus  Float
@@ -155,7 +234,10 @@ model SensorReading {
   rainfall    Float
   received_at DateTime @default(now())
 
-  device      Device   @relation(fields: [device_id], references: [device_id])
+  device      Device   @relation(fields: [device_id], references: [device_id], onDelete: Cascade)
+  
+  @@index([device_id, timestamp])
+  @@index([field_id, timestamp])
 }
 
 
@@ -175,6 +257,7 @@ model Product {
   product_id   Int      @id @default(autoincrement())
   farmer_id    Int
   category_id  Int
+  crop_id      Int?
 
   name         String
   description  String?
@@ -190,6 +273,7 @@ model Product {
 
   farmer       Farmer   @relation(fields: [farmer_id], references: [farmer_id], onDelete: Cascade)
   category     Category @relation(fields: [category_id], references: [category_id])
+  crop         Crop?    @relation(fields: [crop_id], references: [crop_id])
 
   order_items  OrderItem[]
   wishlists    Wishlist[]
@@ -201,10 +285,14 @@ model Product {
 model AIRecommendation {
   rec_id           Int      @id @default(autoincrement())
   farmer_id        Int
+  field_id         Int?
   recommended_crop String
+  confidence       Float?
+  input_data       Json?
   created_at       DateTime @default(now())
 
   farmer           Farmer   @relation(fields: [farmer_id], references: [farmer_id], onDelete: Cascade)
+  field            Field?   @relation(fields: [field_id], references: [field_id], onDelete: Cascade)
 }
 
 
