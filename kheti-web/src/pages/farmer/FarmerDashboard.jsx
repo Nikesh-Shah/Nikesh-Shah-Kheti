@@ -17,6 +17,7 @@ import {
   Brain,
   Loader2,
   DollarSign,
+  IndianRupee,
   Bell
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -46,8 +47,8 @@ const FarmerDashboard = () => {
   const { user } = useSelector((state) => state.auth);
   const socket = getSocket();
   
-  // State for real-time notifications
-  const [notifications, setNotifications] = useState([]);
+  // State for real-time socket notifications only
+  const [socketNotifications, setSocketNotifications] = useState([]);
   
   // Fetch data from APIs
   const { data: productsData, isLoading: productsLoading } = useGetAllProductsQuery();
@@ -95,26 +96,58 @@ const FarmerDashboard = () => {
     [predictionsData]
   );
 
-  // Initialize notifications from API
-  useEffect(() => {
-    if (notificationsData?.notifications) {
-      setNotifications(notificationsData.notifications.slice(0, 10));
-    }
-  }, [notificationsData]);
+  // Combine API notifications with socket notifications
+  const notifications = useMemo(() => {
+    const apiNotifications = notificationsData?.notifications || [];
+    return [...socketNotifications, ...apiNotifications].slice(0, 10);
+  }, [notificationsData, socketNotifications]);
 
-  // Socket.IO real-time notifications
+  // Request browser notification permission
+  useEffect(() => {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  }, []);
+
+  // Socket.IO real-time notifications and critical alerts
   useEffect(() => {
     if (!socket) return;
 
-    // Listen for notifications
+    // Listen for general notifications
     const handleNotification = (notification) => {
-      setNotifications((prev) => [notification, ...prev].slice(0, 10)); // Keep last 10
+      setSocketNotifications((prev) => [notification, ...prev].slice(0, 10)); // Keep last 10
+    };
+
+    // Listen for critical sensor alerts
+    const handleSensorAlert = (alert) => {
+      console.log('🚨 Critical sensor alert:', alert);
+      
+      // Add to notifications with special styling
+      const alertNotification = {
+        type: alert.type,
+        title: alert.severity === 'high' ? '🚨 Critical Alert' : '⚠️ Warning',
+        message: alert.message,
+        createdAt: new Date(),
+        data: alert,
+      };
+      
+      setSocketNotifications((prev) => [alertNotification, ...prev].slice(0, 10));
+      
+      // Optional: Browser notification for critical alerts
+      if (alert.severity === 'high' && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification(alert.message, {
+          icon: '/logo.png',
+          badge: '/logo.png',
+        });
+      }
     };
 
     socket.on("notification", handleNotification);
+    socket.on("sensor:alert", handleSensorAlert);
 
     return () => {
       socket.off("notification", handleNotification);
+      socket.off("sensor:alert", handleSensorAlert);
     };
   }, [socket]);
 
@@ -139,7 +172,7 @@ const FarmerDashboard = () => {
 
     return [
       { label: "Total Farms", value: myDevices.length.toString(), icon: MapPin, change: "Active devices", color: "text-primary" },
-      { label: "Total Earnings", value: `₹${(totalEarnings / 1000).toFixed(1)}K`, icon: DollarSign, change: `₹${(thisMonthEarnings / 1000).toFixed(1)}K this month`, color: "text-green-600" },
+      { label: "Total Earnings", value: `रू ${(totalEarnings / 1000).toFixed(1)}K`, icon: IndianRupee, change: `रू${(thisMonthEarnings / 1000).toFixed(1)}K this month`, color: "text-green-600" },
       { label: "Active Products", value: myProducts.length.toString(), icon: Package, change: `${pendingOrders} pending orders`, color: "text-accent" },
       { label: "Sensor Alerts", value: criticalAlerts.toString(), icon: AlertTriangle, change: criticalAlerts > 0 ? "Needs attention" : "All good", color: criticalAlerts > 0 ? "text-destructive" : "text-primary" },
     ];
@@ -182,7 +215,7 @@ const FarmerDashboard = () => {
           id: order.id,
           product: product?.name || 'Unknown Product',
           buyer: order.buyer?.name || order.buyer?.email || 'Unknown Buyer',
-          amount: `₹${order.total?.toLocaleString() || 0}`,
+          amount: `रू${order.total?.toLocaleString() || 0}`,
           status: order.status?.toLowerCase() || 'pending',
         };
       });
