@@ -113,8 +113,8 @@ const NotificationPopover = () => {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button className="relative p-2 rounded-lg transition-colors hover:bg-secondary active:bg-secondary/80 focus:outline-none">
-          <Bell className="h-5 w-5" />
+        <button className="relative p-2  rounded-lg transition-colors hover:bg-primary hover:text-primary-foreground active:bg-secondary/80 focus:outline-none">
+          <Bell className="h-6 w-6" />
           {unreadCount > 0 && (
             <span className="absolute -top-0.5 -right-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
               {unreadCount > 9 ? "9+" : unreadCount}
@@ -151,7 +151,6 @@ const NotificationPopover = () => {
         </div>
         <Separator />
 
-        {/* Notifications List */}
         <div className="max-h-[360px] overflow-y-auto">
           {notifications.length === 0 ? (
             <div className="p-8 text-center">
@@ -164,7 +163,7 @@ const NotificationPopover = () => {
               
               return (
                 <div
-                  key={notification.id || Math.random()}
+                  key={notification.id}
                   className={`flex items-start gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors cursor-pointer group ${
                     !notification.is_read ? "bg-primary/5" : ""
                   }`}
