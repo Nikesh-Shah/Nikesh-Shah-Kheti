@@ -11,7 +11,7 @@ const FarmerDashboardLayout = ({ children }) => {
         <SidebarInset className="flex-1">
           {/* Top Bar */}
           <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border bg-background/95 backdrop-blur px-4 lg:px-6">
-            <SidebarTrigger className="p-2 rounded-lg hover:bg-secondary">
+            <SidebarTrigger className="p-2  rounded-lg hover:bg-primary">
               <Menu className="h-5 w-5" />
             </SidebarTrigger>
             
