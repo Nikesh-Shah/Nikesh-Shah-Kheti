@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DollarSign, TrendingUp, ArrowUpRight, Download, Wallet, CreditCard, Calendar, Loader2 } from "lucide-react";
+import { IndianRupee, TrendingUp, ArrowUpRight, Download, Wallet, CreditCard, Calendar, Loader2 } from "lucide-react";
 import FarmerDashboardLayout from "@/components/Farmer/FarmerDashboardLayout";
 import { useSelector } from "react-redux";
 import { selectCurrentUser } from "@/store/slices/authSlice";
@@ -123,7 +123,8 @@ const FarmerEarnings = () => {
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">Total Earnings</CardTitle>
                 <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                  <DollarSign className="h-5 w-5 text-primary" />
+                  <IndianRupee className="h-5 w-5 text-primary" />
+                 
                 </div>
               </CardHeader>
               <CardContent>
