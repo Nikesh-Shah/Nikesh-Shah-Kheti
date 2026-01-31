@@ -5,6 +5,7 @@ import {
   getSensorReadingById,
   getSensorReadingsByDeviceId,
   getLatestSensorReading,
+  getLatestSensorReadingByFieldId,
   updateSensorReading,
   deleteSensorReading
 } from '../controller/SensorReading.js';
@@ -16,6 +17,7 @@ router.get('/', getAllSensorReadings);
 router.get('/:id', getSensorReadingById);
 router.get('/device/:device_id', getSensorReadingsByDeviceId);
 router.get('/device/:device_id/latest', getLatestSensorReading);
+router.get('/field/:field_id/latest', getLatestSensorReadingByFieldId);
 router.put('/:id', updateSensorReading);
 router.delete('/:id', deleteSensorReading);
 
