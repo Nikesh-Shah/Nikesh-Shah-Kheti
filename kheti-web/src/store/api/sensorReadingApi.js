@@ -35,6 +35,11 @@ export const sensorReadingApi = createApi({
       providesTags: (result, error, deviceId) => [{ type: 'SensorReading', id: `device-${deviceId}-latest` }],
     }),
 
+    getLatestSensorReadingByFieldId: builder.query({
+      query: (fieldId) => `/sensor-reading/field/${fieldId}/latest`,
+      providesTags: (result, error, fieldId) => [{ type: 'SensorReading', id: `field-${fieldId}-latest` }],
+    }),
+
     updateSensorReading: builder.mutation({
       query: ({ id, ...data }) => ({
         url: `/sensor-reading/${id}`,
@@ -64,6 +69,8 @@ export const {
   useLazyGetSensorReadingsByDeviceIdQuery,
   useGetLatestSensorReadingQuery,
   useLazyGetLatestSensorReadingQuery,
+  useGetLatestSensorReadingByFieldIdQuery,
+  useLazyGetLatestSensorReadingByFieldIdQuery,
   useUpdateSensorReadingMutation,
   useDeleteSensorReadingMutation,
 } = sensorReadingApi;
