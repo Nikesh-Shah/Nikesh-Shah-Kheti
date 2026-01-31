@@ -15,6 +15,12 @@ import FarmerRecommendations from './pages/farmer/FarmerRecommendations';
 import FarmerReports from './pages/farmer/FarmerReports';
 import FarmerSensors from './pages/farmer/FarmerSensors';
 import FarmerChats from './pages/farmer/FarmerChats';
+import FarmerFarms from './pages/farmer/FarmerFarms';
+import FarmDetails from './pages/farmer/FarmDetails';
+import FarmerFields from './pages/farmer/FarmerFields';
+import FieldDetails from './pages/farmer/FieldDetails';
+import FarmerCrops from './pages/farmer/FarmerCrops';
+import CropDetails from './pages/farmer/CropDetails';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminMarketplace from './pages/admin/AdminMarketplace';
 import AdminReports from './pages/admin/AdminReports';
@@ -126,6 +132,54 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={['FARMER']}>
               <FarmerChats />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/farmer/farms" 
+          element={
+            <ProtectedRoute allowedRoles={['FARMER']}>
+              <FarmerFarms />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/farmer/farms/:farm_id" 
+          element={
+            <ProtectedRoute allowedRoles={['FARMER']}>
+              <FarmDetails />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/farmer/fields" 
+          element={
+            <ProtectedRoute allowedRoles={['FARMER']}>
+              <FarmerFields />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/farmer/fields/:field_id" 
+          element={
+            <ProtectedRoute allowedRoles={['FARMER']}>
+              <FieldDetails />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/farmer/crops" 
+          element={
+            <ProtectedRoute allowedRoles={['FARMER']}>
+              <FarmerCrops />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/farmer/crops/:crop_id" 
+          element={
+            <ProtectedRoute allowedRoles={['FARMER']}>
+              <CropDetails />
             </ProtectedRoute>
           } 
         />
