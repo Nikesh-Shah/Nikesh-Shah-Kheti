@@ -14,8 +14,6 @@ import { userApi } from './api/userApi';
 import { earningsApi } from './api/earningsApi';
 import { notificationApi } from './api/notificationApi';
 import { farmApi } from './api/farmApi';
-import { fieldApi } from './api/fieldApi';
-import { cropApi } from './api/cropApi';
 import chatApi from './api/chatApi';
 import returnApi from './api/returnApi';
 import reviewApi from './api/reviewApi';
@@ -39,8 +37,6 @@ export const store = configureStore({
     [earningsApi.reducerPath]: earningsApi.reducer,
     [notificationApi.reducerPath]: notificationApi.reducer,
     [farmApi.reducerPath]: farmApi.reducer,
-    [fieldApi.reducerPath]: fieldApi.reducer,
-    [cropApi.reducerPath]: cropApi.reducer,
     [chatApi.reducerPath]: chatApi.reducer,
     [returnApi.reducerPath]: returnApi.reducer,
     [reviewApi.reducerPath]: reviewApi.reducer,
@@ -62,8 +58,6 @@ export const store = configureStore({
       .concat(earningsApi.middleware)
       .concat(notificationApi.middleware)
       .concat(farmApi.middleware)
-      .concat(fieldApi.middleware)
-      .concat(cropApi.middleware)
       .concat(chatApi.middleware)
       .concat(returnApi.middleware)
       .concat(reviewApi.middleware)
