@@ -11,7 +11,11 @@ import {
   bulkDeletePredictions,
   getPredictionStats,
   getPredictionsByFarmer,
-  getMLServiceStatus
+  getMLServiceStatus,
+  getCropGrowingTips,
+  deletePredictionByFarmer,
+  getDetailedCropGuide,
+  regenerateCropGuide
 } from '../controller/ml.js';
 import { authenticate, authorize } from '../middleware/authMiddleware.js';
 
@@ -19,6 +23,11 @@ const router = express.Router();
 
 // Farmer route
 router.post('/predict', authenticate, authorize(['FARMER']), getCropPrediction);
+router.get('/my-predictions', authenticate, authorize(['FARMER']), getPredictionsByFarmer);
+router.delete('/my-predictions/:id', authenticate, authorize(['FARMER']), deletePredictionByFarmer);
+router.get('/crop-tips/:cropName', authenticate, getCropGrowingTips);
+router.get('/crop-guide/:cropName', authenticate, getDetailedCropGuide);
+router.post('/crop-guide/:cropName/regenerate', authenticate, authorize(['ADMIN']), regenerateCropGuide);
 
 // Health check
 router.get('/health', authenticate, getMLHealth);
