@@ -43,9 +43,9 @@ enum PaymentStatus {
 }
 
 enum DeviceStatus {
-  ACTIVE
-  INACTIVE
-  MAINTENANCE
+  ONLINE
+  OFFLINE
+  WARNING
 }
 
 enum CropStatus {
@@ -142,13 +142,16 @@ model Farm {
   name         String
   location     String?
   area         Float?
-  unit         String?
+  area_unit    String?  @default("acres")
+  soil_type    String?
+  current_crop String?
   
   created_at   DateTime @default(now())
   updated_at   DateTime @updatedAt
 
   farmer       Farmer   @relation(fields: [farmer_id], references: [farmer_id], onDelete: Cascade)
   fields       Field[]
+  devices      Device[]
 }
 
 model Field {
@@ -209,12 +212,14 @@ model Device {
   device_name        String
   status             DeviceStatus
   is_portable        Boolean      @default(false)
+  assigned_farm_id   Int?
   last_seen          DateTime
 
   created_at         DateTime @default(now())
   updated_at         DateTime @updatedAt
 
   farmer             Farmer              @relation(fields: [farmer_id], references: [farmer_id], onDelete: Cascade)
+  assigned_farm      Farm?               @relation(fields: [assigned_farm_id], references: [farm_id], onDelete: SetNull)
   current_fields     Field[]             @relation("CurrentDevice")
   assignments        DeviceAssignment[]
   sensor_readings    SensorReading[]
@@ -289,6 +294,7 @@ model AIRecommendation {
   recommended_crop String
   confidence       Float?
   input_data       Json?
+  growing_tips     String[]
   created_at       DateTime @default(now())
 
   farmer           Farmer   @relation(fields: [farmer_id], references: [farmer_id], onDelete: Cascade)
@@ -478,4 +484,14 @@ model Return {
   
   @@index([order_id])
   @@index([user_id])
+}
+
+model CropGuide {
+  guide_id    Int      @id @default(autoincrement())
+  crop_name   String   @unique
+  guide_data  Json
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  @@index([crop_name])
 }
