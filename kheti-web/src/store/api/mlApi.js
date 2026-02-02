@@ -83,13 +83,29 @@ export const mlApi = createApi({
     }),
 
     getPredictionsByFarmer: builder.query({
-      query: (farmerId) => `/ml/farmers/${farmerId}/predictions`,
-      providesTags: (result, error, farmerId) => [{ type: 'Prediction', id: `farmer-${farmerId}` }],
+      query: (farmerId) => farmerId ? `/ml/farmers/${farmerId}/predictions` : '/ml/my-predictions',
+      providesTags: (result, error, farmerId) => [{ type: 'Prediction', id: farmerId ? `farmer-${farmerId}` : 'my-predictions' }],
     }),
 
     getMLServiceStatus: builder.query({
       query: () => '/ml/status',
       providesTags: ['MLHealth'],
+    }),
+
+    getCropGrowingTips: builder.query({
+      query: (cropName) => `/ml/crop-tips/${cropName}`,
+    }),
+
+    getDetailedCropGuide: builder.query({
+      query: (cropName) => `/ml/crop-guide/${cropName}`,
+    }),
+
+    deletePrediction: builder.mutation({
+      query: (id) => ({
+        url: `/ml/my-predictions/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Prediction'],
     }),
   }),
 });
@@ -113,4 +129,8 @@ export const {
   useLazyGetPredictionsByFarmerQuery,
   useGetMLServiceStatusQuery,
   useLazyGetMLServiceStatusQuery,
+  useGetCropGrowingTipsQuery,
+  useLazyGetCropGrowingTipsQuery,
+  useGetDetailedCropGuideQuery,
+  useLazyGetDetailedCropGuideQuery,
 } = mlApi;
