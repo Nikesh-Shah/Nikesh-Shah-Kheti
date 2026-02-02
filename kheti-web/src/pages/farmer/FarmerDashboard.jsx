@@ -70,13 +70,18 @@ const FarmerDashboard = () => {
 
   // Filter data for current farmer
   const myProducts = useMemo(() => 
-    productsData?.data?.filter(p => p.farmerId === user?.id) || [],
-    [productsData, user?.id]
+    productsData?.filter(p => p.farmer_id === user?.farmer?.farmer_id) || [],
+    [productsData, user?.farmer?.farmer_id]
+  );
+
+  const myProductIds = useMemo(() => 
+    myProducts.map(p => p.product_id),
+    [myProducts]
   );
 
   const myOrders = useMemo(() => 
-    ordersData?.data?.filter(o => 
-      myProducts.some(p => o.items?.some(item => item.productId === p.id))
+    ordersData?.filter(o => 
+      o.order_items?.some(item => myProductIds.includes(item.product_id))
     ) || [],
     [ordersData, myProducts]
   );
