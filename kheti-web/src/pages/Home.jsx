@@ -1,4 +1,6 @@
-import React from 'react'
+import React, { useEffect } from 'react'
+import { useSelector } from 'react-redux'
+import { useNavigate } from 'react-router-dom'
 import Hero from '../components/Hero'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
@@ -11,6 +13,23 @@ import BenefitsSection from '@/components/BenefitsSection'
 import WeatherSection from '@/components/WeatherSection'
 
 const Home = () => {
+  const navigate = useNavigate()
+  const { user, isAuthenticated } = useSelector((state) => state.auth)
+
+  useEffect(() => {
+    // Redirect authenticated users to their respective dashboards
+    if (isAuthenticated && user) {
+      if (user.role === 'FARMER') {
+        navigate('/farmer/dashboard', { replace: true })
+      } else if (user.role === 'BUYER') {
+        navigate('/marketplace', { replace: true })
+      } else if (user.role === 'ADMIN') {
+        navigate('/admin/dashboard', { replace: true })
+      }
+    }
+  }, [isAuthenticated, user, navigate])
+
+  // Show home page only for non-authenticated users
   return (
     <div>
       <Header />
