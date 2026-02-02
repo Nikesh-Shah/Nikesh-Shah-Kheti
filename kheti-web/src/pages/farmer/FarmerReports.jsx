@@ -27,7 +27,7 @@ import {
   Download,
   TrendingUp,
   Package,
-  DollarSign,
+  IndianRupee,
   BarChart3,
   Calendar,
   Loader2,
@@ -63,33 +63,33 @@ export default function FarmerReports() {
 
   // Filter data for current farmer
   const myProducts = useMemo(() => 
-    productsData?.data?.filter(p => p.farmerId === user?.id) || [],
-    [productsData, user?.id]
+    productsData?.filter(p => p.farmer_id === user?.farmer?.farmer_id) || [],
+    [productsData, user?.farmer?.farmer_id]
   );
 
   const myProductIds = useMemo(() => 
-    myProducts.map(p => p.id),
+    myProducts.map(p => p.product_id),
     [myProducts]
   );
 
   const myOrders = useMemo(() => 
-    ordersData?.data?.filter(order => 
-      order.items?.some(item => myProductIds.includes(item.productId))
+    ordersData?.filter(order => 
+      order.order_items?.some(item => myProductIds.includes(item.product_id))
     ) || [],
     [ordersData, myProductIds]
   );
 
   const myDevices = useMemo(() => 
-    devicesData?.data || [],
+    devicesData || [],
     [devicesData]
   );
 
   const allSensorReadings = useMemo(() => 
-    sensorReadingsData?.data || [],
+    sensorReadingsData || [],
     [sensorReadingsData]
   );
 
-  const categories = categoriesData?.data || [];
+  const categories = categoriesData || [];
 
   // Calculate date range filter
   const getDateThreshold = () => {
@@ -110,15 +110,15 @@ export default function FarmerReports() {
 
   const filteredOrders = useMemo(() => {
     const threshold = getDateThreshold();
-    return myOrders.filter(o => new Date(o.createdAt) >= threshold);
+    return myOrders.filter(o => new Date(o.created_at) >= threshold);
   }, [myOrders, dateRange]);
 
   // Calculate summary stats
   const stats = useMemo(() => {
-    const completedOrders = filteredOrders.filter(o => o.status === 'COMPLETED');
-    const totalRevenue = completedOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+    const completedOrders = filteredOrders.filter(o => o.status === 'DELIVERED');
+    const totalRevenue = completedOrders.reduce((sum, o) => sum + (o.total_amount || 0), 0);
     const productsSold = completedOrders.reduce((sum, o) => 
-      sum + (o.items?.reduce((itemSum, item) => itemSum + item.quantity, 0) || 0), 0
+      sum + (o.order_items?.reduce((itemSum, item) => itemSum + item.quantity, 0) || 0), 0
     );
     const activeOrders = myOrders.filter(o => 
       o.status === 'PENDING' || o.status === 'CONFIRMED' || o.status === 'SHIPPED'
@@ -139,10 +139,10 @@ export default function FarmerReports() {
     const monthlySales = new Array(12).fill(0);
     
     filteredOrders
-      .filter(o => o.status === 'COMPLETED')
+      .filter(o => o.status === 'DELIVERED')
       .forEach(order => {
-        const month = new Date(order.createdAt).getMonth();
-        monthlySales[month] += order.total || 0;
+        const month = new Date(order.created_at).getMonth();
+        monthlySales[month] += order.total_amount || 0;
       });
 
     return months.map((month, index) => ({
@@ -167,7 +167,7 @@ export default function FarmerReports() {
     const categoryMap = {};
     
     myProducts.forEach(product => {
-      const category = categories.find(c => c.id === product.categoryId);
+      const category = categories.find(c => c.category_id === product.category_id);
       const categoryName = category?.name || 'Others';
       
       if (!categoryMap[categoryName]) {
@@ -185,8 +185,8 @@ export default function FarmerReports() {
 
   // Sensor summary
   const sensorSummary = useMemo(() => {
-    const myDeviceIds = myDevices.map(d => d.id);
-    const mySensorReadings = allSensorReadings.filter(r => myDeviceIds.includes(r.deviceId));
+    const myDeviceIds = myDevices.map(d => d.device_id);
+    const mySensorReadings = allSensorReadings.filter(r => myDeviceIds.includes(r.device_id));
     
     if (mySensorReadings.length === 0) {
       return [
@@ -197,9 +197,9 @@ export default function FarmerReports() {
       ];
     }
 
-    const avgMoisture = mySensorReadings.reduce((sum, r) => sum + (r.soilMoisture || 0), 0) / mySensorReadings.length;
+    const avgMoisture = mySensorReadings.reduce((sum, r) => sum + (r.soil_moisture || 0), 0) / mySensorReadings.length;
     const avgTemp = mySensorReadings.reduce((sum, r) => sum + (r.temperature || 0), 0) / mySensorReadings.length;
-    const avgPH = mySensorReadings.reduce((sum, r) => sum + (r.pH || 0), 0) / mySensorReadings.length;
+    const avgPH = mySensorReadings.reduce((sum, r) => sum + (r.ph || 0), 0) / mySensorReadings.length;
     const avgHumidity = mySensorReadings.reduce((sum, r) => sum + (r.humidity || 0), 0) / mySensorReadings.length;
 
     return [
@@ -303,14 +303,14 @@ export default function FarmerReports() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Total Revenue</p>
-                  <p className="text-2xl font-bold">Rs. {stats.totalRevenue.toLocaleString()}</p>
+                  <p className="text-2xl font-bold">रू  {stats.totalRevenue.toLocaleString()}</p>
                   <p className="text-xs text-primary flex items-center mt-1">
                     <TrendingUp className="h-3 w-3 mr-1" />
                     {filteredOrders.length} completed orders
                   </p>
                 </div>
                 <div className="p-3 rounded-lg bg-primary/10">
-                  <DollarSign className="h-6 w-6 text-primary" />
+                  <IndianRupee className="h-6 w-6 text-primary" />
                 </div>
               </div>
             </CardContent>
