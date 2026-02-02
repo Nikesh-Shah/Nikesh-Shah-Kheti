@@ -236,7 +236,7 @@ const AdminDashboard = () => {
           id: product.id,
           product: product.name,
           farmer: farmer?.name || 'Unknown',
-          price: `₹${product.price}/${product.unit}`,
+          price: `रू${product.price}/${product.unit}`,
           quantity: `${product.quantity} ${product.unit}`,
         };
       });
