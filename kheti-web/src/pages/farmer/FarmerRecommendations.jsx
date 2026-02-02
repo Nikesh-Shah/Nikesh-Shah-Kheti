@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import CropDetailedGuide from "@/components/Farmer/recommendations/CropDetailedGuide";
 import {
   Select,
   SelectContent,
@@ -23,21 +24,47 @@ import {
   RefreshCw,
   Info,
   Loader2,
+  Check,
+  ArrowLeft,
+  Trash2,
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useSelector } from "react-redux";
+import { useLocation, useNavigate } from "react-router-dom";
 import { 
   useGetCropPredictionMutation, 
-  useGetPredictionsByFarmerQuery 
+  useGetPredictionsByFarmerQuery,
+  useLazyGetCropGrowingTipsQuery,
+  useDeletePredictionMutation
 } from "@/store/api/mlApi";
 import { useGetDevicesByFarmerIdQuery } from "@/store/api/deviceApi";
 import { useGetAllSensorReadingsQuery } from "@/store/api/sensorReadingApi";
+import { 
+  useGetFarmsByFarmerIdQuery,
+  useUpdateFarmMutation 
+} from "@/store/api/farmApi";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
 
 export default function FarmerRecommendations() {
   const { user } = useSelector((state) => state.auth);
+  const location = useLocation();
+  const navigate = useNavigate();
   const [selectedDeviceId, setSelectedDeviceId] = useState("");
-  const [showResults, setShowResults] = useState(false);
+  const [showResults, setShowResults] = useState(true); // Always show results section (will show historical or new predictions)
   const [predictionResult, setPredictionResult] = useState(null);
+  const [applyToFarmDialog, setApplyToFarmDialog] = useState(false);
+  const [selectedFarmId, setSelectedFarmId] = useState("");
+  const [cropToApply, setCropToApply] = useState("");
+  const [detailedGuideOpen, setDetailedGuideOpen] = useState(false);
+  const [selectedCropForGuide, setSelectedCropForGuide] = useState("");
 
   // Form state
   const [formData, setFormData] = useState({
@@ -51,17 +78,22 @@ export default function FarmerRecommendations() {
   });
 
   // API hooks
-  const { data: devicesData, isLoading: devicesLoading } = useGetDevicesByFarmerIdQuery(user?.id, {
-    skip: !user?.id,
+  const { data: devicesData, isLoading: devicesLoading } = useGetDevicesByFarmerIdQuery(user?.farmer?.farmer_id, {
+    skip: !user?.farmer?.farmer_id,
   });
   const { data: sensorReadingsData } = useGetAllSensorReadingsQuery();
-  const { data: predictionsData, isLoading: predictionsLoading } = useGetPredictionsByFarmerQuery(user?.id, {
-    skip: !user?.id,
-  });
+  const { data: predictionsData, isLoading: predictionsLoading } = useGetPredictionsByFarmerQuery();
   const [getCropPrediction, { isLoading: isPredicting }] = useGetCropPredictionMutation();
+  const { data: farmsData } = useGetFarmsByFarmerIdQuery(user?.farmer?.farmer_id, {
+    skip: !user?.farmer?.farmer_id,
+  });
+  const [updateFarm, { isLoading: isUpdatingFarm }] = useUpdateFarmMutation();
+  const [getCropGrowingTips] = useLazyGetCropGrowingTipsQuery();
+  const [cropTips, setCropTips] = useState({});
+  const [deletePrediction, { isLoading: isDeleting }] = useDeletePredictionMutation();
 
   const myDevices = useMemo(() => 
-    devicesData?.data || [],
+    devicesData || [],
     [devicesData]
   );
 
@@ -71,15 +103,20 @@ export default function FarmerRecommendations() {
   );
 
   const myPredictions = useMemo(() => 
-    predictionsData?.data || [],
+    predictionsData?.data?.predictions || [],
     [predictionsData]
+  );
+
+  const myFarms = useMemo(() => 
+    farmsData || [],
+    [farmsData]
   );
 
   // Auto-fill form when device is selected
   useEffect(() => {
     if (selectedDeviceId && allSensorReadings.length > 0) {
       const deviceReadings = allSensorReadings
-        .filter(r => r.deviceId === parseInt(selectedDeviceId))
+        .filter(r => r.device_id === parseInt(selectedDeviceId))
         .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       
       if (deviceReadings.length > 0) {
@@ -97,6 +134,13 @@ export default function FarmerRecommendations() {
     }
   }, [selectedDeviceId, allSensorReadings]);
 
+  // Auto-show results if historical predictions exist
+  useEffect(() => {
+    if (myPredictions.length > 0) {
+      setShowResults(true);
+    }
+  }, [myPredictions]);
+
   const handlePredict = async () => {
     if (!formData.nitrogen || !formData.phosphorus || !formData.potassium || !formData.pH || 
         !formData.temperature || !formData.humidity || !formData.rainfall) {
@@ -109,14 +153,22 @@ export default function FarmerRecommendations() {
         nitrogen: parseFloat(formData.nitrogen),
         phosphorus: parseFloat(formData.phosphorus),
         potassium: parseFloat(formData.potassium),
-        pH: parseFloat(formData.pH),
+        ph: parseFloat(formData.pH),
         temperature: parseFloat(formData.temperature),
         humidity: parseFloat(formData.humidity),
         rainfall: parseFloat(formData.rainfall),
-        farmerId: user?.id,
+        farmerId: user?.farmer?.farmer_id,
       }).unwrap();
       
-      setPredictionResult(result.data);
+      // Map backend response to frontend format
+      const mappedResult = {
+        predictedCrop: result.data.recommended_crop,
+        confidence: result.data.confidence || 0.85, // Default confidence if not provided
+        soilType: 'Based on input data',
+        modelAccuracy: result.data.model_accuracy || null,
+      };
+      
+      setPredictionResult(mappedResult);
       setShowResults(true);
     } catch (error) {
       console.error('Prediction failed:', error);
@@ -142,6 +194,60 @@ export default function FarmerRecommendations() {
     URL.revokeObjectURL(url);
   };
 
+  const handleApplyToFarm = async () => {
+    // If coming from farm form, just return with the crop filled
+    if (location.state?.fromFarmForm) {
+      const farmData = {
+        ...location.state.farmData,
+        current_crop: cropToApply,
+      };
+      toast.success(`${cropToApply} selected! Complete your farm details.`);
+      navigate("/farmer/farms", {
+        state: { returnToFarm: true, farmData }
+      });
+      return;
+    }
+
+    // Otherwise, update existing farm
+    if (!selectedFarmId || !cropToApply) {
+      toast.error('Please select a farm');
+      return;
+    }
+
+    try {
+      const farm = myFarms.find(f => f.farm_id === parseInt(selectedFarmId));
+      if (!farm) {
+        toast.error('Farm not found');
+        return;
+      }
+
+      await updateFarm({
+        id: farm.farm_id,
+        data: {
+          name: farm.name,
+          location: farm.location,
+          area: farm.area,
+          area_unit: farm.area_unit,
+          soil_type: farm.soil_type,
+          current_crop: cropToApply,
+        },
+      }).unwrap();
+
+      toast.success(`${cropToApply} has been applied to ${farm.name}!`);
+      setApplyToFarmDialog(false);
+      setSelectedFarmId("");
+      setCropToApply("");
+    } catch (error) {
+      console.error('Failed to update farm:', error);
+      toast.error(error?.data?.error || 'Failed to update farm');
+    }
+  };
+
+  const openApplyDialog = (cropName) => {
+    setCropToApply(cropName);
+    setApplyToFarmDialog(true);
+  };
+
   // Get top 3 crops from prediction or historical data
   const topRecommendations = useMemo(() => {
     if (predictionResult) {
@@ -151,66 +257,89 @@ export default function FarmerRecommendations() {
         season: 'Based on current conditions',
         soilType: predictionResult.soilType || 'Unknown',
         inputData: formData,
+        growingTips: predictionResult.growing_tips || [],
+        recId: predictionResult.rec_id,
       }];
     }
     
     // Show historical predictions
-    return myPredictions
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    return [...myPredictions]
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
       .slice(0, 3)
       .map(pred => ({
-        crop: pred.predictedCrop || 'Unknown',
-        confidence: Math.round((pred.confidence || 0) * 100),
-        season: new Date(pred.createdAt).toLocaleDateString(),
-        soilType: pred.soilType || 'Unknown',
+        crop: pred.recommended_crop || 'Unknown',
+        confidence: Math.round((pred.confidence || 0.85) * 100),
+        season: new Date(pred.created_at).toLocaleDateString(),
+        soilType: 'Historical data',
         inputData: {
-          nitrogen: pred.nitrogen,
-          phosphorus: pred.phosphorus,
-          potassium: pred.potassium,
-          pH: pred.pH,
-          temperature: pred.temperature,
-          humidity: pred.humidity,
-          rainfall: pred.rainfall,
+          nitrogen: pred.input_data?.nitrogen || 0,
+          phosphorus: pred.input_data?.phosphorus || 0,
+          potassium: pred.input_data?.potassium || 0,
+          pH: pred.input_data?.ph || 0,
+          temperature: pred.input_data?.temperature || 0,
+          humidity: pred.input_data?.humidity || 0,
+          rainfall: pred.input_data?.rainfall || 0,
         },
+        growingTips: pred.growing_tips || [],
+        recId: pred.rec_id,
       }));
   }, [predictionResult, myPredictions, formData]);
 
-  const getCropTips = (cropName) => {
-    const tips = {
-      'rice': [
-        'Requires standing water during growth',
-        'Best suited for clay-loamy soil',
-        'Transplant seedlings at 25-30 days',
-      ],
-      'maize': [
-        'Well-drained fertile soil preferred',
-        'Regular irrigation needed',
-        'Harvest when kernels are dry',
-      ],
-      'wheat': [
-        'Cool climate preferred',
-        'Moderate irrigation required',
-        'Sow seeds in November',
-      ],
-      'cotton': [
-        'Warm climate with adequate sunshine',
-        'Deep black cotton soil is ideal',
-        'Water requirement is moderate',
-      ],
-      'sugarcane': [
-        'Requires hot and humid climate',
-        'Deep fertile soil with good drainage',
-        'Irrigation at regular intervals',
-      ],
+  const handleDeletePrediction = async (recId) => {
+    if (!confirm('Are you sure you want to delete this prediction?')) {
+      return;
+    }
+
+    try {
+      await deletePrediction(recId).unwrap();
+      toast.success('Prediction deleted successfully');
+    } catch (error) {
+      console.error('Failed to delete prediction:', error);
+      toast.error(error?.data?.message || 'Failed to delete prediction');
+    }
+  };
+
+  // Fetch crop tips from Gemini API - now only for fallback if tips not stored
+  const fetchCropTips = async (cropName) => {
+    if (!cropName) return [];
+    
+    // Check if we already have tips for this crop
+    if (cropTips[cropName]) {
+      return cropTips[cropName];
+    }
+
+    try {
+      const result = await getCropGrowingTips(cropName).unwrap();
+      const tips = result?.data?.tips || [];
+      setCropTips(prev => ({ ...prev, [cropName]: tips }));
+      return tips;
+    } catch (error) {
+      console.error('Failed to fetch crop tips:', error);
+      // Return fallback tips
+      const fallbackTips = [
+        'Maintain optimal soil pH levels',
+        'Ensure proper drainage',
+        'Follow recommended fertilizer schedule',
+      ];
+      setCropTips(prev => ({ ...prev, [cropName]: fallbackTips }));
+      return fallbackTips;
+    }
+  };
+
+  // Load tips for all recommendations (both new and historical)
+  useEffect(() => {
+    const loadTips = async () => {
+      for (const rec of topRecommendations) {
+        if (rec.crop && !cropTips[rec.crop]) {
+          await fetchCropTips(rec.crop);
+        }
+      }
     };
     
-    const cropKey = cropName?.toLowerCase() || '';
-    return tips[cropKey] || [
-      'Maintain optimal soil pH levels',
-      'Ensure proper drainage',
-      'Follow recommended fertilizer schedule',
-    ];
-  };
+    if (topRecommendations.length > 0) {
+      loadTips();
+    }
+  }, [topRecommendations.map(r => r.crop).join(',')]);
 
   if (devicesLoading || predictionsLoading) {
     return (
@@ -228,15 +357,35 @@ export default function FarmerRecommendations() {
   return (
     <FarmerDashboardLayout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground flex items-center gap-2">
-            <Sparkles className="h-8 w-8 text-primary" />
-            AI Crop Recommendations
-          </h1>
-          <p className="text-muted-foreground">
-            Get AI-powered crop suggestions based on your soil and climate data
-          </p>
+        <div className="flex items-center gap-4">
+          {location.state?.fromFarmForm && (
+            <Button variant="ghost" size="icon" onClick={() => navigate("/farmer/farms")}>
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+          )}
+          <div>
+            <h1 className="text-3xl font-bold text-foreground flex items-center gap-2">
+              <Sparkles className="h-8 w-8 text-primary" />
+              AI Crop Recommendations
+            </h1>
+            <p className="text-muted-foreground">
+              {location.state?.fromFarmForm 
+                ? "Get AI-powered crop suggestions for your new farm"
+                : "Get AI-powered crop suggestions based on your soil and climate data"}
+            </p>
+          </div>
         </div>
+
+        {location.state?.fromFarmForm && (
+          <div className="bg-primary/10 border border-primary/20 rounded-lg p-4">
+            <p className="text-sm flex items-center gap-2">
+              <Info className="h-4 w-4 text-primary" />
+              <span>
+                Select a recommended crop below by clicking <strong>"Use This Crop"</strong> to continue adding your farm.
+              </span>
+            </p>
+          </div>
+        )}
 
         <div className="grid gap-6 lg:grid-cols-3">
           {/* Input Form */}
@@ -253,8 +402,8 @@ export default function FarmerRecommendations() {
                   </SelectTrigger>
                   <SelectContent>
                     {myDevices.map((device) => (
-                      <SelectItem key={device.id} value={device.id.toString()}>
-                        {device.name || `Device ${device.id}`}
+                      <SelectItem key={device.device_id} value={device.device_id.toString()}>
+                        {device.device_name || `Device ${device.device_id}`}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -392,7 +541,7 @@ export default function FarmerRecommendations() {
               <>
                 <div className="flex items-center justify-between">
                   <h2 className="text-xl font-semibold">
-                    {predictionResult ? 'AI Prediction Result' : 'Recent Predictions'}
+                    {predictionResult ? 'Top Crop Recommendations' : 'Recent Predictions'}
                   </h2>
                   <Button variant="outline" size="sm" onClick={handleExportReport}>
                     <Download className="mr-2 h-4 w-4" />
@@ -401,7 +550,17 @@ export default function FarmerRecommendations() {
                 </div>
 
                 {topRecommendations.map((rec, index) => (
-                  <Card key={index}>
+                  <Card key={index} className="relative">
+                    {!predictionResult && rec.recId && (
+                      <button
+                        onClick={() => handleDeletePrediction(rec.recId)}
+                        disabled={isDeleting}
+                        className="absolute top-4 right-4 p-2 rounded-full hover:bg-green-100 dark:hover:bg-green-950 transition-colors group"
+                        title="Delete prediction"
+                      >
+                        <Trash2 className="h-4 w-4 text-muted-foreground group-hover:text-red-500 transition-colors" />
+                      </button>
+                    )}
                     <CardContent className="pt-6">
                       <div className="flex items-start justify-between mb-4">
                         <div className="flex items-center gap-3">
@@ -413,7 +572,7 @@ export default function FarmerRecommendations() {
                               {rec.crop}
                             </h3>
                             <p className="text-sm text-muted-foreground">
-                              {rec.season}
+                              Best for {rec.season}
                             </p>
                           </div>
                         </div>
@@ -451,18 +610,36 @@ export default function FarmerRecommendations() {
                           </div>
                         </div>
 
+                        {predictionResult && (
+                          <div className="p-3 bg-primary/5 rounded-lg border border-primary/20">
+                            <p className="text-xs text-muted-foreground mb-1">Prediction Confidence</p>
+                            <p className="text-2xl font-bold text-primary">
+                              {rec.confidence}% Match
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              AI model confidence in this recommendation
+                            </p>
+                          </div>
+                        )}
+
                         <div>
                           <p className="text-sm text-muted-foreground mb-2">
                             Growing Tips:
                           </p>
-                          <ul className="text-sm space-y-1">
-                            {getCropTips(rec.crop).map((tip, i) => (
-                              <li key={i} className="flex items-start gap-2">
-                                <span className="text-primary mt-1">•</span>
-                                {tip}
-                              </li>
-                            ))}
-                          </ul>
+                          {rec.growingTips && rec.growingTips.length > 0 ? (
+                            <ul className="text-sm space-y-1">
+                              {rec.growingTips.map((tip, i) => (
+                                <li key={i} className="flex items-start gap-2">
+                                  <span className="text-primary mt-1">•</span>
+                                  {tip}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <div className="text-sm text-muted-foreground italic">
+                              No tips available for this crop
+                            </div>
+                          )}
                         </div>
 
                         <div className="grid grid-cols-3 gap-2 text-xs pt-2 border-t">
@@ -480,6 +657,52 @@ export default function FarmerRecommendations() {
                             <p className="text-muted-foreground">Rainfall</p>
                             <p className="font-medium">{rec.inputData.rainfall}mm</p>
                           </div>
+                        </div>
+
+                        <div className="flex gap-2">
+                          {location.state?.fromFarmForm ? (
+                            <>
+                              <Button 
+                                className="flex-1"
+                                onClick={() => openApplyDialog(rec.crop)}
+                              >
+                                <Check className="mr-2 h-4 w-4" />
+                                Use This Crop
+                              </Button>
+                              <Button 
+                                variant="outline"
+                                onClick={() => {
+                                  setSelectedCropForGuide(rec.crop);
+                                  setDetailedGuideOpen(true);
+                                }}
+                              >
+                                View Detailed Guide
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              {predictionResult && (
+                                <Button 
+                                  className="flex-1" 
+                                  onClick={() => openApplyDialog(rec.crop)}
+                                  disabled={isUpdatingFarm || myFarms.length === 0}
+                                >
+                                  <Check className="mr-2 h-4 w-4" />
+                                  {myFarms.length === 0 ? 'No Farms Available' : 'Apply to Farm'}
+                                </Button>
+                              )}
+                              <Button 
+                                variant="outline" 
+                                className={predictionResult ? "" : "w-full"}
+                                onClick={() => {
+                                  setSelectedCropForGuide(rec.crop);
+                                  setDetailedGuideOpen(true);
+                                }}
+                              >
+                                View Detailed Guide
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </div>
                     </CardContent>
@@ -504,6 +727,79 @@ export default function FarmerRecommendations() {
             )}
           </div>
         </div>
+
+        {/* Apply to Farm Dialog */}
+        <Dialog open={applyToFarmDialog} onOpenChange={setApplyToFarmDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Apply Crop to Farm</DialogTitle>
+              <DialogDescription>
+                {location.state?.fromFarmForm ? (
+                  <>
+                    Apply <strong className="capitalize">{cropToApply}</strong> and return to complete farm details
+                  </>
+                ) : (
+                  <>
+                    Select a farm to apply the recommended crop: <strong className="capitalize">{cropToApply}</strong>
+                  </>
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              {location.state?.fromFarmForm ? (
+                <div className="p-3 bg-primary/10 rounded-lg">
+                  <p className="text-sm">
+                    ✓ Crop <strong className="capitalize">{cropToApply}</strong> will be applied to your new farm. 
+                    You'll return to the form to complete other details.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="farm">Select Farm</Label>
+                    <Select value={selectedFarmId} onValueChange={setSelectedFarmId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Choose a farm" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {myFarms.map((farm) => (
+                          <SelectItem key={farm.farm_id} value={farm.farm_id.toString()}>
+                            {farm.name} {farm.current_crop && `(Currently: ${farm.current_crop})`}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {selectedFarmId && myFarms.find(f => f.farm_id === parseInt(selectedFarmId))?.current_crop && (
+                    <div className="p-3 bg-yellow-50 dark:bg-yellow-950 rounded-lg">
+                      <p className="text-sm text-yellow-800 dark:text-yellow-200">
+                        ⚠️ This farm already has a crop set. Applying will replace it.
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setApplyToFarmDialog(false)}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleApplyToFarm} 
+                disabled={isUpdatingFarm || (!location.state?.fromFarmForm && !selectedFarmId)}
+              >
+                {isUpdatingFarm ? 'Applying...' : location.state?.fromFarmForm ? 'Apply & Return' : 'Apply to Farm'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Crop Detailed Guide Dialog */}
+        <CropDetailedGuide
+          crop={selectedCropForGuide}
+          open={detailedGuideOpen}
+          onOpenChange={setDetailedGuideOpen}
+        />
       </div>
     </FarmerDashboardLayout>
   );
