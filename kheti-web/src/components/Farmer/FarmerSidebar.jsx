@@ -5,7 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { 
   LayoutDashboard, 
-  MapPin, 
+  MapPin,
   Activity, 
   ShoppingCart, 
   Package, 
@@ -15,8 +15,7 @@ import {
   Lightbulb,
   Loader2,
   IndianRupee,
-  Grid3x3,
-  Sprout
+  Cpu
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,13 +35,12 @@ import {
 const farmerLinks = [
   { href: "/farmer/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/farmer/farms", label: "My Farms", icon: MapPin },
-  { href: "/farmer/fields", label: "My Fields", icon: Grid3x3 },
-  { href: "/farmer/crops", label: "My Crops", icon: Sprout },
+  { href: "/farmer/devices", label: "My Devices", icon: Cpu },
   { href: "/farmer/sensors", label: "Sensor Data", icon: Activity },
+  { href: "/farmer/recommendations", label: "AI Recommendations", icon: Lightbulb },
   { href: "/farmer/products", label: "My Products", icon: Package },
   { href: "/farmer/orders", label: "Orders", icon: ShoppingCart },
   { href: "/farmer/earnings", label: "Earnings", icon: IndianRupee },
-  { href: "/farmer/recommendations", label: "AI Recommendations", icon: Lightbulb },
   { href: "/farmer/reports", label: "Reports", icon: BarChart3 },
   { href: "/farmer/chat", label: "Messages", icon: MessageSquare },
 ];
