@@ -53,6 +53,10 @@ const OAuthSuccess = () => {
               setTimeout(() => {
                 if (data.user.role === 'FARMER') {
                   navigate('/farmer/dashboard');
+                } else if (data.user.role === 'BUYER') {
+                  navigate('/marketplace');
+                } else if (data.user.role === 'ADMIN') {
+                  navigate('/admin/dashboard');
                 } else {
                   navigate('/');
                 }
@@ -70,6 +74,10 @@ const OAuthSuccess = () => {
               setTimeout(() => {
                 if (payload.role === 'FARMER') {
                   navigate('/farmer/dashboard');
+                } else if (payload.role === 'BUYER') {
+                  navigate('/marketplace');
+                } else if (payload.role === 'ADMIN') {
+                  navigate('/admin/dashboard');
                 } else {
                   navigate('/');
                 }
@@ -90,6 +98,10 @@ const OAuthSuccess = () => {
             setTimeout(() => {
               if (payload.role === 'FARMER') {
                 navigate('/farmer/dashboard');
+              } else if (payload.role === 'BUYER') {
+                navigate('/marketplace');
+              } else if (payload.role === 'ADMIN') {
+                navigate('/admin/dashboard');
               } else {
                 navigate('/');
               }
