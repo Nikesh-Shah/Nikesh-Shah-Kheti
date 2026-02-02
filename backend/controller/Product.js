@@ -14,6 +14,21 @@ export const createProduct = async (req, res) => {
   try {
     const { farmer_id, category_id, name, description, quantity, unit, price, harvest_date, status = 'AVAILABLE' } = req.body;
     
+    // Validate required fields
+    if (!farmer_id || isNaN(Number(farmer_id))) {
+      return res.status(400).json({ 
+        error: 'Invalid farmer_id', 
+        details: 'farmer_id is required and must be a valid number' 
+      });
+    }
+
+    if (!category_id || !name || !quantity || !unit || !price) {
+      return res.status(400).json({ 
+        error: 'Missing required fields', 
+        details: 'category_id, name, quantity, unit, and price are required' 
+      });
+    }
+    
     let image_url = null;
 
     // Upload image to Cloudinary if provided
