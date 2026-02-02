@@ -7,14 +7,15 @@ import {
   updateFarm,
   deleteFarm
 } from '../controller/Farm.js';
+import { authenticate, authorize } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
-router.post('/', createFarm);
-router.get('/', getAllFarms);
-router.get('/:id', getFarmById);
-router.get('/farmer/:farmer_id', getFarmsByFarmerId);
-router.put('/:id', updateFarm);
-router.delete('/:id', deleteFarm);
+router.post('/', authenticate, authorize(['FARMER']), createFarm);
+router.get('/', authenticate, getAllFarms);
+router.get('/:id', authenticate, getFarmById);
+router.get('/farmer/:farmer_id', authenticate, getFarmsByFarmerId);
+router.put('/:id', authenticate, authorize(['FARMER']), updateFarm);
+router.delete('/:id', authenticate, authorize(['FARMER']), deleteFarm);
 
 export default router;
