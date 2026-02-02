@@ -67,10 +67,10 @@ export default function FarmerProducts() {
   const [deleteProduct, { isLoading: isDeleting }] = useDeleteProductMutation();
 
   // Filter products for current farmer
-  const myProducts = useMemo(() => 
-    productsData?.filter(p => p.farmer_id === farmerData?.farmer_id) || [],
-    [productsData, farmerData?.farmer_id]
-  );
+  const myProducts = useMemo(() => {
+    const farmerId = user?.farmer?.farmer_id || farmerData?.farmer_id;
+    return productsData?.filter(p => p.farmer_id === farmerId) || [];
+  }, [productsData, user?.farmer?.farmer_id, farmerData?.farmer_id]);
 
   const categories = categoriesData || [];
 
@@ -123,6 +123,14 @@ export default function FarmerProducts() {
     console.log('Farmer object:', farmerData);
     console.log('Farmer ID:', farmerData?.farmer_id);
     
+    // Validate farmer_id
+    const farmerId = user?.farmer?.farmer_id || farmerData?.farmer_id;
+    if (!farmerId) {
+      console.error('Farmer ID not found!', { user, farmerData });
+      alert('Farmer profile not found. Please complete your profile first.');
+      return;
+    }
+    
     try {
       const formDataToSend = new FormData();
       formDataToSend.append('name', formData.name);
@@ -131,7 +139,7 @@ export default function FarmerProducts() {
       formDataToSend.append('price', parseFloat(formData.price));
       formDataToSend.append('quantity', parseFloat(formData.quantity));
       formDataToSend.append('unit', formData.unit);
-      formDataToSend.append('farmer_id', farmerData?.farmer_id);
+      formDataToSend.append('farmer_id', farmerId);
       formDataToSend.append('status', 'AVAILABLE');
       if (formData.harvestDate) {
         formDataToSend.append('harvest_date', new Date(formData.harvestDate).toISOString());
