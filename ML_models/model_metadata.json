@@ -1,0 +1,7 @@
+{
+    "accuracy": 0.9931818181818182,
+    "model_type": "RandomForestClassifier",
+    "n_estimators": 100,
+    "training_samples": 1760,
+    "test_samples": 440
+}
