@@ -114,7 +114,13 @@ if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: MSG_PHONE_LENG
 export const login = async (req,res)=>{
   try{
     const {email,password}=req.body;
-    const user = await prisma.user.findUnique({where:{email}});
+    const user = await prisma.user.findUnique({
+      where:{email},
+      include: {
+        farmer: true,
+        buyer: true
+      }
+    });
     if (!user) {
       return res.status(400).json({error: MSG_EMAIL_NOT_EXIST});
     }
@@ -131,6 +137,11 @@ export const login = async (req,res)=>{
       process.env.JWT_SECRET,
       {expiresIn:'1d'}
     );
+
+    // Get first_name and last_name from the appropriate role table
+    const firstName = user.role === 'FARMER' ? user.farmer?.first_name : user.buyer?.first_name;
+    const lastName = user.role === 'FARMER' ? user.farmer?.last_name : user.buyer?.last_name;
+
     res.status(200)
     .cookie('token', token, {
       httpOnly: true,
@@ -138,17 +149,22 @@ export const login = async (req,res)=>{
       sameSite: 'lax',
       maxAge: 24 * 60 * 60 * 1000, 
     })
-    .json({token,
-      user:{id:user.user_id,
-        first_name:user.first_name,
-        last_name:user.last_name,
-        email:user.email,
-        role:user.role}});
+    .json({
+      token,
+      user: {
+        id: user.user_id,
+        first_name: firstName,
+        last_name: lastName,
+        email: user.email,
+        role: user.role,
+        farmer: user.farmer || null,
+        buyer: user.buyer || null,
+      }
+    });
   } catch (err) {
     res.status(500).json({ error: MSG_LOGIN_FAILED, details: err.message });
   }
-
-}
+};
 
 passport.use(new GoogleStrategy({
   clientID: process.env.GOOGLE_CLIENT_ID,
