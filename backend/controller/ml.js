@@ -4,6 +4,8 @@ import { MSG_MISSING_FIELDS_FOR_PREDICTION,
   MSG_ML_SERVICE_UNAVAILABLE
 } from '../constants/message.constants.js';
 import prisma from '../config/prismaClient.js';
+import { GoogleGenAI } from "@google/genai";
+
 
 export const getCropPrediction = async (req, res) => {
   try {
@@ -39,16 +41,69 @@ export const getCropPrediction = async (req, res) => {
 
     const prediction = await predictCrop(features);
 
+    // Fetch growing tips from Gemini AI
+    let growingTips = [];
+    try {
+      const ai = new GoogleGenAI({});
+      const prompt = `Provide 3-4 concise, practical growing tips for ${prediction.predicted_crop} crop. 
+      Focus on: soil requirements, climate needs, irrigation, planting season, and best practices. 
+      Keep each tip to one sentence. Return only the tips as a numbered list.`;
+      
+      const response = await ai.models.generateContent({
+        model: "gemini-3-flash-preview",
+        contents: prompt
+      });
+      
+      const text = response.text;
+      
+      // Extract tips from response
+      growingTips = text
+        .split('\n')
+        .filter(line => line.trim() && (line.includes('-') || line.includes('•') || line.match(/^\d+\./)))
+        .map(line => line.replace(/^[-•\d.)\s]+/, '').trim())
+        .filter(tip => tip.length > 0)
+        .slice(0, 5);
+      
+      if (growingTips.length === 0) {
+        growingTips = [
+          'Maintain optimal soil pH levels',
+          'Ensure proper drainage',
+          'Follow recommended fertilizer schedule'
+        ];
+      }
+    } catch (error) {
+      console.error('Error fetching tips from Gemini:', error);
+      growingTips = [
+        'Maintain optimal soil pH levels',
+        'Ensure proper drainage',
+        'Follow recommended fertilizer schedule'
+      ];
+    }
+
     const aiRecommendation = await prisma.aIRecommendation.create({
       data: {
         farmer_id: farmer.farmer_id,
-        recommended_crop: prediction.predicted_crop, 
+        recommended_crop: prediction.predicted_crop,
+        confidence: prediction.confidence,
+        input_data: {
+          nitrogen,
+          phosphorus,
+          potassium,
+          temperature,
+          humidity,
+          ph,
+          rainfall
+        },
+        growing_tips: growingTips
       },
     });
 
     res.status(200).json({
       success: true,
-      data: aiRecommendation
+      data: {
+        ...aiRecommendation,
+        model_accuracy: prediction.model_accuracy
+      }
     });
 
   } catch (error) {
@@ -506,14 +561,87 @@ export const getPredictionStats = async (req, res) => {
 };
 
 
+export const deletePredictionByFarmer = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Get farmer from logged-in user
+    const farmer = await prisma.farmer.findUnique({
+      where: { user_id: req.user.userId }
+    });
+    
+    if (!farmer) {
+      return res.status(404).json({
+        success: false,
+        message: 'Farmer profile not found'
+      });
+    }
+
+    // Check if prediction exists and belongs to this farmer
+    const prediction = await prisma.aIRecommendation.findUnique({
+      where: { rec_id: parseInt(id) }
+    });
+
+    if (!prediction) {
+      return res.status(404).json({
+        success: false,
+        message: 'Prediction not found'
+      });
+    }
+
+    if (prediction.farmer_id !== farmer.farmer_id) {
+      return res.status(403).json({
+        success: false,
+        message: 'You do not have permission to delete this prediction'
+      });
+    }
+
+    await prisma.aIRecommendation.delete({
+      where: { rec_id: parseInt(id) }
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Prediction deleted successfully'
+    });
+  } catch (error) {
+    console.error('Error deleting prediction:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to delete prediction'
+    });
+  }
+};
+
 export const getPredictionsByFarmer = async (req, res) => {
   try {
-    const { farmerId } = req.params;
+    let targetFarmerId;
+    
+    // If farmerId is in params, use it (admin access)
+    // Otherwise, get farmer_id from logged-in user (farmer access)
+    if (req.params.farmerId) {
+      targetFarmerId = parseInt(req.params.farmerId);
+    } else {
+      // For farmers accessing their own predictions
+      const farmer = await prisma.farmer.findUnique({
+        where: { user_id: req.user.userId }
+      });
+      
+      if (!farmer) {
+        return res.status(404).json({
+          success: false,
+          message: 'Farmer profile not found for this user'
+        });
+      }
+      
+      targetFarmerId = farmer.farmer_id;
+    }
+    
     const { page = 1, limit = 10 } = req.query;
     const skip = (parseInt(page) - 1) * parseInt(limit);
 
-    const farmer = await prisma.farmer.findUnique({
-      where: { farmer_id: parseInt(farmerId) },
+    const farmerInfo = await prisma.farmer.findUnique({
+      where: { farmer_id: targetFarmerId },
       select: {
         farmer_id: true,
         first_name: true,
@@ -523,7 +651,7 @@ export const getPredictionsByFarmer = async (req, res) => {
       }
     });
 
-    if (!farmer) {
+    if (!farmerInfo) {
       return res.status(404).json({
         success: false,
         message: 'Farmer not found'
@@ -532,20 +660,20 @@ export const getPredictionsByFarmer = async (req, res) => {
 
     const [predictions, total] = await Promise.all([
       prisma.aIRecommendation.findMany({
-        where: { farmer_id: parseInt(farmerId) },
+        where: { farmer_id: targetFarmerId },
         skip,
         take: parseInt(limit),
         orderBy: { created_at: 'desc' }
       }),
       prisma.aIRecommendation.count({
-        where: { farmer_id: parseInt(farmerId) }
+        where: { farmer_id: targetFarmerId }
       })
     ]);
 
     res.status(200).json({
       success: true,
       data: {
-        farmer,
+        farmer: farmerInfo,
         predictions,
         pagination: {
           total,
@@ -588,3 +716,300 @@ export const getMLServiceStatus = async (req, res) => {
   }
 };
 
+export const getCropGrowingTips = async (req, res) => {
+  try {
+    const { cropName } = req.params;
+
+    if (!cropName) {
+      return res.status(400).json({
+        success: false,
+        message: 'Crop name is required'
+      });
+    }
+
+    const ai = new GoogleGenAI({});
+
+    const prompt = `Provide 3-4 concise, practical growing tips for ${cropName} crop. 
+    Focus on: soil requirements, climate needs, irrigation, planting season, and best practices. 
+    Keep each tip to one sentence. Format as a simple array of strings. And everything must be in simplest English.`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
+      contents: prompt
+    });
+
+    const text = response.text;
+
+    // Extract tips from response (Gemini might format differently)
+    let tips;
+    try {
+      // Try to parse as JSON if formatted that way
+      tips = JSON.parse(text);
+    } catch {
+      // Otherwise split by newlines and clean up
+      tips = text
+        .split('\n')
+        .filter(line => line.trim() && (line.includes('-') || line.includes('•') || line.match(/^\d+\./)))
+        .map(line => line.replace(/^[-•\d.)\s]+/, '').trim())
+        .filter(tip => tip.length > 0)
+        .slice(0, 4);
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        crop: cropName,
+        tips: tips.length > 0 ? tips : [
+          'Maintain optimal soil pH levels',
+          'Ensure proper drainage',
+          'Follow recommended fertilizer schedule'
+        ],
+        isFromGemini: true
+      }
+    });
+
+  } catch (error) {
+    res.status(200).json({
+      success: true,
+      data: {
+        crop: req.params.cropName,
+        tips: [
+          'Maintain optimal soil pH levels',
+          'Ensure proper drainage',
+          'Follow recommended fertilizer schedule',
+          'Monitor for pests and diseases regularly',
+          'Ensure adequate sunlight exposure'
+        ],
+        isFromGemini: false,
+        error: error.message
+      }
+    });
+  }
+};
+
+export const getDetailedCropGuide = async (req, res) => {
+  try {
+    const { cropName } = req.params;
+
+    if (!cropName) {
+      return res.status(400).json({
+        success: false,
+        message: 'Crop name is required'
+      });
+    }
+
+    // Check if guide already exists in database
+    const existingGuide = await prisma.cropGuide.findUnique({
+      where: { crop_name: cropName }
+    });
+
+    if (existingGuide) {
+      return res.status(200).json({
+        success: true,
+        data: existingGuide.guide_data,
+        fromCache: true
+      });
+    }
+
+    // Generate new guide using Gemini AI
+    const ai = new GoogleGenAI({});
+    
+    const prompt = `Generate a comprehensive agricultural guide for ${cropName} crop in JSON format with the following structure:
+{
+  "crop": "${cropName}",
+  "overview": {
+    "description": "Brief description of the crop",
+    "optimalConditions": {
+      "temperature": "Temperature range",
+      "humidity": "Humidity range",
+      "soil": "Soil type and pH",
+      "water": "Water requirements"
+    }
+  },
+  "stages": [
+    {
+      "name": "Stage name",
+      "duration": "Duration (e.g., 20-25 days)",
+      "description": "Brief description",
+      "tasks": ["Task 1", "Task 2", "Task 3", "Task 4", "Task 5"]
+    }
+  ],
+  "careSchedule": [
+    {
+      "activity": "Activity name",
+      "frequency": "How often",
+      "timing": "When to do it",
+      "notes": "Additional notes",
+      "icon": "water|fertilizer|pest|prune"
+    }
+  ],
+  "harvest": {
+    "signs": ["Sign 1", "Sign 2", "Sign 3", "Sign 4"],
+    "method": "Harvesting method description",
+    "timing": "Best timing for harvest"
+  },
+  "postHarvest": {
+    "handling": ["Step 1", "Step 2", "Step 3", "Step 4", "Step 5"],
+    "storage": {
+      "method": "Storage method",
+      "temperature": "Storage temperature",
+      "humidity": "Storage humidity",
+      "shelfLife": "How long it lasts"
+    },
+    "sellBy": "Best time to sell",
+    "tips": ["Tip 1", "Tip 2", "Tip 3", "Tip 4", "Tip 5"]
+  }
+}
+
+Provide detailed, practical, and region-appropriate information for farmers. Include at least 5-6 growth stages with 5 tasks each. Make sure all information is accurate and actionable. Return ONLY valid JSON without any markdown formatting or code blocks.`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
+      contents: prompt,
+    });
+
+    const text = response.text.trim();
+    
+    // Remove markdown code blocks if present
+    let jsonText = text.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+    
+    let guideData;
+    try {
+      guideData = JSON.parse(jsonText);
+    } catch (parseError) {
+      console.error('JSON parse error:', parseError);
+      console.error('Received text:', jsonText);
+      throw new Error('Failed to parse AI response as JSON');
+    }
+
+    // Store the guide in database for future use
+    await prisma.cropGuide.create({
+      data: {
+        crop_name: cropName,
+        guide_data: guideData
+      }
+    });
+
+    res.status(200).json({
+      success: true,
+      data: guideData,
+      fromCache: false
+    });
+
+  } catch (error) {
+    console.error('Error generating detailed crop guide:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to generate crop guide',
+      error: error.message
+    });
+  }
+};
+
+export const regenerateCropGuide = async (req, res) => {
+  try {
+    const { cropName } = req.params;
+
+    if (!cropName) {
+      return res.status(400).json({
+        success: false,
+        message: 'Crop name is required'
+      });
+    }
+
+    // Delete existing guide if it exists
+    await prisma.cropGuide.deleteMany({
+      where: { crop_name: cropName }
+    });
+
+    // Generate new guide using Gemini AI
+    const ai = new GoogleGenAI({});
+    
+    const prompt = `Generate a comprehensive agricultural guide for ${cropName} crop in JSON format with the following structure:
+{
+  "crop": "${cropName}",
+  "overview": {
+    "description": "Brief description of the crop",
+    "optimalConditions": {
+      "temperature": "Temperature range",
+      "humidity": "Humidity range",
+      "soil": "Soil type and pH",
+      "water": "Water requirements"
+    }
+  },
+  "stages": [
+    {
+      "name": "Stage name",
+      "duration": "Duration (e.g., 20-25 days)",
+      "description": "Brief description",
+      "tasks": ["Task 1", "Task 2", "Task 3", "Task 4", "Task 5"]
+    }
+  ],
+  "careSchedule": [
+    {
+      "activity": "Activity name",
+      "frequency": "How often",
+      "timing": "When to do it",
+      "notes": "Additional notes",
+      "icon": "water|fertilizer|pest|prune"
+    }
+  ],
+  "harvest": {
+    "signs": ["Sign 1", "Sign 2", "Sign 3", "Sign 4"],
+    "method": "Harvesting method description",
+    "timing": "Best timing for harvest"
+  },
+  "postHarvest": {
+    "handling": ["Step 1", "Step 2", "Step 3", "Step 4", "Step 5"],
+    "storage": {
+      "method": "Storage method",
+      "temperature": "Storage temperature",
+      "humidity": "Storage humidity",
+      "shelfLife": "How long it lasts"
+    },
+    "sellBy": "Best time to sell",
+    "tips": ["Tip 1", "Tip 2", "Tip 3", "Tip 4", "Tip 5"]
+  }
+}
+
+Provide detailed, practical, and region-appropriate information for farmers. Include at least 5-6 growth stages with 5 tasks each. Make sure all information is accurate and actionable. Return ONLY valid JSON without any markdown formatting or code blocks.And use simplest englinsh`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
+      contents: prompt,
+    });
+
+    const text = response.text.trim();
+    let jsonText = text.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+    
+    let guideData;
+    try {
+      guideData = JSON.parse(jsonText);
+    } catch (parseError) {
+      console.error('JSON parse error:', parseError);
+      throw new Error('Failed to parse AI response as JSON');
+    }
+
+    // Store the new guide in database
+    await prisma.cropGuide.create({
+      data: {
+        crop_name: cropName,
+        guide_data: guideData
+      }
+    });
+
+    res.status(200).json({
+      success: true,
+      data: guideData,
+      message: 'Crop guide regenerated successfully'
+    });
+
+  } catch (error) {
+    console.error('Error regenerating crop guide:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to regenerate crop guide',
+      error: error.message
+    });
+  }
+};
