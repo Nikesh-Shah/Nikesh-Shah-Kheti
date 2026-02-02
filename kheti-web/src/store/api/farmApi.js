@@ -18,23 +18,20 @@ export const farmApi = createApi({
     getAllFarms: builder.query({
       query: () => '/farms',
       providesTags: ['Farm'],
-      transformResponse: (response) => response.data,
     }),
 
     getFarmById: builder.query({
       query: (id) => `/farms/${id}`,
       providesTags: (result, error, id) => [{ type: 'Farm', id }],
-      transformResponse: (response) => response.data,
     }),
 
     getFarmsByFarmerId: builder.query({
       query: (farmerId) => `/farms/farmer/${farmerId}`,
       providesTags: (result, error, farmerId) => [{ type: 'Farm', id: `farmer-${farmerId}` }],
-      transformResponse: (response) => response.data,
     }),
 
     updateFarm: builder.mutation({
-      query: ({ id, ...data }) => ({
+      query: ({ id, data }) => ({
         url: `/farms/${id}`,
         method: 'PUT',
         body: data,
