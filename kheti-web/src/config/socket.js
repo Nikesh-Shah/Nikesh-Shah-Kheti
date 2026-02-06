@@ -31,7 +31,7 @@ export const initializeSocket = (token) => {
 
 export const getSocket = () => {
   if (!socket) {
-    console.warn("Socket not initialized. Call initializeSocket first.");
+    return null; // Return null instead of logging warning
   }
   return socket;
 };
