@@ -4,7 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Send, Search, Phone, MoreVertical, Loader2 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Send, Search, MoreVertical, Loader2, Trash2 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useSelector } from "react-redux";
 import { selectCurrentUser } from "@/store/slices/authSlice";
@@ -12,42 +19,89 @@ import {
   useGetUserChatsQuery, 
   useGetChatMessagesQuery,
   useSendMessageMutation,
-  useMarkMessagesAsReadMutation 
+  useMarkMessagesAsReadMutation,
+  useDeleteChatMutation
 } from "@/store/api/chatApi";
-import { getSocket, joinChat, leaveChat, sendTyping, stopTyping } from "@/config/socket";
+import { initializeSocket, getSocket, joinChat, leaveChat, sendTyping, stopTyping } from "@/config/socket";
 import { toast } from "sonner";
 
 export default function FarmerChat() {
   const user = useSelector(selectCurrentUser);
-  const socket = getSocket();
+  const authState = useSelector((state) => state.auth);
+  const token = authState.token;
   
   const [selectedChat, setSelectedChat] = useState(null);
   const [newMessage, setNewMessage] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [messages, setMessages] = useState([]);
   const [typingUsers, setTypingUsers] = useState({});
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [chatToDelete, setChatToDelete] = useState(null);
   
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   
   // RTK Query hooks
-  const { data: chatsData, isLoading: chatsLoading } = useGetUserChatsQuery(user?.user_id);
+  const { data: chatsData, isLoading: chatsLoading } = useGetUserChatsQuery(user?.id, {
+    skip: !user?.id,
+  });
   const { data: messagesData, isLoading: messagesLoading } = useGetChatMessagesQuery(
-    selectedChat?.chat_id,
+    { chatId: selectedChat?.chat_id },
     { skip: !selectedChat?.chat_id }
   );
   const [sendMessage, { isLoading: sendingMessage }] = useSendMessageMutation();
   const [markAsRead] = useMarkMessagesAsReadMutation();
+  const [deleteChat] = useDeleteChatMutation();
+  
+  // Handle delete chat
+  const handleDeleteClick = (chatId) => {
+    setChatToDelete(chatId);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!chatToDelete) return;
+    
+    try {
+      await deleteChat({ chatId: chatToDelete, userId: user?.id }).unwrap();
+      toast.success("Conversation deleted successfully");
+      setSelectedChat(null);
+      setDeleteDialogOpen(false);
+      setChatToDelete(null);
+    } catch (error) {
+      toast.error("Failed to delete conversation");
+      console.error("Error deleting chat:", error);
+      setDeleteDialogOpen(false);
+      setChatToDelete(null);
+    }
+  };
+  
+  // Initialize socket
+  useEffect(() => {
+    if (token) {
+      initializeSocket(token);
+    }
+  }, [token]);
   
   // Load messages when messagesData changes
   useEffect(() => {
-    if (messagesData?.messages) {
-      setMessages(messagesData.messages);
+    if (messagesData?.data) {
+      setMessages(messagesData.data);
     }
   }, [messagesData]);
   
+  // Auto-scroll to bottom
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+  
   // Socket.IO real-time message handling
   useEffect(() => {
+    const socket = getSocket();
     if (!socket || !selectedChat) return;
 
     // Join chat room
@@ -60,15 +114,15 @@ export default function FarmerChat() {
         scrollToBottom();
         
         // Mark as read if not sent by current user
-        if (message.sender_id !== user?.user_id) {
-          markAsRead(selectedChat.chat_id);
+        if (message.sender_id !== user?.id) {
+          markAsRead({ chatId: selectedChat.chat_id, userId: user?.id });
         }
       }
     };
 
     // Listen for typing events
     const handleTypingStart = ({ userId, chatId }) => {
-      if (chatId === selectedChat.chat_id && userId !== user?.user_id) {
+      if (chatId === selectedChat.chat_id && userId !== user?.id) {
         setTypingUsers((prev) => ({ ...prev, [userId]: true }));
       }
     };
@@ -93,27 +147,19 @@ export default function FarmerChat() {
       socket.off("typing:start", handleTypingStart);
       socket.off("typing:stop", handleTypingStop);
     };
-  }, [socket, selectedChat, user?.user_id, markAsRead]);
-  
-  // Auto-scroll to bottom
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+  }, [selectedChat, user?.id, markAsRead]);
   
   // Handle chat selection
   const handleChatSelect = (chat) => {
     setSelectedChat(chat);
     if (chat.unread_count > 0) {
-      markAsRead(chat.chat_id);
+      markAsRead({ chatId: chat.chat_id, userId: user?.id });
     }
   };
   
   // Handle typing indicator
   const handleTyping = () => {
+    const socket = getSocket();
     if (!selectedChat || !socket) return;
 
     sendTyping(selectedChat.chat_id);
@@ -135,8 +181,9 @@ export default function FarmerChat() {
 
     try {
       const messageData = {
-        chat_id: selectedChat.chat_id,
-        content: newMessage.trim(),
+        chatId: selectedChat.chat_id,
+        senderId: user?.id,
+        text: newMessage.trim(),
       };
 
       await sendMessage(messageData).unwrap();
@@ -147,13 +194,13 @@ export default function FarmerChat() {
         clearTimeout(typingTimeoutRef.current);
       }
     } catch (error) {
-      toast.error(error?.data?.error || "Failed to send message");
+      toast.error(error?.data?.message || "Failed to send message");
     }
   };
   
   // Filter chats based on search
-  const filteredChats = chatsData?.chats?.filter((chat) => {
-    const otherUser = chat.buyer || {};
+  const filteredChats = chatsData?.data?.filter((chat) => {
+    const otherUser = chat.buyer?.buyer || {};
     const name = `${otherUser.first_name || ""} ${otherUser.last_name || ""}`.toLowerCase();
     return name.includes(searchQuery.toLowerCase());
   }) || [];
@@ -187,7 +234,7 @@ export default function FarmerChat() {
   
   // Get other user info
   const getOtherUser = (chat) => {
-    return chat?.buyer || {};
+    return chat?.buyer?.buyer || {};
   };
   
   const getOtherUserName = (chat) => {
@@ -250,11 +297,26 @@ export default function FarmerChat() {
                         <div className="flex items-center justify-between">
                           <p className="font-medium truncate">{getOtherUserName(chat)}</p>
                           <span className="text-xs text-muted-foreground">
-                            {formatTime(chat.updated_at)}
+                            {formatTime(chat.last_message_at || chat.created_at)}
                           </span>
                         </div>
                         <p className="text-sm text-muted-foreground truncate">
-                          {chat.last_message || "No messages yet"}
+                          {(() => {
+                            const lastMessage = chat.messages?.[0]?.text;
+                            if (!lastMessage) return "No messages yet";
+                            
+                            // Check for product reference
+                            const productRefMatch = lastMessage.match(/\[PRODUCT_REF\](.*?)\[\/PRODUCT_REF\]/s);
+                            if (productRefMatch) {
+                              try {
+                                const productData = JSON.parse(productRefMatch[1]);
+                                return `📦 ${productData.name}`;
+                              } catch (e) {
+                                return "📦 Sent a product";
+                              }
+                            }
+                            return lastMessage;
+                          })()}
                         </p>
                       </div>
                       {chat.unread_count > 0 && (
@@ -289,14 +351,22 @@ export default function FarmerChat() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Button variant="ghost" size="icon">
-                        <Phone className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon">
-                        <MoreVertical className="h-4 w-4" />
-                      </Button>
-                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon">
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive cursor-pointer"
+                          onClick={() => handleDeleteClick(selectedChat.chat_id)}
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete Chat
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </CardHeader>
 
@@ -309,33 +379,81 @@ export default function FarmerChat() {
                       </div>
                     ) : (
                       <div className="space-y-4">
-                        {messages.map((msg) => (
-                          <div
-                            key={msg.message_id}
-                            className={`flex ${
-                              msg.sender_id === user?.user_id ? "justify-end" : "justify-start"
-                            }`}
-                          >
+                        {messages.map((msg) => {
+                          // Check if message contains product reference
+                          const productRefMatch = msg.text.match(/\[PRODUCT_REF\](.*?)\[\/PRODUCT_REF\]/s);
+                          let productData = null;
+                          let messageText = msg.text;
+                          
+                          if (productRefMatch) {
+                            try {
+                              productData = JSON.parse(productRefMatch[1]);
+                              // Remove the product ref tag from message text
+                              messageText = msg.text.replace(/\[PRODUCT_REF\].*?\[\/PRODUCT_REF\]\n*/s, '').trim();
+                            } catch (e) {
+                              console.error('Failed to parse product data:', e);
+                            }
+                          }
+                          
+                          return (
                             <div
-                              className={`max-w-[70%] rounded-lg px-4 py-2 ${
-                                msg.sender_id === user?.user_id
-                                  ? "bg-primary text-primary-foreground"
-                                  : "bg-muted"
+                              key={msg.message_id}
+                              className={`flex ${
+                                msg.sender_id === user?.id ? "justify-end" : "justify-start"
                               }`}
                             >
-                              <p className="text-sm">{msg.content}</p>
-                              <p
-                                className={`text-xs mt-1 ${
-                                  msg.sender_id === user?.user_id
-                                    ? "text-primary-foreground/70"
-                                    : "text-muted-foreground"
+                              <div
+                                className={`max-w-[70%] rounded-lg overflow-hidden ${
+                                  msg.sender_id === user?.id
+                                    ? "bg-primary text-primary-foreground"
+                                    : "bg-muted"
                                 }`}
                               >
-                                {formatMessageTime(msg.created_at)}
-                              </p>
+                                {productData && (
+                                  <div className="bg-background/10 p-3 border-b border-background/20">
+                                    <div className="flex gap-3 items-start">
+                                      <div className="w-16 h-16 rounded-md overflow-hidden bg-secondary/50 flex-shrink-0">
+                                        {productData.image_url ? (
+                                          <img 
+                                            src={productData.image_url} 
+                                            alt={productData.name}
+                                            className="w-full h-full object-cover"
+                                          />
+                                        ) : (
+                                          <div className="w-full h-full flex items-center justify-center text-2xl">
+                                            {productData.image || '📦'}
+                                          </div>
+                                        )}
+                                      </div>
+                                      <div className="flex-1 min-w-0">
+                                        <p className="font-semibold text-sm line-clamp-2">
+                                          {productData.name}
+                                        </p>
+                                        <p className="text-sm mt-1 font-bold">
+                                          ₹{productData.price}/{productData.unit}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+                                <div className="px-4 py-2">
+                                  {messageText && (
+                                    <p className="text-sm whitespace-pre-wrap">{messageText}</p>
+                                  )}
+                                  <p
+                                    className={`text-xs mt-1 ${
+                                      msg.sender_id === user?.id
+                                        ? "text-primary-foreground/70"
+                                        : "text-muted-foreground"
+                                    }`}
+                                  >
+                                    {formatMessageTime(msg.timestamp)}
+                                  </p>
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                         <div ref={messagesEndRef} />
                       </div>
                     )}
@@ -378,6 +496,18 @@ export default function FarmerChat() {
           </Card>
         </div>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        onConfirm={handleConfirmDelete}
+        title="Delete Conversation"
+        description="Are you sure you want to delete this conversation? This action cannot be undone."
+        confirmText="Delete"
+        cancelText="Cancel"
+        variant="destructive"
+      />
     </FarmerDashboardLayout>
   );
 }
