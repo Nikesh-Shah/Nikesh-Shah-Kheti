@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useGetAllProductsQuery } from "@/store/api/productApi";
+import { useGetAllCategoriesQuery } from "@/store/api/categoryApi";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import MarketplaceHero from "@/components/marketplace/MarketplaceHero";
@@ -19,25 +20,56 @@ const Marketplace = () => {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [sortBy, setSortBy] = useState("recommended");
 
-  // Fetch products from API
-  const { data: products = [], isLoading, isError } = useGetAllProductsQuery();
+  // Fetch products and categories from API
+  const { data: products = [], isLoading: productsLoading, isError: productsError } = useGetAllProductsQuery();
+  const { data: categoriesData = [], isLoading: categoriesLoading, isError: categoriesError } = useGetAllCategoriesQuery();
 
-  const categories = [
-    { id: "all", label: "All Products", icon: "🛒" },
-    { id: "grains", label: "Grains", icon: "🌾" },
-    { id: "vegetables", label: "Vegetables", icon: "🥬" },
-    { id: "fruits", label: "Fruits", icon: "🍎" },
-    { id: "spices", label: "Spices", icon: "🌿" },
-    { id: "dairy", label: "Dairy & Honey", icon: "🍯" },
-  ];
+  // Map category names to icons
+  const getCategoryIcon = (categoryName) => {
+    const iconMap = {
+      grains: "Wheat",
+      grain: "Wheat",
+      vegetables: "Salad",
+      vegetable: "Salad",
+      fruits: "Apple",
+      fruit: "Apple",
+      spices: "Leaf",
+      spice: "Leaf",
+      dairy: "Milk",
+      honey: "Droplet",
+      pulses: "Bean",
+      pulse: "Bean",
+      seeds: "Sprout",
+      seed: "Sprout",
+    };
+    
+    const normalizedName = categoryName?.toLowerCase().trim();
+    return iconMap[normalizedName] || "Package";
+  };
 
+  // Format categories from API
+  const categories = useMemo(() => {
+    const allCategory = { id: "all", label: "All Products", icon: "ShoppingCart" };
+    
+    if (!categoriesData || categoriesData.length === 0) {
+      return [allCategory];
+    }
+
+    const formattedCategories = categoriesData.map((cat) => ({
+      id: cat.category_id,
+      label: cat.name,
+      icon: cat.image_url || getCategoryIcon(cat.name),
+    }));
+
+    return [allCategory, ...formattedCategories];
+  }, [categoriesData]);
 
 
   // Filter and sort products from API
   const filteredProducts = Array.isArray(products)
     ? products.filter(
         (product) =>
-          (selectedCategory === "all" || product.category === selectedCategory) &&
+          (selectedCategory === "all" || product.category_id === selectedCategory) &&
           product.name?.toLowerCase().includes(searchQuery.toLowerCase())
       )
     : [];
@@ -49,11 +81,14 @@ const Marketplace = () => {
       case "price-high":
         return b.price - a.price;
       case "rating":
-        return b.rating - a.rating;
+        return (b.rating || 0) - (a.rating || 0);
       default:
         return 0;
     }
   });
+
+  const isLoading = productsLoading || categoriesLoading;
+  const isError = productsError || categoriesError;
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -110,7 +145,7 @@ const Marketplace = () => {
           ) : sortedProducts.length > 0 ? (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {sortedProducts.map((product, index) => (
-                <ProductCard key={product.id} product={product} index={index} />
+                <ProductCard key={product.product_id} product={product} index={index} />
               ))}
             </div>
           ) : (
