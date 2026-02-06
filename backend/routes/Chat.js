@@ -5,6 +5,7 @@ import {
   sendMessage,
   getUserChats,
   markMessagesAsRead,
+  deleteChat,
 } from '../controller/Chat.js';
 import { authenticate } from '../middleware/authMiddleware.js';
 
@@ -26,5 +27,8 @@ router.post('/message', sendMessage);
 
 // Mark messages as read
 router.patch('/read', markMessagesAsRead);
+
+// Delete chat
+router.delete('/:chatId', deleteChat);
 
 export default router;
