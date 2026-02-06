@@ -1,4 +1,5 @@
 import prisma from '../config/prismaClient.js';
+import * as cartService from '../services/cartService.js';
 import {
   MSG_FAILED_TO_CREATE_CART,
   MSG_FAILED_TO_FETCH_CARTS,
@@ -53,7 +54,7 @@ export const getCartById = async (req, res) => {
 export const getCartByUserId = async (req, res) => {
   try {
     const { user_id } = req.params;
-    const cart = await prisma.cart.findUnique({
+    const cart = await prisma.cart.findFirst({
       where: { user_id: Number(user_id) },
       include: { cart_items: { include: { product: true } }, user: true },
     });
@@ -92,5 +93,55 @@ export const deleteCart = async (req, res) => {
     res.status(200).json({ message: MSG_CART_DELETED_SUCCESSFULLY });
   } catch (err) {
     res.status(500).json({ error: MSG_FAILED_TO_DELETE_CART, details: err.message });
+  }
+};
+
+// Cart Item Management
+export const addItemToCart = async (req, res) => {
+  try {
+    const { cart_id, product_id, quantity } = req.body;
+    const cartItem = await cartService.addItemToCart(
+      Number(cart_id),
+      Number(product_id),
+      Number(quantity)
+    );
+    res.status(201).json(cartItem);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to add item to cart', details: err.message });
+  }
+};
+
+export const updateCartItem = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { quantity } = req.body;
+    const cartItem = await prisma.cartItem.update({
+      where: { cart_item_id: Number(id) },
+      data: { quantity: Number(quantity) },
+      include: { product: true },
+    });
+    res.status(200).json(cartItem);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update cart item', details: err.message });
+  }
+};
+
+export const removeItemFromCart = async (req, res) => {
+  try {
+    const { id } = req.params;
+    await cartService.removeItemFromCart(Number(id));
+    res.status(200).json({ message: 'Item removed from cart successfully' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to remove item from cart', details: err.message });
+  }
+};
+
+export const clearCart = async (req, res) => {
+  try {
+    const { id } = req.params;
+    await cartService.clearCart(Number(id));
+    res.status(200).json({ message: 'Cart cleared successfully' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to clear cart', details: err.message });
   }
 };
