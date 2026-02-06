@@ -65,6 +65,8 @@ export default function FarmerRecommendations() {
   const [cropToApply, setCropToApply] = useState("");
   const [detailedGuideOpen, setDetailedGuideOpen] = useState(false);
   const [selectedCropForGuide, setSelectedCropForGuide] = useState("");
+  const [deleteDialog, setDeleteDialog] = useState(false);
+  const [predictionToDelete, setPredictionToDelete] = useState(null);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -166,6 +168,7 @@ export default function FarmerRecommendations() {
         confidence: result.data.confidence || 0.85, // Default confidence if not provided
         soilType: 'Based on input data',
         modelAccuracy: result.data.model_accuracy || null,
+        growing_tips: result.data.growing_tips || [],
       };
       
       setPredictionResult(mappedResult);
@@ -285,18 +288,23 @@ export default function FarmerRecommendations() {
       }));
   }, [predictionResult, myPredictions, formData]);
 
-  const handleDeletePrediction = async (recId) => {
-    if (!confirm('Are you sure you want to delete this prediction?')) {
-      return;
-    }
+  const handleDeletePrediction = async () => {
+    if (!predictionToDelete) return;
 
     try {
-      await deletePrediction(recId).unwrap();
+      await deletePrediction(predictionToDelete).unwrap();
       toast.success('Prediction deleted successfully');
+      setDeleteDialog(false);
+      setPredictionToDelete(null);
     } catch (error) {
       console.error('Failed to delete prediction:', error);
       toast.error(error?.data?.message || 'Failed to delete prediction');
     }
+  };
+
+  const openDeleteDialog = (recId) => {
+    setPredictionToDelete(recId);
+    setDeleteDialog(true);
   };
 
   // Fetch crop tips from Gemini API - now only for fallback if tips not stored
@@ -553,7 +561,7 @@ export default function FarmerRecommendations() {
                   <Card key={index} className="relative">
                     {!predictionResult && rec.recId && (
                       <button
-                        onClick={() => handleDeletePrediction(rec.recId)}
+                        onClick={() => openDeleteDialog(rec.recId)}
                         disabled={isDeleting}
                         className="absolute top-4 right-4 p-2 rounded-full hover:bg-green-100 dark:hover:bg-green-950 transition-colors group"
                         title="Delete prediction"
@@ -789,6 +797,47 @@ export default function FarmerRecommendations() {
                 disabled={isUpdatingFarm || (!location.state?.fromFarmForm && !selectedFarmId)}
               >
                 {isUpdatingFarm ? 'Applying...' : location.state?.fromFarmForm ? 'Apply & Return' : 'Apply to Farm'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Confirmation Dialog */}
+        <Dialog open={deleteDialog} onOpenChange={setDeleteDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Delete Prediction</DialogTitle>
+              <DialogDescription>
+                Are you sure you want to delete this prediction? This action cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setDeleteDialog(false);
+                  setPredictionToDelete(null);
+                }}
+                disabled={isDeleting}
+              >
+                Cancel
+              </Button>
+              <Button 
+                variant="destructive" 
+                onClick={handleDeletePrediction}
+                disabled={isDeleting}
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete
+                  </>
+                )}
               </Button>
             </DialogFooter>
           </DialogContent>
