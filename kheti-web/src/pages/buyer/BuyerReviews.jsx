@@ -50,8 +50,8 @@ export default function BuyerReviews() {
     data: reviewsData,
     isLoading,
     error,
-  } = useGetReviewsByUserIdQuery(user?.user_id, {
-    skip: !user?.user_id,
+  } = useGetReviewsByUserIdQuery(user?.id, {
+    skip: !user?.id,
   });
 
   const [deleteReview, { isLoading: isDeleting }] = useDeleteReviewMutation();
