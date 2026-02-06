@@ -350,15 +350,6 @@ export const getCurrentUser = async (req, res) => {
       include: { 
         farmer: true, 
         buyer: true 
-      },
-      select: {
-        user_id: true,
-        email: true,
-        role: true,
-        created_at: true,
-        updated_at: true,
-        farmer: true,
-        buyer: true,
       }
     });
 
@@ -366,7 +357,21 @@ export const getCurrentUser = async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    res.status(200).json({ user });
+    // Format the response similar to login
+    const firstName = user.role === 'FARMER' ? user.farmer?.first_name : user.buyer?.first_name;
+    const lastName = user.role === 'FARMER' ? user.farmer?.last_name : user.buyer?.last_name;
+
+    res.status(200).json({ 
+      user: {
+        id: user.user_id,
+        first_name: firstName,
+        last_name: lastName,
+        email: user.email,
+        role: user.role,
+        farmer: user.farmer || null,
+        buyer: user.buyer || null,
+      }
+    });
   } catch (err) {
     console.error('getCurrentUser error:', err);
     res.status(500).json({ error: 'Failed to fetch user', details: err.message });
@@ -620,7 +625,7 @@ export const resetPassword = async (req, res) => {
 export const updateProfile = async (req, res) => {
   try {
     const userId = req.userId;
-    const { first_name, last_name, phone, address, city, district } = req.body;
+    const { first_name, last_name, phone, address, city } = req.body;
 
     if (!userId) {
       return res.status(401).json({ error: 'Unauthorized' });
@@ -659,7 +664,6 @@ export const updateProfile = async (req, res) => {
       phone,
       address,
       city,
-      district,
     };
 
     // Only add profile_image if it was uploaded
