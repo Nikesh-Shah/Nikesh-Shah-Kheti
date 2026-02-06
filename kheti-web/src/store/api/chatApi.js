@@ -68,6 +68,16 @@ const chatApi = createApi({
         "Chat",
       ],
     }),
+
+    // Delete chat
+    deleteChat: builder.mutation({
+      query: ({ chatId, userId }) => ({
+        url: `/chat/${chatId}`,
+        method: "DELETE",
+        body: { userId },
+      }),
+      invalidatesTags: ["Chat"],
+    }),
   }),
 });
 
@@ -77,6 +87,7 @@ export const {
   useGetChatMessagesQuery,
   useSendMessageMutation,
   useMarkMessagesAsReadMutation,
+  useDeleteChatMutation,
 } = chatApi;
 
 export default chatApi;
