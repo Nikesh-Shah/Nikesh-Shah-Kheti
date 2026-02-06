@@ -1,29 +1,22 @@
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { createApi } from "@reduxjs/toolkit/query/react";
+import { baseQuery } from "./baseApi";
 
 const wishlistApi = createApi({
   reducerPath: "wishlistApi",
-  baseQuery: fetchBaseQuery({
-    baseUrl: import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api",
-    prepareHeaders: (headers) => {
-      const token = localStorage.getItem("token");
-      if (token) {
-        headers.set("Authorization", `Bearer ${token}`);
-      }
-      return headers;
-    },
-  }),
+  baseQuery,
   tagTypes: ["Wishlist"],
   endpoints: (builder) => ({
     // Get user's wishlist
     getWishlist: builder.query({
-      query: (userId) => `/wishlist/${userId}`,
+      query: (userId) => `/wishlist/user/${userId}`,
+      transformResponse: (response) => response.data || response,
       providesTags: ["Wishlist"],
     }),
 
     // Add product to wishlist
     addToWishlist: builder.mutation({
       query: ({ userId, productId }) => ({
-        url: "/wishlist",
+        url: "/wishlist/add",
         method: "POST",
         body: { userId, productId },
       }),
@@ -53,7 +46,7 @@ const wishlistApi = createApi({
     // Clear entire wishlist
     clearWishlist: builder.mutation({
       query: (userId) => ({
-        url: `/wishlist/clear/${userId}`,
+        url: `/wishlist/user/${userId}/clear`,
         method: "DELETE",
       }),
       invalidatesTags: ["Wishlist"],
