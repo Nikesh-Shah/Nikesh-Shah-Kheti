@@ -21,8 +21,8 @@ export default function BuyerWishlists() {
     data: wishlistData,
     isLoading,
     error,
-  } = useGetWishlistQuery(user?.user_id, {
-    skip: !user?.user_id,
+  } = useGetWishlistQuery(user?.id, {
+    skip: !user?.id,
   });
 
   const [removeFromWishlist, { isLoading: isRemoving }] = useRemoveFromWishlistMutation();
@@ -42,11 +42,11 @@ export default function BuyerWishlists() {
   };
 
   const handleClearWishlist = async () => {
-    if (!user?.user_id) return;
+    if (!user?.id) return;
     if (!confirm("Are you sure you want to clear your entire wishlist?")) return;
 
     try {
-      await clearWishlist(user.user_id).unwrap();
+      await clearWishlist(user.id).unwrap();
       toast.success("Wishlist cleared");
     } catch (error) {
       toast.error("Failed to clear wishlist");
