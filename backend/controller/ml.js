@@ -45,15 +45,15 @@ export const getCropPrediction = async (req, res) => {
     let growingTips = [];
     try {
       const ai = new GoogleGenAI({});
-      const prompt = `Provide 3-4 concise, practical growing tips for ${prediction.predicted_crop} crop. 
+      
+      const prompt = `Provide 3-4 simple,brief, practical growing tips for ${prediction.predicted_crop} crop. 
       Focus on: soil requirements, climate needs, irrigation, planting season, and best practices. 
-      Keep each tip to one sentence. Return only the tips as a numbered list.`;
+      Keep each tip to one sentence. Return only the tips as a numbered list and in simple understandable english.`;
       
       const response = await ai.models.generateContent({
         model: "gemini-3-flash-preview",
         contents: prompt
       });
-      
       const text = response.text;
       
       // Extract tips from response
@@ -737,7 +737,6 @@ export const getCropGrowingTips = async (req, res) => {
       model: "gemini-3-flash-preview",
       contents: prompt
     });
-
     const text = response.text;
 
     // Extract tips from response (Gemini might format differently)
@@ -865,9 +864,8 @@ Provide detailed, practical, and region-appropriate information for farmers. Inc
 
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
-      contents: prompt,
+      contents: prompt
     });
-
     const text = response.text.trim();
     
     // Remove markdown code blocks if present
@@ -925,7 +923,7 @@ export const regenerateCropGuide = async (req, res) => {
     // Generate new guide using Gemini AI
     const ai = new GoogleGenAI({});
     
-    const prompt = `Generate a comprehensive agricultural guide for ${cropName} crop in JSON format with the following structure:
+    const prompt = `Generate a comprehensive agricultural guide for ${cropName} crop in JSON format with the following structure and in simple understandable english:
 {
   "crop": "${cropName}",
   "overview": {
@@ -976,9 +974,8 @@ Provide detailed, practical, and region-appropriate information for farmers. Inc
 
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
-      contents: prompt,
+      contents: prompt
     });
-
     const text = response.text.trim();
     let jsonText = text.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
     
