@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useGetAllProductsQuery } from "@/store/api/productApi";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import MarketplaceHero from "@/components/marketplace/MarketplaceHero";
@@ -18,6 +19,9 @@ const Marketplace = () => {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [sortBy, setSortBy] = useState("recommended");
 
+  // Fetch products from API
+  const { data: products = [], isLoading, isError } = useGetAllProductsQuery();
+
   const categories = [
     { id: "all", label: "All Products", icon: "🛒" },
     { id: "grains", label: "Grains", icon: "🌾" },
@@ -27,120 +31,17 @@ const Marketplace = () => {
     { id: "dairy", label: "Dairy & Honey", icon: "🍯" },
   ];
 
-  const products = [
-    {
-      id: 1,
-      name: "Organic Basmati Rice",
-      farmer: "Ram Sharma",
-      location: "Pokhara",
-      price: 85,
-      unit: "kg",
-      quantity: "500 kg",
-      rating: 4.8,
-      reviews: 45,
-      image: "🌾",
-      category: "grains",
-    },
-    {
-      id: 2,
-      name: "Fresh Red Tomatoes",
-      farmer: "Sita Rai",
-      location: "Chitwan",
-      price: 40,
-      unit: "kg",
-      quantity: "200 kg",
-      rating: 4.6,
-      reviews: 32,
-      image: "🍅",
-      category: "vegetables",
-    },
-    {
-      id: 3,
-      name: "Green Cardamom",
-      farmer: "Bikram Gurung",
-      location: "Ilam",
-      price: 1200,
-      unit: "kg",
-      quantity: "50 kg",
-      rating: 4.9,
-      reviews: 78,
-      image: "🌿",
-      category: "spices",
-    },
-    {
-      id: 4,
-      name: "Yellow Maize",
-      farmer: "Krishna KC",
-      location: "Jhapa",
-      price: 35,
-      unit: "kg",
-      quantity: "1000 kg",
-      rating: 4.5,
-      reviews: 23,
-      image: "🌽",
-      category: "grains",
-    },
-    {
-      id: 5,
-      name: "Fresh Spinach",
-      farmer: "Gita Thapa",
-      location: "Kathmandu",
-      price: 60,
-      unit: "kg",
-      quantity: "100 kg",
-      rating: 4.7,
-      reviews: 56,
-      image: "🥬",
-      category: "vegetables",
-    },
-    {
-      id: 6,
-      name: "Organic Turmeric",
-      farmer: "Hari Basnet",
-      location: "Sunsari",
-      price: 150,
-      unit: "kg",
-      quantity: "80 kg",
-      rating: 4.8,
-      reviews: 41,
-      image: "🧡",
-      category: "spices",
-    },
-    {
-      id: 7,
-      name: "Fresh Oranges",
-      farmer: "Maya Limbu",
-      location: "Dhankuta",
-      price: 120,
-      unit: "kg",
-      quantity: "300 kg",
-      rating: 4.6,
-      reviews: 29,
-      image: "🍊",
-      category: "fruits",
-    },
-    {
-      id: 8,
-      name: "Local Honey",
-      farmer: "Tek Bahadur",
-      location: "Kaski",
-      price: 800,
-      unit: "L",
-      quantity: "20 L",
-      rating: 4.9,
-      reviews: 92,
-      image: "🍯",
-      category: "dairy",
-    },
-  ];
 
-  const filteredProducts = products.filter(
-    (product) =>
-      (selectedCategory === "all" || product.category === selectedCategory) &&
-      product.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
 
-  // Sort products
+  // Filter and sort products from API
+  const filteredProducts = Array.isArray(products)
+    ? products.filter(
+        (product) =>
+          (selectedCategory === "all" || product.category === selectedCategory) &&
+          product.name?.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : [];
+
   const sortedProducts = [...filteredProducts].sort((a, b) => {
     switch (sortBy) {
       case "price-low":
@@ -202,7 +103,11 @@ const Marketplace = () => {
           </div>
 
           {/* Products Grid */}
-          {sortedProducts.length > 0 ? (
+          {isLoading ? (
+            <div className="text-center py-20">Loading products...</div>
+          ) : isError ? (
+            <div className="text-center py-20 text-red-500">Failed to load products. Please try again later.</div>
+          ) : sortedProducts.length > 0 ? (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {sortedProducts.map((product, index) => (
                 <ProductCard key={product.id} product={product} index={index} />
