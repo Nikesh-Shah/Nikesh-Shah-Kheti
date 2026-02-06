@@ -31,11 +31,17 @@ export const createProduct = async (req, res) => {
     
     let image_url = null;
 
-    // Upload image to Cloudinary if provided
-    if (req.file) {
+    // Upload images to Cloudinary if provided
+    if (req.files && req.files.length > 0) {
+      // Get thumbnail index from request, default to 0 (first image)
+      const thumbnailIndex = parseInt(req.body.thumbnail_index || 0);
+      
+      // Use the specified thumbnail image
+      const thumbnailFile = req.files[thumbnailIndex] || req.files[0];
+      
       // Convert buffer to base64
-      const b64 = Buffer.from(req.file.buffer).toString('base64');
-      const dataURI = `data:${req.file.mimetype};base64,${b64}`;
+      const b64 = Buffer.from(thumbnailFile.buffer).toString('base64');
+      const dataURI = `data:${thumbnailFile.mimetype};base64,${b64}`;
 
       // Upload to Cloudinary
       const uploadResult = await cloudinary.uploader.upload(dataURI, {
@@ -70,9 +76,32 @@ export const createProduct = async (req, res) => {
 export const getAllProducts = async (req, res) => {
   try {
     const products = await prisma.product.findMany({
-      include: { farmer: true, category: true },
+      include: { 
+        farmer: true, 
+        category: true,
+        reviews: {
+          select: {
+            rating: true
+          }
+        }
+      },
     });
-    res.status(200).json(products);
+    
+    // Calculate average rating for each product
+    const productsWithRating = products.map(product => {
+      const { reviews, ...productData } = product;
+      const averageRating = reviews.length > 0
+        ? reviews.reduce((acc, review) => acc + review.rating, 0) / reviews.length
+        : 0;
+      
+      return {
+        ...productData,
+        rating: Number(averageRating.toFixed(1)),
+        reviewCount: reviews.length
+      };
+    });
+    
+    res.status(200).json(productsWithRating);
   } catch (err) {
     res.status(500).json({ error: MSG_FAILED_TO_FETCH_PRODUCTS, details: err.message });
   }
@@ -83,10 +112,31 @@ export const getProductById = async (req, res) => {
     const { id } = req.params;
     const product = await prisma.product.findUnique({
       where: { product_id: Number(id) },
-      include: { farmer: true, category: true },
+      include: { 
+        farmer: true, 
+        category: true,
+        reviews: {
+          select: {
+            rating: true
+          }
+        }
+      },
     });
     if (!product) return res.status(404).json({ error: MSG_PRODUCT_NOT_FOUND  });
-    res.status(200).json(product);
+    
+    // Calculate average rating
+    const { reviews, ...productData } = product;
+    const averageRating = reviews.length > 0
+      ? reviews.reduce((acc, review) => acc + review.rating, 0) / reviews.length
+      : 0;
+    
+    const productWithRating = {
+      ...productData,
+      rating: Number(averageRating.toFixed(1)),
+      reviewCount: reviews.length
+    };
+    
+    res.status(200).json(productWithRating);
   } catch (err) {
     res.status(500).json({ error: MSG_FAILED_TO_FETCH_PRODUCT, details: err.message });
   }
@@ -99,9 +149,15 @@ export const updateProduct = async (req, res) => {
     
     let image_url = undefined;
 
-    if (req.file) {
-      const b64 = Buffer.from(req.file.buffer).toString('base64');
-      const dataURI = `data:${req.file.mimetype};base64,${b64}`;
+    if (req.files && req.files.length > 0) {
+      // Get thumbnail index from request, default to 0 (first image)
+      const thumbnailIndex = parseInt(req.body.thumbnail_index || 0);
+      
+      // Use the specified thumbnail image
+      const thumbnailFile = req.files[thumbnailIndex] || req.files[0];
+      
+      const b64 = Buffer.from(thumbnailFile.buffer).toString('base64');
+      const dataURI = `data:${thumbnailFile.mimetype};base64,${b64}`;
 
       const uploadResult = await cloudinary.uploader.upload(dataURI, {
         folder: 'kheti/products',
