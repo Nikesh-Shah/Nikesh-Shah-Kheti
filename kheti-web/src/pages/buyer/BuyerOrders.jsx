@@ -9,7 +9,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogDescription,
 } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import {
   ShoppingCart,
   Clock,
@@ -17,14 +19,16 @@ import {
   Truck,
   Package,
   Eye,
-  MessageSquare,
   MapPin,
   AlertCircle,
+  Star,
 } from "lucide-react";
 import { useSelector } from "react-redux";
 import { selectCurrentUser } from "@/store/slices/authSlice";
 import { useGetOrdersByUserIdQuery } from "@/store/api/orderApi";
-import { useMemo } from "react";
+import { useCreateReviewMutation, useGetReviewsByUserIdQuery } from "@/store/api/reviewApi";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
 
 const getStatusIcon = (status) => {
   switch (status) {
@@ -69,9 +73,53 @@ const formatDate = (dateString) => {
 
 export default function BuyerOrders() {
   const user = useSelector(selectCurrentUser);
-  const { data: ordersData, isLoading, error } = useGetOrdersByUserIdQuery(user?.user_id, {
-    skip: !user?.user_id,
+  const { data: ordersData, isLoading, error } = useGetOrdersByUserIdQuery(user?.id, {
+    skip: !user?.id,
   });
+  const { data: userReviewsData } = useGetReviewsByUserIdQuery(user?.id, {
+    skip: !user?.id,
+  });
+  const [createReview, { isLoading: isSubmittingReview }] = useCreateReviewMutation();
+  
+  const [ratingDialog, setRatingDialog] = useState({
+    open: false,
+    orderItem: null,
+    orderId: null,
+    rating: 0,
+    comment: "",
+  });
+
+  // Check if a product in an order has been reviewed
+  const hasReviewed = (orderId, productId) => {
+    if (!userReviewsData) return false;
+    return userReviewsData.some(
+      (review) => review.order_id === orderId && review.product_id === productId
+    );
+  };
+
+  // Handle rating submission
+  const handleSubmitRating = async () => {
+    if (ratingDialog.rating === 0) {
+      toast.error("Please select a rating");
+      return;
+    }
+
+    try {
+      await createReview({
+        userId: user.id,
+        productId: ratingDialog.orderItem.product_id,
+        orderId: ratingDialog.orderId,
+        rating: ratingDialog.rating,
+        comment: ratingDialog.comment,
+      }).unwrap();
+
+      toast.success("Review submitted successfully!");
+      setRatingDialog({ open: false, orderItem: null, orderId: null, rating: 0, comment: "" });
+    } catch (error) {
+      console.error("Error submitting review:", error);
+      toast.error(error?.data?.message || "Failed to submit review");
+    }
+  };
 
   // Calculate stats from real data
   const stats = useMemo(() => {
@@ -257,25 +305,53 @@ export default function BuyerOrders() {
                           </div>
                           
                           {/* Order Items List */}
-                          <div className="mt-3 space-y-2">
-                            {order.order_items?.slice(0, 2).map((item, idx) => (
-                              <div key={idx} className="flex items-center gap-2 text-sm">
-                                <Package className="h-4 w-4 text-muted-foreground" />
-                                <span>
-                                  {item.product?.name} - {item.quantity} {item.product?.unit} 
-                                  {item.farmer && (
-                                    <span className="text-muted-foreground ml-2">
-                                      from {item.farmer.first_name} {item.farmer.last_name}
-                                    </span>
-                                  )}
-                                </span>
+                          <div className="mt-4 space-y-3">
+                            {order.order_items?.map((item, idx) => (
+                              <div key={idx} className="flex items-center justify-between gap-3 p-3 bg-muted/50 rounded-lg border border-border">
+                                <div className="flex items-center gap-3 flex-1">
+                                  <Package className="h-5 w-5 text-muted-foreground" />
+                                  <div>
+                                    <p className="font-medium text-sm">
+                                      {item.product?.name}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                      {item.quantity} {item.product?.unit} × Rs. {item.unit_price} = Rs. {item.line_total}
+                                    </p>
+                                    {item.farmer && (
+                                      <p className="text-xs text-muted-foreground mt-0.5">
+                                        Farmer: {item.farmer.first_name} {item.farmer.last_name}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                                {order.status === "DELIVERED" && !hasReviewed(order.order_id, item.product_id) && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="shrink-0"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setRatingDialog({
+                                        open: true,
+                                        orderItem: item,
+                                        orderId: order.order_id,
+                                        rating: 0,
+                                        comment: "",
+                                      });
+                                    }}
+                                  >
+                                    <Star className="h-3 w-3 mr-1" />
+                                    Rate
+                                  </Button>
+                                )}
+                                {order.status === "DELIVERED" && hasReviewed(order.order_id, item.product_id) && (
+                                  <Badge variant="secondary" className="text-xs shrink-0">
+                                    <Star className="h-3 w-3 mr-1 text-yellow-400 stroke-2" fill="none" />
+                                    Reviewed
+                                  </Badge>
+                                )}
                               </div>
                             ))}
-                            {order.order_items?.length > 2 && (
-                              <p className="text-sm text-muted-foreground ml-6">
-                                +{order.order_items.length - 2} more item(s)
-                              </p>
-                            )}
                           </div>
 
                           {order.delivery_address && (
@@ -334,24 +410,56 @@ export default function BuyerOrders() {
                                 </div>
 
                                 <div>
-                                  <p className="font-semibold mb-2">Order Items</p>
-                                  <div className="space-y-2">
+                                  <p className="font-semibold mb-3">Order Items</p>
+                                  <div className="space-y-3">
                                     {order.order_items?.map((item, idx) => (
-                                      <div key={idx} className="flex justify-between items-center p-3 bg-muted rounded-lg">
-                                        <div>
-                                          <p className="font-medium">{item.product?.name}</p>
-                                          <p className="text-sm text-muted-foreground">
-                                            {item.quantity} {item.product?.unit} × Rs. {item.unit_price}
+                                      <div key={idx} className="flex justify-between items-start gap-4 p-4 bg-muted rounded-lg border border-border">
+                                        <div className="flex-1">
+                                          <div className="flex items-start gap-3">
+                                            <Package className="h-5 w-5 text-muted-foreground mt-0.5" />
+                                            <div>
+                                              <p className="font-medium">{item.product?.name}</p>
+                                              <p className="text-sm text-muted-foreground mt-1">
+                                                {item.quantity} {item.product?.unit} × Rs. {item.unit_price}
+                                              </p>
+                                              {item.farmer && (
+                                                <p className="text-xs text-muted-foreground mt-1">
+                                                  Farmer: {item.farmer.first_name} {item.farmer.last_name}
+                                                </p>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div className="flex flex-col items-end gap-2">
+                                          <p className="font-semibold text-lg">
+                                            Rs. {item.line_total?.toLocaleString()}
                                           </p>
-                                          {item.farmer && (
-                                            <p className="text-xs text-muted-foreground mt-1">
-                                              Farmer: {item.farmer.first_name} {item.farmer.last_name}
-                                            </p>
+                                          {order.status === "DELIVERED" && !hasReviewed(order.order_id, item.product_id) && (
+                                            <Button
+                                              size="sm"
+                                              variant="outline"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                setRatingDialog({
+                                                  open: true,
+                                                  orderItem: item,
+                                                  orderId: order.order_id,
+                                                  rating: 0,
+                                                  comment: "",
+                                                });
+                                              }}
+                                            >
+                                              <Star className="h-3 w-3 mr-1" />
+                                              Rate
+                                            </Button>
+                                          )}
+                                          {order.status === "DELIVERED" && hasReviewed(order.order_id, item.product_id) && (
+                                            <Badge variant="secondary">
+                                              <Star className="h-3 w-3 mr-1 text-yellow-400 stroke-2" fill="none" />
+                                              Reviewed
+                                            </Badge>
                                           )}
                                         </div>
-                                        <p className="font-semibold">
-                                          Rs. {item.line_total?.toLocaleString()}
-                                        </p>
                                       </div>
                                     ))}
                                   </div>
@@ -377,10 +485,6 @@ export default function BuyerOrders() {
                               </div>
                             </DialogContent>
                           </Dialog>
-                          <Button variant="outline" size="sm">
-                            <MessageSquare className="mr-2 h-4 w-4" />
-                            Chat
-                          </Button>
                         </div>
                       </div>
                     </CardContent>
@@ -399,6 +503,82 @@ export default function BuyerOrders() {
             ))}
           </Tabs>
         )}
+
+        {/* Rating Dialog */}
+        <Dialog open={ratingDialog.open} onOpenChange={(open) => !isSubmittingReview && setRatingDialog({ ...ratingDialog, open })}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Rate Product</DialogTitle>
+              <DialogDescription>
+                Share your experience with {ratingDialog.orderItem?.product?.name}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              {/* Star Rating */}
+              <div>
+                <label className="text-sm font-medium mb-2 block">Your Rating</label>
+                <div className="flex gap-2">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setRatingDialog({ ...ratingDialog, rating: star })}
+                      className="transition-transform hover:scale-110"
+                      disabled={isSubmittingReview}
+                    >
+                      <Star
+                        className={`h-8 w-8 stroke-2 ${
+                          star <= ratingDialog.rating
+                            ? "text-yellow-400"
+                            : "text-gray-300"
+                        }`}
+                        fill="none"
+                      />
+                    </button>
+                  ))}
+                </div>
+                {ratingDialog.rating > 0 && (
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {ratingDialog.rating === 1 && "Poor"}
+                    {ratingDialog.rating === 2 && "Fair"}
+                    {ratingDialog.rating === 3 && "Good"}
+                    {ratingDialog.rating === 4 && "Very Good"}
+                    {ratingDialog.rating === 5 && "Excellent"}
+                  </p>
+                )}
+              </div>
+
+              {/* Comment */}
+              <div>
+                <label className="text-sm font-medium mb-2 block">Your Review (Optional)</label>
+                <Textarea
+                  placeholder="Share your thoughts about this product..."
+                  value={ratingDialog.comment}
+                  onChange={(e) => setRatingDialog({ ...ratingDialog, comment: e.target.value })}
+                  rows={4}
+                  disabled={isSubmittingReview}
+                />
+              </div>
+
+              {/* Actions */}
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => setRatingDialog({ open: false, orderItem: null, orderId: null, rating: 0, comment: "" })}
+                  disabled={isSubmittingReview}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSubmitRating}
+                  disabled={ratingDialog.rating === 0 || isSubmittingReview}
+                >
+                  {isSubmittingReview ? "Submitting..." : "Submit Review"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </BuyerLayout>
   );
