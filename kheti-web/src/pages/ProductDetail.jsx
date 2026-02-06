@@ -20,130 +20,151 @@ import {
   Clock,
   CheckCircle,
   Zap,
+  Loader2,
+  AlertCircle,
+  Package,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { toast } from "sonner";
+import { useGetProductByIdQuery } from "@/store/api/productApi";
+import { useGetReviewsByProductIdQuery } from "@/store/api/reviewApi";
+import { useAddItemToCartMutation, useGetCartByUserIdQuery } from "@/store/api/cartApi";
+import { useAddToWishlistMutation, useRemoveFromWishlistMutation, useGetWishlistQuery } from "@/store/api/wishlistApi";
 
-// Mock products data
-const products = [
-  {
-    id: 1,
-    name: "Organic Basmati Rice",
-    category: "Grains",
-    price: 85,
-    originalPrice: 120,
-    unit: "kg",
-    available: "500 kg",
-    description:
-      "Premium quality organic basmati rice grown without pesticides or chemical fertilizers. Long grain variety with excellent aroma and taste. Perfect for biriyani, pulao, and daily meals. This rice is sourced directly from the farms of Pokhara valley where traditional farming methods are used.",
-    images: ["🌾", "🌾", "🌾", "🌾", "🌾"],
-    farmer: {
-      name: "Ram Sharma",
-      farm: "Green Valley Farm",
-      location: "Pokhara, Nepal",
-      rating: 4.8,
-      positiveRating: 92,
-      shipOnTime: 98,
-      responseRate: 95,
-      totalSales: 234,
-    },
-    specifications: [
-      { label: "Brand", value: "Green Valley" },
-      { label: "Type", value: "Basmati Long Grain" },
-      { label: "Organic", value: "Yes - Certified" },
-      { label: "Harvest", value: "January 2024" },
-      { label: "Shelf Life", value: "12 months" },
-    ],
-    ratings: { total: 156, average: 4.8 },
-    questions: 12,
-  },
-  {
-    id: 2,
-    name: "Fresh Red Tomatoes",
-    category: "Vegetables",
-    price: 40,
-    originalPrice: 60,
-    unit: "kg",
-    available: "200 kg",
-    description:
-      "Fresh, juicy red tomatoes grown in natural conditions. Rich in vitamins and perfect for cooking, salads, and making sauces. Handpicked for quality assurance.",
-    images: ["🍅", "🍅", "🍅", "🍅", "🍅"],
-    farmer: {
-      name: "Sita Rai",
-      farm: "Sunrise Organic Farm",
-      location: "Chitwan, Nepal",
-      rating: 4.6,
-      positiveRating: 86,
-      shipOnTime: 100,
-      responseRate: 88,
-      totalSales: 156,
-    },
-    specifications: [
-      { label: "Brand", value: "Sunrise Organic" },
-      { label: "Type", value: "Red Tomatoes" },
-      { label: "Organic", value: "Yes" },
-      { label: "Harvest", value: "This Week" },
-      { label: "Shelf Life", value: "7-10 days" },
-    ],
-    ratings: { total: 89, average: 4.6 },
-    questions: 8,
-  },
-  {
-    id: 3,
-    name: "Green Cardamom",
-    category: "Spices",
-    price: 1200,
-    originalPrice: 1500,
-    unit: "kg",
-    available: "50 kg",
-    description: "Premium green cardamom from Ilam, Nepal. Known for its strong aroma and flavor.",
-    images: ["🌿", "🌿", "🌿", "🌿", "🌿"],
-    farmer: {
-      name: "Bikram Gurung",
-      farm: "Himalayan Spice Farm",
-      location: "Ilam, Nepal",
-      rating: 4.9,
-      positiveRating: 96,
-      shipOnTime: 99,
-      responseRate: 92,
-      totalSales: 312,
-    },
-    specifications: [
-      { label: "Brand", value: "Himalayan Spice" },
-      { label: "Type", value: "Green Cardamom" },
-      { label: "Grade", value: "Premium A" },
-      { label: "Harvest", value: "December 2023" },
-      { label: "Shelf Life", value: "24 months" },
-    ],
-    ratings: { total: 78, average: 4.9 },
-    questions: 19,
-  },
-];
+
 
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useSelector((state) => state.auth);
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
-  const [isWishlisted, setIsWishlisted] = useState(false);
 
-  const product = products.find((p) => p.id === Number(id)) || products[0];
-  const discount = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
+  // API hooks
+  const { data: product, isLoading: productLoading, error: productError } = useGetProductByIdQuery(id);
+  const { data: reviews = [], isLoading: reviewsLoading } = useGetReviewsByProductIdQuery(id);
+  const { data: wishlist = [] } = useGetWishlistQuery(user?.id, { skip: !user });
+  const { data: cart } = useGetCartByUserIdQuery(user?.id, { skip: !user });
+  const [addItemToCart, { isLoading: addingToCart }] = useAddItemToCartMutation();
+  const [addToWishlist] = useAddToWishlistMutation();
+  const [removeFromWishlist] = useRemoveFromWishlistMutation();
 
-  const handleAddToCart = () => {
-    toast.success(`${product.name} added to cart!`, {
-      description: `${quantity} ${product.unit} from ${product.farmer.name}`,
-    });
+  // Check if product is in wishlist
+  const wishlistItem = useMemo(() => {
+    return wishlist?.find((item) => item.product_id === Number(id));
+  }, [wishlist, id]);
+
+  const isWishlisted = !!wishlistItem;
+
+  // Calculate discount and averages
+  const averageRating = useMemo(() => {
+    if (!reviews || reviews.length === 0) return 0;
+    const sum = reviews.reduce((acc, review) => acc + review.rating, 0);
+    return (sum / reviews.length).toFixed(1);
+  }, [reviews]);
+
+  // Loading state
+  if (productLoading) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col">
+        <Header />
+        <main className="flex-1 flex items-center justify-center">
+          <div className="text-center space-y-4">
+            <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
+            <p className="text-muted-foreground">Loading product details...</p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  // Error state
+  if (productError || !product) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col">
+        <Header />
+        <main className="flex-1 flex items-center justify-center">
+          <div className="text-center space-y-4">
+            <AlertCircle className="h-12 w-12 text-destructive mx-auto" />
+            <p className="text-muted-foreground">Product not found</p>
+            <Button onClick={() => navigate("/marketplace")}>Back to Marketplace</Button>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const handleAddToCart = async () => {
+    if (!user) {
+      toast.error("Please login to add items to cart");
+      navigate("/login");
+      return;
+    }
+
+    try {
+      // Get or use existing cart
+      const cartId = cart?.cart_id;
+      
+      if (!cartId) {
+        toast.error("Unable to access cart. Please try again.");
+        return;
+      }
+
+      await addItemToCart({
+        cart_id: cartId,
+        product_id: product.product_id,
+        quantity,
+      }).unwrap();
+
+      toast.success(`${product.name} added to cart!`, {
+        description: `${quantity} ${product.unit} from ${product.farmer.first_name} ${product.farmer.last_name}`,
+      });
+    } catch (error) {
+      console.error("Add to cart error:", error);
+      toast.error(error?.data?.error || "Failed to add to cart");
+    }
   };
 
-  const handleBuyNow = () => {
-    toast.success(`${product.name} added to cart!`);
+  const handleBuyNow = async () => {
+    await handleAddToCart();
     navigate("/buyer/cart");
   };
 
   const handleChatWithSeller = () => {
-    navigate("/buyer/chat", { state: { farmerId: product.farmer.name } });
+    if (!user) {
+      toast.error("Please login to chat with seller");
+      navigate("/login");
+      return;
+    }
+    navigate("/buyer/chat", { state: { farmerId: product.farmer_id } });
+  };
+
+  const handleWishlistToggle = async () => {
+    if (!user) {
+      toast.error("Please login to manage wishlist");
+      navigate("/login");
+      return;
+    }
+
+    try {
+      if (isWishlisted) {
+        await removeFromWishlist(wishlistItem.wishlist_id).unwrap();
+        toast.success("Removed from wishlist");
+      } else {
+        await addToWishlist({
+          userId: user.id,
+          productId: product.product_id,
+        }).unwrap();
+        toast.success("Added to wishlist");
+      }
+    } catch (error) {
+      console.error("Wishlist error:", error);
+      toast.error(error?.data?.error || "Failed to update wishlist");
+    }
   };
 
   return (
@@ -159,7 +180,7 @@ export default function ProductDetail() {
             </Link>
             <ChevronRight className="h-3 w-3 text-muted-foreground" />
             <Link to="/marketplace" className="text-primary hover:underline">
-              {product.category}
+              {product.category?.name || "Products"}
             </Link>
             <ChevronRight className="h-3 w-3 text-muted-foreground" />
             <span className="text-muted-foreground truncate max-w-[200px]">{product.name}</span>
@@ -170,25 +191,19 @@ export default function ProductDetail() {
             {/* Left Column - Image Gallery */}
             <div className="lg:col-span-4 space-y-3">
               {/* Main Image */}
-              <div className="aspect-square bg-gradient-to-br from-secondary via-secondary/80 to-accent/20 rounded-lg flex items-center justify-center relative border border-border">
-                <span className="text-[8rem] lg:text-[10rem]">{product.images[selectedImage]}</span>
-              </div>
-
-              {/* Thumbnail Gallery */}
-              <div className="flex gap-2 overflow-x-auto pb-2">
-                {product.images.map((img, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => setSelectedImage(idx)}
-                    className={`flex-shrink-0 w-16 h-16 rounded-md border-2 flex items-center justify-center bg-secondary/50 transition-all ${
-                      selectedImage === idx
-                        ? "border-primary"
-                        : "border-transparent hover:border-muted-foreground/30"
-                    }`}
-                  >
-                    <span className="text-2xl">{img}</span>
-                  </button>
-                ))}
+              <div className="aspect-square bg-gradient-to-br from-secondary via-secondary/80 to-accent/20 rounded-lg flex items-center justify-center relative border border-border overflow-hidden">
+                {product.image_url ? (
+                  <img
+                    src={product.image_url}
+                    alt={product.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="text-muted-foreground text-center">
+                    <Package className="h-24 w-24 mx-auto mb-2" />
+                    <p>No image available</p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -199,38 +214,31 @@ export default function ProductDetail() {
                 {product.name}
               </h1>
 
-              {/* Ratings & Questions */}
+              {/* Ratings */}
               <div className="flex items-center gap-3 flex-wrap">
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <Star
                       key={star}
-                      className={`h-4 w-4 ${
-                        star <= Math.floor(product.ratings.average)
-                          ? "fill-yellow-500 text-yellow-500"
+                      className={`h-4 w-4 stroke-2 ${
+                        star <= Math.floor(averageRating)
+                          ? "text-yellow-500"
                           : "text-muted-foreground"
                       }`}
+                      fill="none"
                     />
                   ))}
                 </div>
                 <Link to="#reviews" className="text-primary text-sm hover:underline">
-                  Ratings {product.ratings.total}
-                </Link>
-                <span className="text-muted-foreground">|</span>
-                <Link to="#questions" className="text-primary text-sm hover:underline">
-                  {product.questions} Answered Questions
+                  {averageRating} ({reviews.length} {reviews.length === 1 ? 'Rating' : 'Ratings'})
                 </Link>
               </div>
 
-              {/* Brand */}
+              {/* Seller */}
               <div className="text-sm">
-                <span className="text-muted-foreground">Brand: </span>
-                <Link to="#" className="text-primary hover:underline">
-                  {product.farmer.farm}
-                </Link>
-                <span className="text-muted-foreground mx-2">|</span>
-                <Link to="#" className="text-primary hover:underline">
-                  More from {product.farmer.name}
+                <span className="text-muted-foreground">Sold by: </span>
+                <Link to={`/farmer/${product.farmer_id}`} className="text-primary hover:underline">
+                  {product.farmer.first_name} {product.farmer.last_name}
                 </Link>
               </div>
 
@@ -242,12 +250,6 @@ export default function ProductDetail() {
                   <span className="text-3xl font-bold text-primary">
                     Rs. {product.price}
                   </span>
-                  <span className="text-lg text-muted-foreground line-through">
-                    Rs. {product.originalPrice}
-                  </span>
-                  <Badge variant="destructive" className="text-sm">
-                    -{discount}%
-                  </Badge>
                 </div>
                 <p className="text-sm text-muted-foreground">per {product.unit}</p>
               </div>
@@ -277,7 +279,7 @@ export default function ProductDetail() {
                   </Button>
                 </div>
                 <span className="text-sm text-muted-foreground">
-                  {product.available} available
+                  {product.quantity} {product.unit} available
                 </span>
               </div>
 
@@ -296,9 +298,14 @@ export default function ProductDetail() {
                   variant="outline"
                   className="flex-1 h-12 text-base font-semibold border-2 border-green-600 text-green-600 bg-white hover:bg-green-600 hover:text-white"
                   onClick={handleAddToCart}
+                  disabled={addingToCart || product.status === 'SOLD_OUT'}
                 >
-                  <ShoppingCart className="mr-2 h-5 w-5" />
-                  Add to Cart
+                  {addingToCart ? (
+                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  ) : (
+                    <ShoppingCart className="mr-2 h-5 w-5" />
+                  )}
+                  {product.status === 'SOLD_OUT' ? 'Sold Out' : 'Add to Cart'}
                 </Button>
               </div>
 
@@ -308,10 +315,7 @@ export default function ProductDetail() {
                   variant="ghost"
                   size="sm"
                   className={isWishlisted ? "text-destructive" : "text-muted-foreground"}
-                  onClick={() => {
-                    setIsWishlisted(!isWishlisted);
-                    toast.success(isWishlisted ? "Removed from wishlist" : "Added to wishlist");
-                  }}
+                  onClick={handleWishlistToggle}
                 >
                   <Heart className={`h-4 w-4 mr-2 ${isWishlisted ? "fill-current" : ""}`} />
                   {isWishlisted ? "Wishlisted" : "Add to Wishlist"}
@@ -382,7 +386,12 @@ export default function ProductDetail() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-muted-foreground">Sold by</p>
-                    <p className="font-semibold text-foreground">{product.farmer.name}</p>
+                    <p className="font-semibold text-foreground">
+                      {product.farmer.first_name} {product.farmer.last_name}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {product.farmer.municipality}, {product.farmer.district}
+                    </p>
                   </div>
                   <Button
                     variant="outline"
@@ -395,23 +404,8 @@ export default function ProductDetail() {
                   </Button>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div>
-                    <p className="text-lg font-bold text-primary">{product.farmer.positiveRating}%</p>
-                    <p className="text-xs text-muted-foreground">Positive Rating</p>
-                  </div>
-                  <div>
-                    <p className="text-lg font-bold text-primary">{product.farmer.shipOnTime}%</p>
-                    <p className="text-xs text-muted-foreground">Ship on Time</p>
-                  </div>
-                  <div>
-                    <p className="text-lg font-bold text-primary">{product.farmer.responseRate}%</p>
-                    <p className="text-xs text-muted-foreground">Response Rate</p>
-                  </div>
-                </div>
-
                 <Button variant="outline" className="w-full" asChild>
-                  <Link to={`/farmer/${product.id}`}>
+                  <Link to={`/farmer/${product.farmer_id}`}>
                     <Store className="h-4 w-4 mr-2" />
                     GO TO STORE
                   </Link>
@@ -428,12 +422,24 @@ export default function ProductDetail() {
             {/* Specifications */}
             <h3 className="text-lg font-semibold text-foreground mt-6 mb-4">Specifications</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {product.specifications.map((spec, idx) => (
-                <div key={idx} className="flex">
-                  <span className="text-muted-foreground min-w-[140px]">{spec.label}</span>
-                  <span className="text-foreground">{spec.value}</span>
-                </div>
-              ))}
+              <div className="flex">
+                <span className="text-muted-foreground min-w-[140px]">Category</span>
+                <span className="text-foreground">{product.category?.name || 'N/A'}</span>
+              </div>
+              <div className="flex">
+                <span className="text-muted-foreground min-w-[140px]">Unit</span>
+                <span className="text-foreground">{product.unit}</span>
+              </div>
+              <div className="flex">
+                <span className="text-muted-foreground min-w-[140px]">Status</span>
+                <span className="text-foreground capitalize">{product.status.toLowerCase().replace('_', ' ')}</span>
+              </div>
+              <div className="flex">
+                <span className="text-muted-foreground min-w-[140px]">Harvest Date</span>
+                <span className="text-foreground">
+                  {new Date(product.harvest_date).toLocaleDateString()}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -444,39 +450,66 @@ export default function ProductDetail() {
             </h2>
             <div className="flex items-center gap-4">
               <div className="text-center">
-                <p className="text-4xl font-bold text-foreground">{product.ratings.average}/5</p>
+                <p className="text-4xl font-bold text-foreground">{averageRating}/5</p>
                 <div className="flex items-center gap-1 justify-center mt-1">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <Star
                       key={star}
-                      className={`h-4 w-4 ${
-                        star <= Math.floor(product.ratings.average)
-                          ? "fill-yellow-500 text-yellow-500"
+                      className={`h-4 w-4 stroke-2 ${
+                        star <= Math.floor(averageRating)
+                          ? "text-yellow-500"
                           : "text-muted-foreground"
                       }`}
+                      fill="none"
                     />
                   ))}
                 </div>
-                <p className="text-sm text-muted-foreground mt-1">{product.ratings.total} Ratings</p>
+                <p className="text-sm text-muted-foreground mt-1">{reviews.length} Ratings</p>
               </div>
             </div>
 
-            {/* Sample Review */}
-            <div className="mt-6 pt-6 border-t border-border">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="flex items-center gap-1">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <Star key={star} className="h-3 w-3 fill-yellow-500 text-yellow-500" />
-                  ))}
-                </div>
-                <span className="text-xs text-muted-foreground">12 Jan 2024</span>
+            {/* Reviews List */}
+            {reviewsLoading ? (
+              <div className="mt-6 pt-6 border-t border-border text-center">
+                <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
+                <p className="text-sm text-muted-foreground mt-2">Loading reviews...</p>
               </div>
-              <p className="text-sm text-foreground font-medium">Excellent quality!</p>
-              <p className="text-sm text-muted-foreground mt-1">
-                The rice quality is amazing. Cooked perfectly and has a wonderful aroma. Will order again.
-              </p>
-              <p className="text-xs text-muted-foreground mt-2">by Buyer123 • Verified Purchase</p>
-            </div>
+            ) : reviews.length > 0 ? (
+              <div className="mt-6 pt-6 border-t border-border space-y-6">
+                {reviews.map((review) => (
+                  <div key={review.review_id}>
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            className={`h-3 w-3 stroke-2 ${
+                              star <= review.rating
+                                ? "text-yellow-500"
+                                : "text-muted-foreground"
+                            }`}
+                            fill="none"
+                          />
+                        ))}
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(review.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                    {review.comment && (
+                      <p className="text-sm text-muted-foreground mt-1">{review.comment}</p>
+                    )}
+                    <p className="text-xs text-muted-foreground mt-2">
+                      by {review.user?.buyer?.first_name || 'Anonymous'} • Verified Purchase
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-6 pt-6 border-t border-border text-center text-muted-foreground">
+                <p>No reviews yet. Be the first to review this product!</p>
+              </div>
+            )}
           </div>
         </div>
       </main>
