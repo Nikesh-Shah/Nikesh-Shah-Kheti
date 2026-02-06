@@ -249,7 +249,10 @@ export const getUserChats = async (req, res) => {
     let chats;
     if (user.role === 'BUYER') {
       chats = await prisma.chat.findMany({
-        where: { buyer_id: parseInt(userId) },
+        where: { 
+          buyer_id: parseInt(userId),
+          deleted_by_buyer: false // Filter out chats deleted by buyer
+        },
         include: {
           farmer: {
             select: {
@@ -273,7 +276,10 @@ export const getUserChats = async (req, res) => {
       });
 
       chats = await prisma.chat.findMany({
-        where: { farmer_id: farmer.farmer_id },
+        where: { 
+          farmer_id: farmer.farmer_id,
+          deleted_by_farmer: false // Filter out chats deleted by farmer
+        },
         include: {
           buyer: {
             select: {
@@ -337,6 +343,74 @@ export const markMessagesAsRead = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to mark messages as read',
+      error: error.message,
+    });
+  }
+};
+
+// Delete chat
+export const deleteChat = async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const { userId } = req.body;
+
+    // Verify the user is part of this chat
+    const chat = await prisma.chat.findUnique({
+      where: { chat_id: parseInt(chatId) },
+    });
+
+    if (!chat) {
+      return res.status(404).json({
+        success: false,
+        message: 'Chat not found',
+      });
+    }
+
+    // Check if user is either the buyer or farmer in this chat
+    const user = await prisma.user.findUnique({
+      where: { user_id: parseInt(userId) },
+      include: { farmer: true },
+    });
+
+    const isBuyer = chat.buyer_id === parseInt(userId);
+    const isFarmer = user.farmer && chat.farmer_id === user.farmer.farmer_id;
+
+    if (!isBuyer && !isFarmer) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are not authorized to delete this chat',
+      });
+    }
+
+    // Soft delete: Mark as deleted for this user
+    const updateData = isBuyer 
+      ? { deleted_by_buyer: true } 
+      : { deleted_by_farmer: true };
+
+    const updatedChat = await prisma.chat.update({
+      where: { chat_id: parseInt(chatId) },
+      data: updateData,
+    });
+
+    // If both users have deleted it, permanently delete
+    if (updatedChat.deleted_by_buyer && updatedChat.deleted_by_farmer) {
+      await prisma.message.deleteMany({
+        where: { chat_id: parseInt(chatId) },
+      });
+      await prisma.chat.delete({
+        where: { chat_id: parseInt(chatId) },
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Chat deleted successfully',
+    });
+  } catch (error) {
+    console.error('Error deleting chat:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to delete chat',
       error: error.message,
     });
   }
