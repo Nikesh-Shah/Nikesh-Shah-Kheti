@@ -5,25 +5,37 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, Search, Phone, MoreVertical, Leaf, Loader2 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Send, Search, MoreVertical, Leaf, Loader2, Trash2 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useSelector } from "react-redux";
+import { useLocation } from "react-router-dom";
 import {
   useGetUserChatsQuery,
   useGetChatMessagesQuery,
   useSendMessageMutation,
   useMarkMessagesAsReadMutation,
+  useDeleteChatMutation,
 } from "@/store/api/chatApi";
 import { toast } from "sonner";
 import { initializeSocket, getSocket, joinChat, leaveChat } from "@/config/socket";
 
 export default function BuyerChats() {
   const { user, token } = useSelector((state) => state.auth);
+  const location = useLocation();
   const [selectedChat, setSelectedChat] = useState(null);
   const [newMessage, setNewMessage] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [realtimeMessages, setRealtimeMessages] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [chatToDelete, setChatToDelete] = useState(null);
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
 
@@ -32,8 +44,8 @@ export default function BuyerChats() {
     data: chatsData,
     isLoading: chatsLoading,
     error: chatsError,
-  } = useGetUserChatsQuery(user?.user_id, {
-    skip: !user?.user_id,
+  } = useGetUserChatsQuery(user?.id, {
+    skip: !user?.id,
   });
 
   // Fetch messages for selected chat
@@ -50,6 +62,30 @@ export default function BuyerChats() {
 
   const [sendMessage, { isLoading: sendingMessage }] = useSendMessageMutation();
   const [markAsRead] = useMarkMessagesAsReadMutation();
+  const [deleteChat] = useDeleteChatMutation();
+
+  // Handle delete chat
+  const handleDeleteClick = (chatId) => {
+    setChatToDelete(chatId);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!chatToDelete) return;
+    
+    try {
+      await deleteChat({ chatId: chatToDelete, userId: user?.id }).unwrap();
+      toast.success("Conversation deleted successfully");
+      setSelectedChat(null);
+      setDeleteDialogOpen(false);
+      setChatToDelete(null);
+    } catch (error) {
+      toast.error("Failed to delete conversation");
+      console.error("Error deleting chat:", error);
+      setDeleteDialogOpen(false);
+      setChatToDelete(null);
+    }
+  };
 
   // Initialize Socket.IO
   useEffect(() => {
@@ -63,13 +99,13 @@ export default function BuyerChats() {
 
       // Listen for typing indicators
       socket.on("user:typing", ({ userId, chatId }) => {
-        if (chatId === selectedChat?.chat_id && userId !== user?.user_id) {
+        if (chatId === selectedChat?.chat_id && userId !== user?.id) {
           setIsTyping(true);
         }
       });
 
       socket.on("user:stopped_typing", ({ userId, chatId }) => {
-        if (chatId === selectedChat?.chat_id && userId !== user?.user_id) {
+        if (chatId === selectedChat?.chat_id && userId !== user?.id) {
           setIsTyping(false);
         }
       });
@@ -94,17 +130,10 @@ export default function BuyerChats() {
     }
   }, [selectedChat]);
 
-  // Auto-select first chat when chats are loaded
-  useEffect(() => {
-    if (chatsData?.data && chatsData.data.length > 0 && !selectedChat) {
-      setSelectedChat(chatsData.data[0]);
-    }
-  }, [chatsData, selectedChat]);
-
   // Mark messages as read when chat is selected
   useEffect(() => {
     if (selectedChat && user) {
-      markAsRead({ chatId: selectedChat.chat_id, userId: user.user_id });
+      markAsRead({ chatId: selectedChat.chat_id, userId: user.id });
     }
   }, [selectedChat, user, markAsRead]);
 
@@ -119,7 +148,7 @@ export default function BuyerChats() {
     try {
       await sendMessage({
         chatId: selectedChat.chat_id,
-        senderId: user.user_id,
+        senderId: user.id,
         text: newMessage,
       }).unwrap();
       setNewMessage("");
@@ -165,6 +194,22 @@ export default function BuyerChats() {
         const farmerName = `${chat.farmer.first_name} ${chat.farmer.last_name}`;
         const lastMessage = chat.messages[0];
         const unreadCount = 0; // You can implement unread count logic later
+        
+        // Format last message text - check for product reference
+        let displayMessage = "No messages yet";
+        if (lastMessage?.text) {
+          const productRefMatch = lastMessage.text.match(/\[PRODUCT_REF\](.*?)\[\/PRODUCT_REF\]/s);
+          if (productRefMatch) {
+            try {
+              const productData = JSON.parse(productRefMatch[1]);
+              displayMessage = `📦 ${productData.name}`;
+            } catch (e) {
+              displayMessage = "📦 Sent a product";
+            }
+          } else {
+            displayMessage = lastMessage.text;
+          }
+        }
 
         return {
           id: chat.chat_id,
@@ -172,7 +217,7 @@ export default function BuyerChats() {
           farmer_id: chat.farmer_id,
           name: farmerName,
           farm: "Farm", // You may need to add farm info to the backend
-          lastMessage: lastMessage?.text || "No messages yet",
+          lastMessage: displayMessage,
           time: lastMessage ? formatTime(lastMessage.timestamp) : "",
           unread: unreadCount,
           online: false, // You can implement online status later
@@ -194,9 +239,10 @@ export default function BuyerChats() {
         ? `${msg.sender.buyer.first_name} ${msg.sender.buyer.last_name}`
         : "Unknown";
 
+      const currentUserId = user?.id;
       return {
         id: msg.message_id,
-        sender: msg.sender_id === user?.user_id ? "buyer" : "farmer",
+        sender: msg.sender_id === currentUserId ? "buyer" : "farmer",
         text: msg.text,
         time: formatTime(msg.timestamp),
         status: msg.status,
@@ -204,9 +250,10 @@ export default function BuyerChats() {
     });
 
     // Merge with realtime messages
+    const currentUserId = user?.id;
     const rtMessages = realtimeMessages.map((msg) => ({
       id: msg.message_id,
-      sender: msg.sender_id === user?.user_id ? "buyer" : "farmer",
+      sender: msg.sender_id === currentUserId ? "buyer" : "farmer",
       text: msg.text,
       time: formatTime(msg.timestamp || new Date()),
       status: msg.status,
@@ -236,11 +283,50 @@ export default function BuyerChats() {
   const conversations = formatChatList();
   const messages = formatMessages();
 
+  // Auto-select chat when formatChatList changes
+  useEffect(() => {
+    if (conversations.length > 0 && !selectedChat) {
+      // Check if there's a chatId from navigation state (e.g., from product card)
+      const targetChatId = location.state?.chatId;
+      const productContext = location.state?.productContext;
+      
+      if (targetChatId) {
+        const targetChat = conversations.find(chat => chat.chat_id === targetChatId);
+        if (targetChat) {
+          setSelectedChat(targetChat);
+          
+          // Send initial message with product context if provided
+          if (productContext) {
+            // Store product data as JSON in a special format that we can parse later
+            const productMessage = `[PRODUCT_REF]${JSON.stringify(productContext)}[/PRODUCT_REF]\n\nHi! I'm interested in this product. Could you provide more details?`;
+            
+            // Send the product reference message
+            setTimeout(() => {
+              sendMessage({
+                chatId: targetChat.chat_id,
+                senderId: user?.id,
+                text: productMessage,
+              });
+            }, 500);
+            
+            // Clear the product context from location state
+            window.history.replaceState({}, document.title);
+          }
+          return;
+        }
+      }
+      // Otherwise select first chat
+      setSelectedChat(conversations[0]);
+    }
+  }, [conversations.length, location.state?.chatId, location.state?.productContext]);
+
   if (chatsLoading) {
     return (
       <BuyerLayout>
-        <div className="flex items-center justify-center h-[calc(100vh-14rem)]">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <div className="container mx-auto px-4 py-6">
+          <div className="flex items-center justify-center h-[calc(100vh-16rem)]">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
         </div>
       </BuyerLayout>
     );
@@ -249,8 +335,10 @@ export default function BuyerChats() {
   if (chatsError) {
     return (
       <BuyerLayout>
-        <div className="flex items-center justify-center h-[calc(100vh-14rem)]">
-          <p className="text-destructive">Error loading chats. Please try again.</p>
+        <div className="container mx-auto px-4 py-6">
+          <div className="flex items-center justify-center h-[calc(100vh-16rem)]">
+            <p className="text-destructive">Error loading chats. Please try again.</p>
+          </div>
         </div>
       </BuyerLayout>
     );
@@ -259,23 +347,25 @@ export default function BuyerChats() {
   if (!chatsData?.data || chatsData.data.length === 0) {
     return (
       <BuyerLayout>
-        <div className="flex flex-col items-center justify-center h-[calc(100vh-14rem)]">
-          <Leaf className="h-16 w-16 text-muted-foreground mb-4" />
-          <h2 className="text-2xl font-semibold mb-2">No Conversations Yet</h2>
-          <p className="text-muted-foreground text-center">
-            Start chatting with farmers by browsing products and contacting sellers.
-          </p>
+        <div className="container mx-auto px-4 py-6">
+          <div className="flex flex-col items-center justify-center h-[calc(100vh-16rem)]">
+            <Leaf className="h-16 w-16 text-muted-foreground mb-4" />
+            <h2 className="text-2xl font-semibold mb-2">No Conversations Yet</h2>
+            <p className="text-muted-foreground text-center">
+              Start chatting with farmers by browsing products and contacting sellers.
+            </p>
+          </div>
         </div>
       </BuyerLayout>
     );
   }
 
   return (
-    <BuyerLayout>
-      <div className="h-[calc(100vh-14rem)]">
+    <BuyerLayout hideFooter>
+      <div className="container mx-auto px-4 py-6 h-[calc(100vh-8rem)]">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 h-full">
           {/* Conversations List */}
-          <Card className="md:col-span-1">
+          <Card className="md:col-span-1 flex flex-col h-full">
             <CardHeader className="pb-3">
               <CardTitle className="text-lg">My Conversations</CardTitle>
               <div className="relative">
@@ -288,8 +378,8 @@ export default function BuyerChats() {
                 />
               </div>
             </CardHeader>
-            <CardContent className="p-0">
-              <ScrollArea className="h-[calc(100vh-16rem)]">
+            <CardContent className="p-0 flex-1 overflow-hidden">
+              <ScrollArea className="h-full">
                 {conversations.length === 0 ? (
                   <div className="text-center py-8 px-4">
                     <p className="text-muted-foreground text-sm">
@@ -344,20 +434,20 @@ export default function BuyerChats() {
           </Card>
 
           {/* Chat Window */}
-          <Card className="md:col-span-2 flex flex-col">
+          <Card className="md:col-span-2 flex flex-col h-full overflow-hidden">
             {selectedChat ? (
               <>
                 {/* Chat Header */}
-                <CardHeader className="border-b pb-4">
+                <CardHeader className="border-b pb-4 flex-shrink-0">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="relative">
                         <Avatar>
                           <AvatarFallback className="bg-primary/10 text-primary">
                             {selectedChat.name
-                              .split(" ")
+                              ?.split(" ")
                               .map((n) => n[0])
-                              .join("")}
+                              .join("") || "F"}
                           </AvatarFallback>
                         </Avatar>
                         {selectedChat.online && (
@@ -372,20 +462,28 @@ export default function BuyerChats() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Button variant="ghost" size="icon">
-                        <Phone className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon">
-                        <MoreVertical className="h-4 w-4" />
-                      </Button>
-                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon">
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive cursor-pointer"
+                          onClick={() => handleDeleteClick(selectedChat.chat_id)}
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete Chat
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </CardHeader>
 
                 {/* Messages */}
-                <CardContent className="flex-1 p-0">
-                  <ScrollArea className="h-[calc(100vh-22rem)] p-4">
+                <CardContent className="flex-1 p-0 overflow-hidden">
+                  <ScrollArea className="h-full p-4">
                     {messagesLoading ? (
                       <div className="flex items-center justify-center h-full">
                         <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -404,35 +502,83 @@ export default function BuyerChats() {
                       </div>
                     ) : (
                       <div className="space-y-4">
-                        {messages.map((msg) => (
-                          <div
-                            key={msg.id}
-                            className={`flex ${
-                              msg.sender === "buyer"
-                                ? "justify-end"
-                                : "justify-start"
-                            }`}
-                          >
+                        {messages.map((msg) => {
+                          // Check if message contains product reference
+                          const productRefMatch = msg.text.match(/\[PRODUCT_REF\](.*?)\[\/PRODUCT_REF\]/s);
+                          let productData = null;
+                          let messageText = msg.text;
+                          
+                          if (productRefMatch) {
+                            try {
+                              productData = JSON.parse(productRefMatch[1]);
+                              // Remove the product ref tag from message text
+                              messageText = msg.text.replace(/\[PRODUCT_REF\].*?\[\/PRODUCT_REF\]\n*/s, '').trim();
+                            } catch (e) {
+                              console.error('Failed to parse product data:', e);
+                            }
+                          }
+                          
+                          return (
                             <div
-                              className={`max-w-[70%] rounded-lg px-4 py-2 ${
+                              key={msg.id}
+                              className={`flex ${
                                 msg.sender === "buyer"
-                                  ? "bg-primary text-primary-foreground"
-                                  : "bg-muted"
+                                  ? "justify-end"
+                                  : "justify-start"
                               }`}
                             >
-                              <p className="text-sm">{msg.text}</p>
-                              <p
-                                className={`text-xs mt-1 ${
+                              <div
+                                className={`max-w-[70%] rounded-lg overflow-hidden ${
                                   msg.sender === "buyer"
-                                    ? "text-primary-foreground/70"
-                                    : "text-muted-foreground"
+                                    ? "bg-primary text-primary-foreground"
+                                    : "bg-muted"
                                 }`}
                               >
-                                {msg.time}
-                              </p>
+                                {productData && (
+                                  <div className="bg-background/10 p-3 border-b border-background/20">
+                                    <div className="flex gap-3 items-start">
+                                      <div className="w-16 h-16 rounded-md overflow-hidden bg-secondary/50 flex-shrink-0">
+                                        {productData.image_url ? (
+                                          <img 
+                                            src={productData.image_url} 
+                                            alt={productData.name}
+                                            className="w-full h-full object-cover"
+                                          />
+                                        ) : (
+                                          <div className="w-full h-full flex items-center justify-center text-2xl">
+                                            {productData.image || '📦'}
+                                          </div>
+                                        )}
+                                      </div>
+                                      <div className="flex-1 min-w-0">
+                                        <p className="font-semibold text-sm line-clamp-2">
+                                          {productData.name}
+                                        </p>
+                                        <p className="text-sm mt-1 font-bold">
+                                          ₹{productData.price}/{productData.unit}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+                                <div className="px-4 py-2">
+                                  {messageText && (
+                                    <p className="text-sm whitespace-pre-wrap">{messageText}</p>
+                                  )}
+                                  <p
+                                    className={`text-xs mt-1 ${
+                                      msg.sender === "buyer"
+                                        ? "text-primary-foreground/70"
+                                        : "text-muted-foreground"
+                                    }`}
+                                  >
+                                    {msg.time}
+                                  </p>
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                         <div ref={messagesEndRef} />
                       </div>
                     )}
@@ -440,7 +586,7 @@ export default function BuyerChats() {
                 </CardContent>
 
                 {/* Message Input */}
-                <div className="border-t p-4">
+                <div className="border-t p-4 flex-shrink-0 bg-background">
                   {isTyping && (
                     <div className="text-xs text-muted-foreground mb-2 px-1">
                       <span className="animate-pulse">Typing...</span>
@@ -453,8 +599,13 @@ export default function BuyerChats() {
                       onChange={handleInputChange}
                       onKeyPress={handleKeyPress}
                       disabled={sendingMessage}
+                      className="flex-1"
                     />
-                    <Button onClick={handleSendMessage} disabled={sendingMessage}>
+                    <Button 
+                      onClick={handleSendMessage} 
+                      disabled={sendingMessage || !newMessage.trim()}
+                      size="icon"
+                    >
                       {sendingMessage ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (
@@ -477,6 +628,18 @@ export default function BuyerChats() {
           </Card>
         </div>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        onConfirm={handleConfirmDelete}
+        title="Delete Conversation"
+        description="Are you sure you want to delete this conversation? This action cannot be undone."
+        confirmText="Delete"
+        cancelText="Cancel"
+        variant="destructive"
+      />
     </BuyerLayout>
   );
 }
