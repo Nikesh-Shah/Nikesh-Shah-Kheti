@@ -52,8 +52,8 @@ export default function BuyerReturns() {
     data: returnsData,
     isLoading: returnsLoading,
     error: returnsError,
-  } = useGetReturnsByUserIdQuery(user?.user_id, {
-    skip: !user?.user_id,
+  } = useGetReturnsByUserIdQuery(user?.id, {
+    skip: !user?.id,
   });
 
   // Fetch orders to get cancelled ones
@@ -61,8 +61,8 @@ export default function BuyerReturns() {
     data: ordersData,
     isLoading: ordersLoading,
     error: ordersError,
-  } = useGetOrdersByUserIdQuery(user?.user_id, {
-    skip: !user?.user_id,
+  } = useGetOrdersByUserIdQuery(user?.id, {
+    skip: !user?.id,
   });
 
   const [cancelReturn, { isLoading: isCancelling }] = useCancelReturnMutation();
