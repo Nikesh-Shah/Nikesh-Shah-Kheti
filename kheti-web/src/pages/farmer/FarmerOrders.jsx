@@ -25,7 +25,6 @@ import {
   Truck,
   XCircle,
   Eye,
-  MessageSquare,
   Loader2,
 } from "lucide-react";
 import { useState, useMemo } from "react";
@@ -34,7 +33,6 @@ import {
   useGetAllOrdersQuery, 
   useUpdateOrderMutation 
 } from "@/store/api/orderApi";
-import { useGetAllProductsQuery } from "@/store/api/productApi";
 
 const getStatusIcon = (status) => {
   switch (status?.toUpperCase()) {
@@ -44,7 +42,7 @@ const getStatusIcon = (status) => {
       return <CheckCircle className="h-4 w-4" />;
     case "SHIPPED":
       return <Truck className="h-4 w-4" />;
-    case "COMPLETED":
+    case "DELIVERED":
       return <CheckCircle className="h-4 w-4" />;
     case "CANCELLED":
       return <XCircle className="h-4 w-4" />;
@@ -61,7 +59,7 @@ const getStatusColor = (status) => {
       return "default";
     case "SHIPPED":
       return "secondary";
-    case "COMPLETED":
+    case "DELIVERED":
       return "default";
     case "CANCELLED":
       return "destructive";
@@ -76,40 +74,30 @@ export default function FarmerOrders() {
   
   // API hooks
   const { data: ordersData, isLoading: ordersLoading } = useGetAllOrdersQuery();
-  const { data: productsData, isLoading: productsLoading } = useGetAllProductsQuery();
   const [updateOrder, { isLoading: isUpdating }] = useUpdateOrderMutation();
 
-  // Filter orders for current farmer's products
-  const myProducts = useMemo(() => 
-    productsData?.data?.filter(p => p.farmerId === user?.id) || [],
-    [productsData, user?.id]
-  );
-
-  const myProductIds = useMemo(() => 
-    myProducts.map(p => p.id),
-    [myProducts]
-  );
-
-  const myOrders = useMemo(() => 
-    ordersData?.data?.filter(order => 
-      order.items?.some(item => myProductIds.includes(item.productId))
-    ) || [],
-    [ordersData, myProductIds]
-  );
+  // Filter orders that contain items from current farmer
+  const myOrders = useMemo(() => {
+    if (!ordersData || !user?.farmer?.farmer_id) return [];
+    
+    return ordersData.filter(order => 
+      order.order_items?.some(item => item.farmer_id === user.farmer.farmer_id)
+    );
+  }, [ordersData, user?.farmer?.farmer_id]);
 
   // Calculate stats
   const stats = useMemo(() => {
     const pending = myOrders.filter(o => o.status === 'PENDING').length;
     const confirmed = myOrders.filter(o => o.status === 'CONFIRMED').length;
     const shipped = myOrders.filter(o => o.status === 'SHIPPED').length;
-    const completed = myOrders.filter(o => o.status === 'COMPLETED').length;
+    const delivered = myOrders.filter(o => o.status === 'DELIVERED').length;
 
     return {
       total: myOrders.length,
       pending,
       confirmed,
       shipped,
-      completed,
+      delivered,
     };
   }, [myOrders]);
 
@@ -128,17 +116,7 @@ export default function FarmerOrders() {
     }
   };
 
-  const getProductName = (productId) => {
-    const product = myProducts.find(p => p.id === productId);
-    return product?.name || 'Unknown Product';
-  };
-
-  const formatOrderItems = (items) => {
-    if (!items || items.length === 0) return 'N/A';
-    return items.map(item => `${getProductName(item.productId)} (${item.quantity})`).join(', ');
-  };
-
-  if (ordersLoading || productsLoading) {
+  if (ordersLoading) {
     return (
       <FarmerDashboardLayout>
         <div className="flex items-center justify-center min-h-[60vh]">
@@ -212,8 +190,8 @@ export default function FarmerOrders() {
               <div className="flex items-center gap-3">
                 <CheckCircle className="h-8 w-8 text-green-500" />
                 <div>
-                  <p className="text-sm text-muted-foreground">Completed</p>
-                  <p className="text-2xl font-bold">{stats.completed}</p>
+                  <p className="text-sm text-muted-foreground">Delivered</p>
+                  <p className="text-2xl font-bold">{stats.delivered}</p>
                 </div>
               </div>
             </CardContent>
@@ -227,10 +205,10 @@ export default function FarmerOrders() {
             <TabsTrigger value="pending">Pending</TabsTrigger>
             <TabsTrigger value="confirmed">Confirmed</TabsTrigger>
             <TabsTrigger value="shipped">Shipped</TabsTrigger>
-            <TabsTrigger value="completed">Completed</TabsTrigger>
+            <TabsTrigger value="delivered">Delivered</TabsTrigger>
           </TabsList>
 
-          {["all", "pending", "confirmed", "shipped", "completed"].map((tab) => (
+          {["all", "pending", "confirmed", "shipped", "delivered"].map((tab) => (
             <TabsContent key={tab} value={tab}>
               <Card>
                 <CardHeader>
@@ -255,24 +233,31 @@ export default function FarmerOrders() {
                       <TableBody>
                         {filterOrders(tab === "all" ? undefined : tab).map(
                           (order) => (
-                            <TableRow key={order.id}>
+                            <TableRow key={order.order_id}>
                               <TableCell className="font-medium">
-                                #{order.id}
+                                #{order.order_id}
                               </TableCell>
                               <TableCell>
                                 <div>
-                                  <p className="font-medium">{order.buyer?.name || 'N/A'}</p>
-                                  <p className="text-xs text-muted-foreground">{order.buyer?.email}</p>
+                                  <p className="font-medium">
+                                    {order.user?.buyer?.first_name} {order.user?.buyer?.last_name}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground">{order.user?.email}</p>
                                 </div>
                               </TableCell>
                               <TableCell className="max-w-xs truncate">
-                                {formatOrderItems(order.items)}
+                                {order.order_items?.map((item, idx) => (
+                                  <span key={idx}>
+                                    {item.product?.name} ({item.quantity})
+                                    {idx < order.order_items.length - 1 ? ', ' : ''}
+                                  </span>
+                                ))}
                               </TableCell>
                               <TableCell className="font-semibold">
-                                Rs. {order.total?.toLocaleString() || 0}
+                                ₹{order.total_amount?.toLocaleString() || 0}
                               </TableCell>
                               <TableCell>
-                                {new Date(order.createdAt).toLocaleDateString()}
+                                {new Date(order.order_date).toLocaleDateString()}
                               </TableCell>
                               <TableCell>
                                 <Badge
@@ -280,7 +265,7 @@ export default function FarmerOrders() {
                                   className="flex items-center gap-1 w-fit"
                                 >
                                   {getStatusIcon(order.status)}
-                                  {order.status?.toLowerCase()}
+                                  {order.status}
                                 </Badge>
                               </TableCell>
                               <TableCell className="text-right">
@@ -298,7 +283,7 @@ export default function FarmerOrders() {
                                     <DialogContent className="max-w-2xl">
                                       <DialogHeader>
                                         <DialogTitle>
-                                          Order Details - #{order.id}
+                                          Order Details - #{order.order_id}
                                         </DialogTitle>
                                       </DialogHeader>
                                       <div className="space-y-4">
@@ -308,7 +293,7 @@ export default function FarmerOrders() {
                                               Buyer Name
                                             </p>
                                             <p className="font-medium">
-                                              {order.buyer?.name || 'N/A'}
+                                              {order.user?.buyer?.first_name} {order.user?.buyer?.last_name}
                                             </p>
                                           </div>
                                           <div>
@@ -316,7 +301,7 @@ export default function FarmerOrders() {
                                               Email
                                             </p>
                                             <p className="font-medium">
-                                              {order.buyer?.email || 'N/A'}
+                                              {order.user?.email || 'N/A'}
                                             </p>
                                           </div>
                                           <div>
@@ -324,7 +309,7 @@ export default function FarmerOrders() {
                                               Phone
                                             </p>
                                             <p className="font-medium">
-                                              {order.buyer?.phone || 'N/A'}
+                                              {order.user?.buyer?.phone || 'N/A'}
                                             </p>
                                           </div>
                                           <div>
@@ -332,7 +317,7 @@ export default function FarmerOrders() {
                                               Order Date
                                             </p>
                                             <p className="font-medium">
-                                              {new Date(order.createdAt).toLocaleString()}
+                                              {new Date(order.order_date).toLocaleString()}
                                             </p>
                                           </div>
                                           <div className="col-span-2">
@@ -340,11 +325,11 @@ export default function FarmerOrders() {
                                               Order Items
                                             </p>
                                             <div className="space-y-2">
-                                              {order.items?.map((item, idx) => (
+                                              {order.order_items?.filter(item => item.farmer_id === user?.farmer?.farmer_id).map((item, idx) => (
                                                 <div key={idx} className="flex justify-between p-2 bg-secondary/30 rounded">
-                                                  <span>{getProductName(item.productId)}</span>
+                                                  <span>{item.product?.name}</span>
                                                   <span className="font-medium">
-                                                    {item.quantity} × Rs. {item.price} = Rs. {(item.quantity * item.price).toLocaleString()}
+                                                    {item.quantity} × ₹{item.unit_price} = ₹{item.line_total?.toLocaleString()}
                                                   </span>
                                                 </div>
                                               ))}
@@ -352,10 +337,10 @@ export default function FarmerOrders() {
                                           </div>
                                           <div>
                                             <p className="text-sm text-muted-foreground">
-                                              Subtotal
+                                              Total Amount
                                             </p>
                                             <p className="font-medium">
-                                              Rs. {order.total?.toLocaleString() || 0}
+                                              ₹{order.total_amount?.toLocaleString() || 0}
                                             </p>
                                           </div>
                                           <div>
@@ -363,26 +348,16 @@ export default function FarmerOrders() {
                                               Status
                                             </p>
                                             <Badge variant={getStatusColor(order.status)}>
-                                              {order.status?.toLowerCase()}
+                                              {order.status}
                                             </Badge>
                                           </div>
-                                          {order.shippingAddress && (
+                                          {order.delivery_address && (
                                             <div className="col-span-2">
                                               <p className="text-sm text-muted-foreground">
                                                 Delivery Address
                                               </p>
                                               <p className="font-medium">
-                                                {order.shippingAddress}
-                                              </p>
-                                            </div>
-                                          )}
-                                          {order.notes && (
-                                            <div className="col-span-2">
-                                              <p className="text-sm text-muted-foreground">
-                                                Notes
-                                              </p>
-                                              <p className="font-medium">
-                                                {order.notes}
+                                                {order.delivery_address}
                                               </p>
                                             </div>
                                           )}
@@ -393,7 +368,7 @@ export default function FarmerOrders() {
                                           <div className="flex gap-2">
                                             <Button 
                                               className="flex-1"
-                                              onClick={() => handleUpdateStatus(order.id, 'CONFIRMED')}
+                                              onClick={() => handleUpdateStatus(order.order_id, 'CONFIRMED')}
                                               disabled={isUpdating}
                                             >
                                               {isUpdating ? (
@@ -408,7 +383,7 @@ export default function FarmerOrders() {
                                             <Button
                                               variant="destructive"
                                               className="flex-1"
-                                              onClick={() => handleUpdateStatus(order.id, 'CANCELLED')}
+                                              onClick={() => handleUpdateStatus(order.order_id, 'CANCELLED')}
                                               disabled={isUpdating}
                                             >
                                               Decline
@@ -418,7 +393,7 @@ export default function FarmerOrders() {
                                         {order.status === "CONFIRMED" && (
                                           <Button 
                                             className="w-full"
-                                            onClick={() => handleUpdateStatus(order.id, 'SHIPPED')}
+                                            onClick={() => handleUpdateStatus(order.order_id, 'SHIPPED')}
                                             disabled={isUpdating}
                                           >
                                             <Truck className="mr-2 h-4 w-4" />
@@ -428,11 +403,11 @@ export default function FarmerOrders() {
                                         {order.status === "SHIPPED" && (
                                           <Button 
                                             className="w-full"
-                                            onClick={() => handleUpdateStatus(order.id, 'COMPLETED')}
+                                            onClick={() => handleUpdateStatus(order.order_id, 'DELIVERED')}
                                             disabled={isUpdating}
                                           >
                                             <CheckCircle className="mr-2 h-4 w-4" />
-                                            Mark as Completed
+                                            Mark as Delivered
                                           </Button>
                                         )}
                                       </div>
