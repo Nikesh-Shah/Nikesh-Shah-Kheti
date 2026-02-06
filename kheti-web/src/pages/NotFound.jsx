@@ -20,7 +20,7 @@ const NotFound = () => {
     } else if (user.role === "FARMER") {
       navigate("/farmer/dashboard");
     } else if (user.role === "BUYER") {
-      navigate("/buyer/marketplace");
+      navigate("/marketplace");
     } else {
       navigate("/");
     }
