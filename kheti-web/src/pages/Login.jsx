@@ -44,7 +44,7 @@ const Login = () => {
             navigate('/farmer/dashboard');
             break;
           case 'BUYER':
-            navigate('/marketplace');
+            navigate('/');
             break;
           case 'ADMIN':
             navigate('/admin/dashboard');
