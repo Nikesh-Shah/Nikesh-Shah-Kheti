@@ -21,11 +21,10 @@ const Home = () => {
     if (isAuthenticated && user) {
       if (user.role === 'FARMER') {
         navigate('/farmer/dashboard', { replace: true })
-      } else if (user.role === 'BUYER') {
-        navigate('/marketplace', { replace: true })
       } else if (user.role === 'ADMIN') {
         navigate('/admin/dashboard', { replace: true })
       }
+      // Buyers are allowed to stay on Home page
     }
   }, [isAuthenticated, user, navigate])
 
