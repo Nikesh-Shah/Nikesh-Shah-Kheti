@@ -41,12 +41,13 @@ import { useGetFarmerByUserIdQuery } from "@/store/api/userApi";
 
 export default function FarmerProducts() {
   const { user } = useSelector((state) => state.auth);
-  const { data: farmerData, isLoading: farmerLoading } = useGetFarmerByUserIdQuery(user?.user_id);
+  const { data: farmerData, isLoading: farmerLoading } = useGetFarmerByUserIdQuery(user?.id);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const [imageFile, setImageFile] = useState(null);
-  const [imagePreview, setImagePreview] = useState(null);
+  const [imageFiles, setImageFiles] = useState([]);
+  const [imagePreviews, setImagePreviews] = useState([]);
+  const [thumbnailIndex, setThumbnailIndex] = useState(0);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -90,15 +91,36 @@ export default function FarmerProducts() {
   }, [myProducts]);
 
   const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setImageFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result);
-      };
-      reader.readAsDataURL(file);
+    const files = Array.from(e.target.files);
+    if (files.length > 0) {
+      setImageFiles(prevFiles => [...prevFiles, ...files]);
+      
+      const newPreviews = [];
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          newPreviews.push(reader.result);
+          if (newPreviews.length === files.length) {
+            setImagePreviews(prevPreviews => [...prevPreviews, ...newPreviews]);
+          }
+        };
+        reader.readAsDataURL(file);
+      });
     }
+  };
+
+  const handleRemoveImage = (index) => {
+    setImageFiles(prevFiles => prevFiles.filter((_, i) => i !== index));
+    setImagePreviews(prevPreviews => prevPreviews.filter((_, i) => i !== index));
+    if (thumbnailIndex === index) {
+      setThumbnailIndex(0);
+    } else if (thumbnailIndex > index) {
+      setThumbnailIndex(thumbnailIndex - 1);
+    }
+  };
+
+  const handleSetThumbnail = (index) => {
+    setThumbnailIndex(index);
   };
 
   const resetForm = () => {
@@ -111,8 +133,9 @@ export default function FarmerProducts() {
       unit: "kg",
       harvestDate: "",
     });
-    setImageFile(null);
-    setImagePreview(null);
+    setImageFiles([]);
+    setImagePreviews([]);
+    setThumbnailIndex(0);
     setSelectedProduct(null);
   };
 
@@ -144,8 +167,13 @@ export default function FarmerProducts() {
       if (formData.harvestDate) {
         formDataToSend.append('harvest_date', new Date(formData.harvestDate).toISOString());
       }
-      if (imageFile) {
-        formDataToSend.append('image', imageFile);
+      
+      // Append images with thumbnail indicator
+      if (imageFiles.length > 0) {
+        imageFiles.forEach((file) => {
+          formDataToSend.append('images', file);
+        });
+        formDataToSend.append('thumbnail_index', thumbnailIndex.toString());
       }
 
       if (selectedProduct) {
@@ -174,7 +202,14 @@ export default function FarmerProducts() {
       unit: product.unit || "kg",
       harvestDate: product.harvest_date ? new Date(product.harvest_date).toISOString().split('T')[0] : "",
     });
-    setImagePreview(product.image_url || null);
+    
+    // Load existing images if available
+    if (product.image_url) {
+      setImagePreviews([product.image_url]);
+      setImageFiles([]);
+      setThumbnailIndex(0);
+    }
+    
     setIsEditOpen(true);
   };
 
@@ -327,19 +362,56 @@ export default function FarmerProducts() {
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="image">Product Image</Label>
-                  <div className="flex items-center gap-4">
-                    <Input
-                      id="image"
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageChange}
-                      className="flex-1"
-                    />
-                    {imagePreview && (
-                      <img src={imagePreview} alt="Preview" className="h-16 w-16 object-cover rounded" />
-                    )}
-                  </div>
+                  <Label htmlFor="image">Upload Thumbnail</Label>
+                  <Input
+                    id="image"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleImageChange}
+                    className="cursor-pointer"
+                  />
+                  <p className="text-xs text-muted-foreground">First image will be the thumbnail. Click any image to change thumbnail.</p>
+                  {imagePreviews.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                        {imagePreviews.map((preview, index) => (
+                          <div key={index} className="relative group aspect-square">
+                            <img 
+                              src={preview} 
+                              alt={`Preview ${index + 1}`} 
+                              className={`w-full h-full object-cover rounded cursor-pointer border-2 transition-all ${
+                                thumbnailIndex === index ? 'border-primary shadow-md' : 'border-border hover:border-primary/50'
+                              }`}
+                              onClick={() => handleSetThumbnail(index)}
+                            />
+                            {thumbnailIndex === index && (
+                              <div className="absolute top-1 left-1 bg-primary text-primary-foreground text-[10px] px-1.5 py-0.5 rounded font-semibold">
+                                Thumbnail
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImage(index)}
+                              className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-sm font-bold"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => document.getElementById('image').click()}
+                      >
+                        <Plus className="mr-2 h-4 w-4" />
+                        Add More Images
+                      </Button>
+                    </div>
+                  )}
                 </div>
                 <Button type="submit" disabled={isCreating}>
                   {isCreating ? (
@@ -447,19 +519,56 @@ export default function FarmerProducts() {
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="editImage">Product Image</Label>
-                  <div className="flex items-center gap-4">
-                    <Input
-                      id="editImage"
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageChange}
-                      className="flex-1"
-                    />
-                    {imagePreview && (
-                      <img src={imagePreview} alt="Preview" className="h-16 w-16 object-cover rounded" />
-                    )}
-                  </div>
+                  <Label htmlFor="editImage">Upload Thumbnail</Label>
+                  <Input
+                    id="editImage"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleImageChange}
+                    className="cursor-pointer"
+                  />
+                  <p className="text-xs text-muted-foreground">First image will be the thumbnail. Click any image to change thumbnail.</p>
+                  {imagePreviews.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                        {imagePreviews.map((preview, index) => (
+                          <div key={index} className="relative group aspect-square">
+                            <img 
+                              src={preview} 
+                              alt={`Preview ${index + 1}`} 
+                              className={`w-full h-full object-cover rounded cursor-pointer border-2 transition-all ${
+                                thumbnailIndex === index ? 'border-primary shadow-md' : 'border-border hover:border-primary/50'
+                              }`}
+                              onClick={() => handleSetThumbnail(index)}
+                            />
+                            {thumbnailIndex === index && (
+                              <div className="absolute top-1 left-1 bg-primary text-primary-foreground text-[10px] px-1.5 py-0.5 rounded font-semibold">
+                                Thumbnail
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImage(index)}
+                              className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-sm font-bold"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => document.getElementById('editImage').click()}
+                      >
+                        <Plus className="mr-2 h-4 w-4" />
+                        Add More Images
+                      </Button>
+                    </div>
+                  )}
                 </div>
                 <Button type="submit" disabled={isUpdating}>
                   {isUpdating ? (
