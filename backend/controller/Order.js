@@ -10,6 +10,31 @@ export const createOrder = async (req, res) => {
   try {
     const { user_id, total_amount, status, delivery_address, order_items } = req.body;
     
+    // Validate product availability and quantity
+    for (const item of order_items) {
+      const product = await prisma.product.findUnique({
+        where: { product_id: item.product_id },
+      });
+
+      if (!product) {
+        return res.status(404).json({ 
+          error: `Product with ID ${item.product_id} not found` 
+        });
+      }
+
+      if (product.status === 'SOLD_OUT') {
+        return res.status(400).json({ 
+          error: `Product "${product.name}" is sold out` 
+        });
+      }
+
+      if (product.quantity < item.quantity) {
+        return res.status(400).json({ 
+          error: `Insufficient quantity for product "${product.name}". Available: ${product.quantity}, Requested: ${item.quantity}` 
+        });
+      }
+    }
+    
     const order = await prisma.order.create({
       data: {
         user_id,
@@ -108,6 +133,20 @@ export const updateOrder = async (req, res) => {
   try {
     const { id } = req.params;
     const { total_amount, status, delivery_address } = req.body;
+    
+    // Get current order to check previous status
+    const currentOrder = await prisma.order.findUnique({
+      where: { order_id: Number(id) },
+      include: {
+        order_items: { include: { product: true } },
+      },
+    });
+
+    if (!currentOrder) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    // Update order
     const order = await prisma.order.update({
       where: { order_id: Number(id) },
       data: {
@@ -122,9 +161,58 @@ export const updateOrder = async (req, res) => {
       },
     });
 
-    // Send notification to buyer if status changed
-    if (status && ['CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED'].includes(status)) {
-      await notifyBuyerOrderStatus(order.user_id, order, status);
+    // Handle inventory updates based on status change
+    if (status && status !== currentOrder.status) {
+      // Reduce product quantity when order is DELIVERED
+      if (status === 'DELIVERED') {
+        for (const item of order.order_items) {
+          const currentProduct = await prisma.product.findUnique({
+            where: { product_id: item.product_id },
+          });
+
+          if (currentProduct) {
+            const newQuantity = currentProduct.quantity - item.quantity;
+            const newStatus = newQuantity <= 0 ? 'SOLD_OUT' : currentProduct.status;
+
+            await prisma.product.update({
+              where: { product_id: item.product_id },
+              data: {
+                quantity: Math.max(0, newQuantity), // Ensure quantity doesn't go negative
+                status: newStatus,
+              },
+            });
+          }
+        }
+      }
+
+      // Restore product quantity if order is CANCELLED (only if previous status was DELIVERED)
+      if (status === 'CANCELLED' && currentOrder.status === 'DELIVERED') {
+        for (const item of order.order_items) {
+          const currentProduct = await prisma.product.findUnique({
+            where: { product_id: item.product_id },
+          });
+
+          if (currentProduct) {
+            const newQuantity = currentProduct.quantity + item.quantity;
+            const newStatus = newQuantity > 0 && currentProduct.status === 'SOLD_OUT' 
+              ? 'AVAILABLE' 
+              : currentProduct.status;
+
+            await prisma.product.update({
+              where: { product_id: item.product_id },
+              data: {
+                quantity: newQuantity,
+                status: newStatus,
+              },
+            });
+          }
+        }
+      }
+
+      // Send notification to buyer if status changed
+      if (['CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED'].includes(status)) {
+        await notifyBuyerOrderStatus(order.user_id, order, status);
+      }
     }
 
     res.status(200).json(order);
