@@ -3,17 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { IndianRupee, TrendingUp, ArrowUpRight, Download, Wallet, CreditCard, Calendar, Loader2 } from "lucide-react";
+import { IndianRupee, TrendingUp, ArrowUpRight, Wallet, CreditCard, Calendar, Loader2 } from "lucide-react";
 import FarmerDashboardLayout from "@/components/Farmer/FarmerDashboardLayout";
+import ExportButton from "@/components/ExportButton";
 import { useSelector } from "react-redux";
 import { selectCurrentUser } from "@/store/slices/authSlice";
-import { 
-  useGetFarmerEarningsQuery, 
-  useGetFarmerTransactionsQuery,
-  useGetMonthlyEarningsQuery,
-  useRequestWithdrawalMutation 
-} from "@/store/api/earningsApi";
-import { useState } from "react";
+import { useGetAllOrdersQuery } from "@/store/api/orderApi";
+import { useState, useMemo } from "react";
 import { toast } from "sonner";
 
 const FarmerEarnings = () => {
@@ -22,21 +18,133 @@ const FarmerEarnings = () => {
   
   const [selectedPeriod, setSelectedPeriod] = useState("this-month");
   
-  // RTK Query hooks
-  const { data: earningsData, isLoading: earningsLoading } = useGetFarmerEarningsQuery(farmerId, {
-    skip: !farmerId,
-  });
+  // Fetch orders data
+  const { data: ordersData, isLoading: ordersLoading } = useGetAllOrdersQuery();
   
-  const { data: transactionsData, isLoading: transactionsLoading } = useGetFarmerTransactionsQuery(
-    { farmerId, period: selectedPeriod },
-    { skip: !farmerId }
-  );
+  // Filter orders for this farmer
+  const myOrders = useMemo(() => {
+    if (!ordersData || !farmerId) return [];
+    return ordersData.filter(order => 
+      order.order_items?.some(item => item.farmer_id === farmerId)
+    );
+  }, [ordersData, farmerId]);
   
-  const { data: monthlyData, isLoading: monthlyLoading } = useGetMonthlyEarningsQuery(farmerId, {
-    skip: !farmerId,
-  });
+  // Calculate earnings from orders
+  const earningsData = useMemo(() => {
+    const now = new Date();
+    const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const firstDayOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastDayOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+    
+    let totalEarnings = 0;
+    let completedAmount = 0;
+    let pendingAmount = 0;
+    let thisMonthEarnings = 0;
+    let lastMonthEarnings = 0;
+    
+    myOrders.forEach(order => {
+      // Calculate earnings only from this farmer's items
+      const farmerItems = order.order_items?.filter(item => item.farmer_id === farmerId) || [];
+      const orderTotal = farmerItems.reduce((sum, item) => sum + (item.line_total || 0), 0);
+      
+      totalEarnings += orderTotal;
+      
+      if (order.status === 'DELIVERED') {
+        completedAmount += orderTotal;
+      } else if (order.status === 'PENDING' || order.status === 'CONFIRMED' || order.status === 'SHIPPED') {
+        pendingAmount += orderTotal;
+      }
+      
+      const orderDate = new Date(order.order_date);
+      if (orderDate >= firstDayOfMonth) {
+        thisMonthEarnings += orderTotal;
+      }
+      
+      if (orderDate >= firstDayOfLastMonth && orderDate <= lastDayOfLastMonth) {
+        lastMonthEarnings += orderTotal;
+      }
+    });
+    
+    const growthPercentage = lastMonthEarnings > 0 
+      ? ((thisMonthEarnings - lastMonthEarnings) / lastMonthEarnings) * 100 
+      : 0;
+    
+    return {
+      totalEarnings,
+      completedAmount,
+      pendingAmount,
+      thisMonthEarnings,
+      growthPercentage,
+    };
+  }, [myOrders, farmerId]);
   
-  const [requestWithdrawal, { isLoading: withdrawalLoading }] = useRequestWithdrawalMutation();
+  // Filter transactions by period
+  const transactions = useMemo(() => {
+    const now = new Date();
+    let startDate;
+    
+    switch(selectedPeriod) {
+      case 'this-week':
+        startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+        break;
+      case 'this-month':
+        startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+        break;
+      case 'last-month':
+        startDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        break;
+      case 'this-year':
+        startDate = new Date(now.getFullYear(), 0, 1);
+        break;
+      default:
+        startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    }
+    
+    return myOrders
+      .filter(order => new Date(order.order_date) >= startDate)
+      .flatMap(order => {
+        const farmerItems = order.order_items?.filter(item => item.farmer_id === farmerId) || [];
+        return farmerItems.map(item => ({
+          payment_id: `${order.order_id}-${item.order_item_id}`,
+          product_name: item.product?.name,
+          buyer_name: `${order.user?.buyer?.first_name || ''} ${order.user?.buyer?.last_name || ''}`.trim() || order.user?.email,
+          quantity: item.quantity,
+          created_at: order.order_date,
+          amount: item.line_total,
+          status: order.status,
+        }));
+      })
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+      .slice(0, 10);
+  }, [myOrders, farmerId, selectedPeriod]);
+  
+  // Calculate monthly stats (last 6 months)
+  const monthlyStats = useMemo(() => {
+    const stats = [];
+    const now = new Date();
+    
+    for (let i = 0; i < 6; i++) {
+      const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const nextMonthDate = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+      
+      const monthEarnings = myOrders
+        .filter(order => {
+          const orderDate = new Date(order.order_date);
+          return orderDate >= monthDate && orderDate < nextMonthDate;
+        })
+        .reduce((sum, order) => {
+          const farmerItems = order.order_items?.filter(item => item.farmer_id === farmerId) || [];
+          return sum + farmerItems.reduce((itemSum, item) => itemSum + (item.line_total || 0), 0);
+        }, 0);
+      
+      stats.push({
+        month: monthDate.toISOString(),
+        earnings: monthEarnings,
+      });
+    }
+    
+    return stats;
+  }, [myOrders, farmerId]);
   
   // Calculate stats from data
   const totalEarnings = earningsData?.totalEarnings || 0;
@@ -45,27 +153,7 @@ const FarmerEarnings = () => {
   const thisMonthEarnings = earningsData?.thisMonthEarnings || 0;
   const growthPercentage = earningsData?.growthPercentage || 0;
   
-  const transactions = transactionsData?.transactions || [];
-  const monthlyStats = monthlyData?.monthlyStats || [];
-  
-  // Handle withdrawal
-  const handleWithdrawal = async () => {
-    if (completedAmount <= 0) {
-      toast.error("No funds available for withdrawal");
-      return;
-    }
-    
-    try {
-      await requestWithdrawal({
-        farmer_id: farmerId,
-        amount: completedAmount,
-      }).unwrap();
-      
-      toast.success("Withdrawal request submitted successfully");
-    } catch (error) {
-      toast.error(error?.data?.error || "Failed to request withdrawal");
-    }
-  };
+  const isLoading = ordersLoading;
   
   // Format date
   const formatDate = (dateString) => {
@@ -105,15 +193,23 @@ const FarmerEarnings = () => {
                 <SelectItem value="this-year">This Year</SelectItem>
               </SelectContent>
             </Select>
-            <Button variant="outline" className="gap-2">
-              <Download className="h-4 w-4" />
-              Export
-            </Button>
+            <ExportButton 
+              data={transactions}
+              columns={[
+                { key: 'product_name', label: 'Product' },
+                { key: 'buyer_name', label: 'Buyer' },
+                { key: 'quantity', label: 'Quantity (kg)' },
+                { key: 'created_at', label: 'Date' },
+                { key: 'amount', label: 'Amount (रू)' },
+                { key: 'status', label: 'Status' },
+              ]}
+              filename={`earnings_${selectedPeriod}`}
+            />
           </div>
         </div>
 
         {/* Stats Cards */}
-        {earningsLoading ? (
+        {isLoading ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           </div>
@@ -188,7 +284,7 @@ const FarmerEarnings = () => {
               <CardDescription>Your latest sales and payment history</CardDescription>
             </CardHeader>
             <CardContent>
-              {transactionsLoading ? (
+              {isLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 </div>
@@ -235,7 +331,7 @@ const FarmerEarnings = () => {
               <CardDescription>Earnings over past months</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {monthlyLoading ? (
+              {isLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 </div>
@@ -264,34 +360,6 @@ const FarmerEarnings = () => {
             </CardContent>
           </Card>
         </div>
-
-        {/* Withdrawal Section */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Withdraw Funds</CardTitle>
-            <CardDescription>Transfer your earnings to your bank account</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-lg bg-secondary/50">
-              <div>
-                <p className="text-sm text-muted-foreground">Available for withdrawal</p>
-                <p className="text-2xl font-bold text-foreground">रू {completedAmount.toLocaleString()}</p>
-              </div>
-              <Button 
-                className="gap-2"
-                onClick={handleWithdrawal}
-                disabled={withdrawalLoading || completedAmount <= 0}
-              >
-                {withdrawalLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Wallet className="h-4 w-4" />
-                )}
-                {withdrawalLoading ? "Processing..." : "Withdraw to Bank"}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
       </div>
     </FarmerDashboardLayout>
   );
