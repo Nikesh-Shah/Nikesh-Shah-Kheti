@@ -40,7 +40,6 @@ import { useGetAllOrdersQuery } from "@/store/api/orderApi";
 import { useGetDevicesByFarmerIdQuery } from "@/store/api/deviceApi";
 import { useGetAllSensorReadingsQuery } from "@/store/api/sensorReadingApi";
 import { useGetPredictionsByFarmerQuery } from "@/store/api/mlApi";
-import { useGetFarmerEarningsQuery } from "@/store/api/earningsApi";
 import { useGetUserNotificationsQuery } from "@/store/api/notificationApi";
 
 const FarmerDashboard = () => {
@@ -53,18 +52,13 @@ const FarmerDashboard = () => {
   // Fetch data from APIs
   const { data: productsData, isLoading: productsLoading } = useGetAllProductsQuery();
   const { data: ordersData, isLoading: ordersLoading } = useGetAllOrdersQuery();
-  const { data: devicesData, isLoading: devicesLoading } = useGetDevicesByFarmerIdQuery(user?.id, {
-    skip: !user?.id,
-  });
-  const { data: sensorReadingsData, isLoading: sensorLoading } = useGetAllSensorReadingsQuery();
-  const { data: predictionsData, isLoading: predictionsLoading } = useGetPredictionsByFarmerQuery(user?.id, {
-    skip: !user?.id,
-  });
-  const { data: earningsData, isLoading: earningsLoading } = useGetFarmerEarningsQuery(user?.farmer?.farmer_id, {
+  const { data: devicesData, isLoading: devicesLoading } = useGetDevicesByFarmerIdQuery(user?.farmer?.farmer_id, {
     skip: !user?.farmer?.farmer_id,
   });
-  const { data: notificationsData, isLoading: notificationsLoading } = useGetUserNotificationsQuery(user?.user_id, {
-    skip: !user?.user_id,
+  const { data: sensorReadingsData, isLoading: sensorLoading } = useGetAllSensorReadingsQuery();
+  const { data: predictionsData, isLoading: predictionsLoading } = useGetPredictionsByFarmerQuery();
+  const { data: notificationsData, isLoading: notificationsLoading } = useGetUserNotificationsQuery(user?.id, {
+    skip: !user?.id,
     pollingInterval: 30000, // Poll every 30 seconds
   });
 
@@ -87,7 +81,7 @@ const FarmerDashboard = () => {
   );
 
   const myDevices = useMemo(() => 
-    devicesData?.data || [],
+    devicesData || [],
     [devicesData]
   );
 
@@ -97,7 +91,7 @@ const FarmerDashboard = () => {
   );
 
   const myPredictions = useMemo(() => 
-    predictionsData?.data || [],
+    predictionsData?.data?.predictions || [],
     [predictionsData]
   );
 
@@ -159,12 +153,28 @@ const FarmerDashboard = () => {
   // Calculate stats
   const stats = useMemo(() => {
     const pendingOrders = myOrders.filter(o => o.status === 'PENDING').length;
-    const totalRevenue = myOrders
-      .filter(o => o.status === 'COMPLETED')
-      .reduce((sum, o) => sum + (o.total || 0), 0);
     
-    const totalEarnings = earningsData?.totalEarnings || totalRevenue;
-    const thisMonthEarnings = earningsData?.thisMonthEarnings || 0;
+    // Calculate total earnings only from this farmer's items
+    const totalRevenue = myOrders
+      .filter(o => o.status === 'DELIVERED')
+      .reduce((sum, o) => {
+        const farmerItems = o.order_items?.filter(item => item.farmer_id === user?.farmer?.farmer_id) || [];
+        const farmerTotal = farmerItems.reduce((itemSum, item) => itemSum + (item.line_total || 0), 0);
+        return sum + farmerTotal;
+      }, 0);
+    
+    // Calculate this month's earnings only from this farmer's items
+    const now = new Date();
+    const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const thisMonthEarnings = myOrders
+      .filter(o => o.status === 'DELIVERED' && new Date(o.order_date) >= firstDayOfMonth)
+      .reduce((sum, o) => {
+        const farmerItems = o.order_items?.filter(item => item.farmer_id === user?.farmer?.farmer_id) || [];
+        const farmerTotal = farmerItems.reduce((itemSum, item) => itemSum + (item.line_total || 0), 0);
+        return sum + farmerTotal;
+      }, 0);
+    
+    const totalEarnings = totalRevenue;
     
     const criticalAlerts = allSensorReadings.filter(r => {
       const deviceId = r.deviceId;
@@ -181,7 +191,7 @@ const FarmerDashboard = () => {
       { label: "Active Products", value: myProducts.length.toString(), icon: Package, change: `${pendingOrders} pending orders`, color: "text-accent" },
       { label: "Sensor Alerts", value: criticalAlerts.toString(), icon: AlertTriangle, change: criticalAlerts > 0 ? "Needs attention" : "All good", color: criticalAlerts > 0 ? "text-destructive" : "text-primary" },
     ];
-  }, [myDevices, myProducts, myOrders, allSensorReadings, earningsData]);
+  }, [myDevices, myProducts, myOrders, allSensorReadings]);
 
   // Prepare sensor chart data from recent readings
   const sensorData = useMemo(() => {
@@ -211,20 +221,31 @@ const FarmerDashboard = () => {
   // Prepare recent orders with product details
   const recentOrders = useMemo(() => {
     return myOrders
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .sort((a, b) => new Date(b.order_date) - new Date(a.order_date))
       .slice(0, 3)
       .map(order => {
-        const firstItem = order.items?.[0];
-        const product = myProducts.find(p => p.id === firstItem?.productId);
+        // Get first order item that belongs to this farmer
+        const myItem = order.order_items?.find(item => item.farmer_id === user?.farmer?.farmer_id);
+        const product = myProducts.find(p => p.product_id === myItem?.product_id);
+        
+        // Calculate total for this farmer's items only
+        const myTotal = order.order_items
+          ?.filter(item => item.farmer_id === user?.farmer?.farmer_id)
+          ?.reduce((sum, item) => sum + (item.line_total || 0), 0) || 0;
+        
+        const buyerName = order.user?.buyer 
+          ? `${order.user.buyer.first_name} ${order.user.buyer.last_name}`.trim()
+          : order.user?.email || 'Unknown Buyer';
+        
         return {
-          id: order.id,
-          product: product?.name || 'Unknown Product',
-          buyer: order.buyer?.name || order.buyer?.email || 'Unknown Buyer',
-          amount: `रू${order.total?.toLocaleString() || 0}`,
+          id: order.order_id,
+          product: product?.name || myItem?.product?.name || 'Unknown Product',
+          buyer: buyerName,
+          amount: `रू${myTotal.toLocaleString()}`,
           status: order.status?.toLowerCase() || 'pending',
         };
       });
-  }, [myOrders, myProducts]);
+  }, [myOrders, myProducts, user?.farmer?.farmer_id]);
 
   // Generate alerts from sensor readings and real-time notifications
   const alerts = useMemo(() => {
@@ -320,7 +341,7 @@ const FarmerDashboard = () => {
     return myReadings[0] || null;
   }, [allSensorReadings, myDevices]);
 
-  const isLoading = productsLoading || ordersLoading || devicesLoading || sensorLoading || predictionsLoading || earningsLoading || notificationsLoading;
+  const isLoading = productsLoading || ordersLoading || devicesLoading || sensorLoading || predictionsLoading || notificationsLoading;
 
   if (isLoading) {
     return (
