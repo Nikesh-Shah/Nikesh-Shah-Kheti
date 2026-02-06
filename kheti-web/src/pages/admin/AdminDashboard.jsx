@@ -98,8 +98,8 @@ const AdminDashboard = () => {
       o.status === 'PENDING' || o.status === 'CONFIRMED' || o.status === 'SHIPPED'
     ).length;
     const pendingOrders = orders.filter(o => o.status === 'PENDING').length;
-    const completedOrders = orders.filter(o => o.status === 'COMPLETED');
-    const totalRevenue = completedOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+    const completedOrders = orders.filter(o => o.status === 'DELIVERED');
+    const totalRevenue = completedOrders.reduce((sum, o) => sum + (o.total_amount || 0), 0);
     const avgOrderValue = completedOrders.length > 0 
       ? totalRevenue / completedOrders.length 
       : 0;
@@ -176,10 +176,10 @@ const AdminDashboard = () => {
     ];
     
     orders.forEach(order => {
-      order.items?.forEach(item => {
-        const product = products.find(p => p.id === item.productId);
+      order.order_items?.forEach(item => {
+        const product = products.find(p => p.product_id === item.product_id);
         if (product) {
-          const category = categories.find(c => c.id === product.categoryId);
+          const category = categories.find(c => c.category_id === product.category_id);
           const categoryName = category?.name || 'Others';
           
           if (!categoryMap[categoryName]) {
@@ -231,9 +231,9 @@ const AdminDashboard = () => {
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, 3)
       .map(product => {
-        const farmer = users.find(u => u.id === product.farmerId);
+        const farmer = users.find(u => u.user_id === product.farmer_id);
         return {
-          id: product.id,
+          id: product.product_id,
           product: product.name,
           farmer: farmer?.name || 'Unknown',
           price: `रू${product.price}/${product.unit}`,
