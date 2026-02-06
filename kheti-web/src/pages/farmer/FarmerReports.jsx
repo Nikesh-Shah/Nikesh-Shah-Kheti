@@ -39,6 +39,9 @@ import { useGetAllOrdersQuery } from "@/store/api/orderApi";
 import { useGetAllSensorReadingsQuery } from "@/store/api/sensorReadingApi";
 import { useGetDevicesByFarmerIdQuery } from "@/store/api/deviceApi";
 import { useGetAllCategoriesQuery } from "@/store/api/categoryApi";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
+import { toast } from "sonner";
 
 const COLORS = [
   "hsl(var(--primary))",
@@ -231,24 +234,190 @@ export default function FarmerReports() {
   }, [allSensorReadings, myDevices]);
 
   const handleExportReport = () => {
-    const report = {
-      generatedDate: new Date().toISOString(),
-      farmer: user?.name,
-      dateRange,
-      summary: stats,
-      salesData,
-      yieldData,
-      categoryData,
-      sensorSummary,
-    };
-    
-    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `farm-report-${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const doc = new jsPDF();
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      let yPosition = 20;
+
+      // Header
+      doc.setFontSize(20);
+      doc.setTextColor(34, 139, 34);
+      doc.text("Farm Reports & Analytics", pageWidth / 2, yPosition, { align: "center" });
+      
+      yPosition += 10;
+      doc.setFontSize(10);
+      doc.setTextColor(100, 100, 100);
+      doc.text(`Generated: ${new Date().toLocaleDateString('en-IN')} ${new Date().toLocaleTimeString('en-IN')}`, pageWidth / 2, yPosition, { align: "center" });
+      
+      yPosition += 5;
+      doc.text(`Farmer: ${user?.buyer?.first_name || user?.email || 'N/A'}`, pageWidth / 2, yPosition, { align: "center" });
+      
+      yPosition += 5;
+      const dateRangeText = {
+        '7d': 'Last 7 Days',
+        '30d': 'Last 30 Days',
+        '90d': 'Last 90 Days',
+        '1y': 'Last Year'
+      }[dateRange] || 'Last 30 Days';
+      doc.text(`Period: ${dateRangeText}`, pageWidth / 2, yPosition, { align: "center" });
+      
+      yPosition += 15;
+
+      // Summary Statistics
+      doc.setFontSize(14);
+      doc.setTextColor(0, 0, 0);
+      doc.text("Summary Statistics", 14, yPosition);
+      yPosition += 7;
+
+      autoTable(doc, {
+        startY: yPosition,
+        head: [['Metric', 'Value']],
+        body: [
+          ['Total Revenue', `Rs. ${stats.totalRevenue.toLocaleString()}`],
+          ['Products Sold', `${stats.productsSold} units`],
+          ['Active Orders', `${stats.activeOrders} orders`],
+          ['Pending Orders', `${stats.pendingOrders} orders`],
+          ['Total Products', `${myProducts.length} products`],
+          ['Avg. Stock per Product', `${myProducts.length > 0 ? (myProducts.reduce((sum, p) => sum + p.quantity, 0) / myProducts.length).toFixed(1) : 0} units`]
+        ],
+        theme: 'striped',
+        headStyles: { fillColor: [34, 139, 34] },
+        margin: { left: 14, right: 14 },
+      });
+
+      yPosition = doc.lastAutoTable.finalY + 15;
+
+      // Sales Data
+      if (salesData.length > 0) {
+        if (yPosition > pageHeight - 60) {
+          doc.addPage();
+          yPosition = 20;
+        }
+
+        doc.setFontSize(14);
+        doc.text("Monthly Sales", 14, yPosition);
+        yPosition += 7;
+
+        autoTable(doc, {
+          startY: yPosition,
+          head: [['Month', 'Sales (Rs.)']],
+          body: salesData.map(item => [
+            item.month,
+            item.sales.toLocaleString()
+          ]),
+          theme: 'striped',
+          headStyles: { fillColor: [34, 139, 34] },
+          margin: { left: 14, right: 14 },
+        });
+
+        yPosition = doc.lastAutoTable.finalY + 15;
+      }
+
+      // Product Stock Data
+      if (yieldData.length > 0) {
+        if (yPosition > pageHeight - 60) {
+          doc.addPage();
+          yPosition = 20;
+        }
+
+        doc.setFontSize(14);
+        doc.text("Product Stock Levels", 14, yPosition);
+        yPosition += 7;
+
+        autoTable(doc, {
+          startY: yPosition,
+          head: [['Product', 'Stock Quantity']],
+          body: yieldData.map(item => [
+            item.crop,
+            `${item.yield} ${myProducts.find(p => p.name === item.crop)?.unit || 'units'}`
+          ]),
+          theme: 'striped',
+          headStyles: { fillColor: [34, 139, 34] },
+          margin: { left: 14, right: 14 },
+        });
+
+        yPosition = doc.lastAutoTable.finalY + 15;
+      }
+
+      // Category Distribution
+      if (categoryData.length > 0) {
+        if (yPosition > pageHeight - 60) {
+          doc.addPage();
+          yPosition = 20;
+        }
+
+        doc.setFontSize(14);
+        doc.text("Products by Category", 14, yPosition);
+        yPosition += 7;
+
+        autoTable(doc, {
+          startY: yPosition,
+          head: [['Category', 'Product Count']],
+          body: categoryData.map(item => [
+            item.name,
+            `${item.value} products`
+          ]),
+          theme: 'striped',
+          headStyles: { fillColor: [34, 139, 34] },
+          margin: { left: 14, right: 14 },
+        });
+
+        yPosition = doc.lastAutoTable.finalY + 15;
+      }
+
+      // Sensor Summary
+      if (yPosition > pageHeight - 80) {
+        doc.addPage();
+        yPosition = 20;
+      }
+
+      doc.setFontSize(14);
+      doc.text("Sensor Summary", 14, yPosition);
+      yPosition += 7;
+
+      autoTable(doc, {
+        startY: yPosition,
+        head: [['Metric', 'Value', 'Status']],
+        body: sensorSummary.map(item => [
+          item.metric,
+          item.value,
+          item.change
+        ]),
+        theme: 'striped',
+        headStyles: { fillColor: [34, 139, 34] },
+        margin: { left: 14, right: 14 },
+      });
+
+      // Footer on last page
+      const totalPages = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(150, 150, 150);
+        doc.text(
+          `Page ${i} of ${totalPages}`,
+          pageWidth / 2,
+          pageHeight - 10,
+          { align: 'center' }
+        );
+        doc.text(
+          'Kheti - Smart Agriculture Platform',
+          pageWidth - 14,
+          pageHeight - 10,
+          { align: 'right' }
+        );
+      }
+
+      // Save PDF
+      const filename = `farm-report-${dateRange}-${new Date().toISOString().split('T')[0]}.pdf`;
+      doc.save(filename);
+      
+      toast.success('Report exported successfully', { duration: 1000, dismissible: true });
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+      toast.error('Failed to export report', { duration: 1000, dismissible: true });
+    }
   };
 
   if (productsLoading || ordersLoading || sensorLoading || devicesLoading) {
@@ -303,14 +472,14 @@ export default function FarmerReports() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Total Revenue</p>
-                  <p className="text-2xl font-bold">रू  {stats.totalRevenue.toLocaleString()}</p>
+                  <p className="text-2xl font-bold">रू {stats.totalRevenue.toLocaleString()}</p>
                   <p className="text-xs text-primary flex items-center mt-1">
                     <TrendingUp className="h-3 w-3 mr-1" />
-                    {filteredOrders.length} completed orders
+                    {filteredOrders.filter(o => o.status === 'DELIVERED').length} completed orders
                   </p>
                 </div>
-                <div className="p-3 rounded-lg bg-primary/10">
-                  <IndianRupee className="h-6 w-6 text-primary" />
+                <div className="p-2 md:p-3 rounded-lg bg-primary/10">
+                  <IndianRupee className="h-4 w-4 md:h-6 md:w-6 text-primary" />
                 </div>
               </div>
             </CardContent>
@@ -328,8 +497,8 @@ export default function FarmerReports() {
                     {myProducts.length} total products
                   </p>
                 </div>
-                <div className="p-3 rounded-lg bg-primary/10">
-                  <Package className="h-6 w-6 text-primary" />
+                <div className="p-2 md:p-3 rounded-lg bg-primary/10">
+                  <Package className="h-4 w-4 md:h-6 md:w-6 text-primary" />
                 </div>
               </div>
             </CardContent>
@@ -352,8 +521,8 @@ export default function FarmerReports() {
                     Across all products
                   </p>
                 </div>
-                <div className="p-3 rounded-lg bg-primary/10">
-                  <BarChart3 className="h-6 w-6 text-primary" />
+                <div className="p-2 md:p-3 rounded-lg bg-primary/10">
+                  <BarChart3 className="h-4 w-4 md:h-6 md:w-6 text-primary" />
                 </div>
               </div>
             </CardContent>
@@ -368,8 +537,8 @@ export default function FarmerReports() {
                     {stats.pendingOrders} pending approval
                   </p>
                 </div>
-                <div className="p-3 rounded-lg bg-primary/10">
-                  <Package className="h-6 w-6 text-primary" />
+                <div className="p-2 md:p-3 rounded-lg bg-primary/10">
+                  <Package className="h-4 w-4 md:h-6 md:w-6 text-primary" />
                 </div>
               </div>
             </CardContent>
