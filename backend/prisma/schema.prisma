@@ -116,7 +116,6 @@ model Buyer {
   phone         String
   address       String?
   city          String?
-  district      String?
   profile_image String?
 
   created_at    DateTime @default(now())
@@ -394,16 +393,18 @@ model Wishlist {
 
 
 model Chat {
-  chat_id         Int      @id @default(autoincrement())
-  buyer_id        Int
-  farmer_id       Int
+  chat_id          Int      @id @default(autoincrement())
+  buyer_id         Int
+  farmer_id        Int
+  deleted_by_buyer Boolean  @default(false)
+  deleted_by_farmer Boolean @default(false)
 
-  created_at      DateTime @default(now())
-  last_message_at DateTime?
+  created_at       DateTime @default(now())
+  last_message_at  DateTime?
 
-  buyer           User     @relation("BuyerChats", fields: [buyer_id], references: [user_id])
-  farmer          Farmer   @relation("FarmerChats", fields: [farmer_id], references: [farmer_id])
-  messages        Message[]
+  buyer            User     @relation("BuyerChats", fields: [buyer_id], references: [user_id])
+  farmer           Farmer   @relation("FarmerChats", fields: [farmer_id], references: [farmer_id])
+  messages         Message[]
 }
 
 model Message {
