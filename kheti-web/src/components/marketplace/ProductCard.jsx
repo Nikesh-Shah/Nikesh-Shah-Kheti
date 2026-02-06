@@ -1,26 +1,52 @@
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+
 import { Badge } from "@/components/ui/badge";
 import { Heart, MapPin, Star, ShoppingCart, Zap } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { useSelector } from "react-redux";
+import { selectCurrentUser } from "@/store/slices/authSlice";
+import { useGetCartByUserIdQuery, useCreateCartMutation, useAddItemToCartMutation } from "@/store/api/cartApi";
+
 
 const ProductCard = ({ product, index }) => {
   const navigate = useNavigate();
+  const user = useSelector(selectCurrentUser);
+  const userId = user?.id;
+  const { data: cart, isLoading: cartLoading, refetch } = useGetCartByUserIdQuery(userId, { skip: !userId });
+  const [createCart] = useCreateCartMutation();
+  const [addItemToCart, { isLoading: adding }] = useAddItemToCartMutation();
 
-  const handleAddToCart = (e) => {
+  const handleAddToCart = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    toast.success(`${product.name} added to cart!`, {
-      description: `1 ${product.unit} from ${product.farmer}`,
-    });
+    if (!userId) {
+      toast.error("Please login to add items to cart.");
+      return;
+    }
+    try {
+      let cartId = cart?.id;
+      if (!cartId) {
+        // Create cart if not exists
+        const res = await createCart({ user_id: userId }).unwrap();
+        cartId = res.id;
+        await refetch();
+      }
+      await addItemToCart({ cart_id: cartId, product_id: product.id, quantity: 1 }).unwrap();
+      toast.success(`${product.name} added to cart!`, {
+        description: `1 ${product.unit} from ${product.farmer}`,
+      });
+    } catch (err) {
+      toast.error("Failed to add to cart.");
+    }
   };
 
-  const handleBuyNow = (e) => {
+  const handleBuyNow = async (e) => {
     e.preventDefault();
     e.stopPropagation();
     // Add to cart and navigate to cart page
-    toast.success(`${product.name} added to cart!`);
+    await handleAddToCart(e);
     navigate("/buyer/cart");
   };
 
