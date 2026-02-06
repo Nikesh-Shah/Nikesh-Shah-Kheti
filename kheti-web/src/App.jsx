@@ -44,7 +44,6 @@ import FarmerEarnings from './pages/farmer/FarmerEarnings';
 function App() {
   const { token, isAuthenticated } = useSelector((state) => state.auth);
 
-  // Initialize Socket.IO when user is authenticated
   useEffect(() => {
     if (isAuthenticated && token) {
       initializeSocket(token);
