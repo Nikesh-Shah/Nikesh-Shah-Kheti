@@ -23,8 +23,8 @@ def predict(data: InputData):
     proba = model.predict_proba([data.features])
     confidence = float(proba[0].max())
     
-    # Model accuracy from training (you should update this with your actual accuracy)
-    model_accuracy = 0.9909  # Update this with your actual model accuracy from training
+    # Model accuracy from training (updated with actual trained model accuracy)
+    model_accuracy = 0.9932  # 99.32% accuracy from Random Forest training
 
     return {
         "predicted_crop": crop_name[0],
