@@ -20,7 +20,11 @@ const NotificationPopover = () => {
 
   useEffect(() => {
     const socket = getSocket();
-    if (!socket) return;
+    // Only setup listeners if socket is initialized
+    if (!socket) {
+      console.log("Socket not initialized yet, notifications will not work until user logs in");
+      return;
+    }
 
     // Listen for new notifications and add to list
     socket.on("notification", (notification) => {
