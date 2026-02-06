@@ -77,7 +77,7 @@ export const cartApi = createApi({
     clearCart: builder.mutation({
       query: (cart_id) => ({
         url: `/cart/${cart_id}/clear`,
-        method: 'DELETE',
+        method: 'POST',
       }),
       invalidatesTags: ['Cart'],
     }),
