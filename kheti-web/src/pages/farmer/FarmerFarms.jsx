@@ -23,12 +23,21 @@ import {
   useUpdateFarmMutation,
   useDeleteFarmMutation,
 } from "@/store/api/farmApi";
+import { 
+  useGetDevicesByFarmerIdQuery,
+  useUpdateDeviceMutation 
+} from "@/store/api/deviceApi";
 
 export default function FarmerFarms() {
   const { user } = useSelector((state) => state.auth);
   
-  // Fetch farms
+  // Fetch farms and devices
   const { data: farmsData, isLoading } = useGetFarmsByFarmerIdQuery(
+    user?.farmer?.farmer_id,
+    { skip: !user?.farmer?.farmer_id }
+  );
+  
+  const { data: devicesData, isLoading: devicesLoading } = useGetDevicesByFarmerIdQuery(
     user?.farmer?.farmer_id,
     { skip: !user?.farmer?.farmer_id }
   );
@@ -37,8 +46,10 @@ export default function FarmerFarms() {
   const [createFarm, { isLoading: creating }] = useCreateFarmMutation();
   const [updateFarm, { isLoading: updating }] = useUpdateFarmMutation();
   const [deleteFarm, { isLoading: deleting }] = useDeleteFarmMutation();
+  const [updateDevice, { isLoading: updatingDevice }] = useUpdateDeviceMutation();
 
   const farms = useMemo(() => farmsData || [], [farmsData]);
+  const devices = useMemo(() => devicesData || [], [devicesData]);
   const location = useLocation();
 
   // Farm dialogs
@@ -124,6 +135,33 @@ export default function FarmerFarms() {
     }
   };
 
+  // Handle device assignment to farm
+  const handleAssignDevice = async (deviceId, farmId) => {
+    try {
+      const device = devices.find(d => d.device_id === deviceId);
+      if (!device) {
+        toast.error("Device not found");
+        return;
+      }
+
+      // Check if device is already assigned to another farm
+      if (device.assigned_farm_id && device.assigned_farm_id !== farmId) {
+        const previousFarm = farms.find(f => f.farm_id === device.assigned_farm_id);
+        toast.info(`Moving device from ${previousFarm?.name || 'previous farm'}...`);
+      }
+
+      await updateDevice({
+        id: deviceId,
+        assigned_farm_id: farmId,
+      }).unwrap();
+
+      toast.success(`${device.device_name} assigned to farm successfully!`);
+    } catch (error) {
+      console.error("Failed to assign device:", error);
+      toast.error(error?.data?.error || "Failed to assign device");
+    }
+  };
+
   const openAddFarmDialog = () => {
     setCurrentFarm({});
     setIsEditingFarm(false);
@@ -136,7 +174,7 @@ export default function FarmerFarms() {
     setIsFarmFormOpen(true);
   };
 
-  if (isLoading) {
+  if (isLoading || devicesLoading) {
     return (
       <FarmerDashboardLayout>
         <div className="flex items-center justify-center min-h-[60vh]">
@@ -156,7 +194,7 @@ export default function FarmerFarms() {
           <div>
             <h1 className="text-3xl font-bold text-foreground">My Farms</h1>
             <p className="text-muted-foreground">
-              Manage your farms and track your agricultural operations
+              Manage your farms and assign devices to track your agricultural operations
             </p>
           </div>
           <Button onClick={openAddFarmDialog} disabled={creating}>
@@ -172,6 +210,9 @@ export default function FarmerFarms() {
               farm={farm}
               onEdit={openEditFarmDialog}
               onDelete={setDeleteFarmConfirm}
+              availableDevices={devices}
+              onAssignDevice={handleAssignDevice}
+              isAssigning={updatingDevice}
             />
           ))}
         </div>
