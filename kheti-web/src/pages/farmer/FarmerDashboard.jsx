@@ -220,7 +220,7 @@ const FarmerDashboard = () => {
 
   // Prepare recent orders with product details
   const recentOrders = useMemo(() => {
-    return myOrders
+    return [...myOrders]
       .sort((a, b) => new Date(b.order_date) - new Date(a.order_date))
       .slice(0, 3)
       .map(order => {
@@ -319,7 +319,7 @@ const FarmerDashboard = () => {
       ];
     }
 
-    return myPredictions
+    return [...myPredictions]
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, 3)
       .map(pred => ({
