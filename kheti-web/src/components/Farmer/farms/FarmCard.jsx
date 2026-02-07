@@ -3,6 +3,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -25,7 +32,7 @@ import {
 import { useGetDevicesByFarmerIdQuery } from "@/store/api/deviceApi";
 import { useSelector } from "react-redux";
 
-export function FarmCard({ farm, onEdit, onDelete }) {
+export function FarmCard({ farm, onEdit, onDelete, availableDevices = [], onAssignDevice, isAssigning }) {
   const { user } = useSelector((state) => state.auth);
   const { data: devicesData } = useGetDevicesByFarmerIdQuery(
     user?.farmer?.farmer_id,
@@ -35,6 +42,11 @@ export function FarmCard({ farm, onEdit, onDelete }) {
   // Filter devices assigned to this farm
   const farmDevices = (devicesData || []).filter(
     (device) => device.assigned_farm_id === farm.farm_id
+  );
+
+  // Get unassigned devices for dropdown
+  const unassignedDevices = availableDevices.filter(
+    device => !device.assigned_farm_id || device.assigned_farm_id === farm.farm_id
   );
 
   const getStatusIcon = (status) => {
@@ -124,17 +136,43 @@ export function FarmCard({ farm, onEdit, onDelete }) {
             </span>
           </div>
 
+          {/* Device Selector Dropdown */}
+          <div className="mb-3">
+            <Select
+              onValueChange={(deviceId) => onAssignDevice(parseInt(deviceId), farm.farm_id)}
+              disabled={isAssigning || availableDevices.length === 0}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder={
+                  availableDevices.length === 0 
+                    ? "No devices available" 
+                    : "Assign a device to this farm"
+                } />
+              </SelectTrigger>
+              <SelectContent>
+                {availableDevices.map((device) => (
+                  <SelectItem 
+                    key={device.device_id} 
+                    value={device.device_id.toString()}
+                  >
+                    {device.device_name}
+                    {device.assigned_farm_id && device.assigned_farm_id !== farm.farm_id && 
+                      " (Currently assigned to another farm)"
+                    }
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           {farmDevices.length === 0 ? (
             <div className="text-center py-4 bg-muted/50 rounded-lg">
               <p className="text-sm text-muted-foreground mb-2">
-                No devices assigned
+                No devices assigned yet
               </p>
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/farmer/devices" state={{ openAddDialog: true }}>
-                  <Plus className="mr-1 h-3 w-3" />
-                  Add Device
-                </Link>
-              </Button>
+              <p className="text-xs text-muted-foreground">
+                Use the dropdown above to assign a device
+              </p>
             </div>
           ) : (
             <div className="space-y-2">
