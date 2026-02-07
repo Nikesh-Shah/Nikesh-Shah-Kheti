@@ -66,7 +66,7 @@ const CartPopover = () => {
     try {
       await updateCartItem({ cart_item_id: cartItemId, quantity: newQuantity }).unwrap();
       toast.success("Cart updated", { duration: 1000, dismissible: true });
-    } catch (err) {
+    } catch (_err) {
       toast.error("Failed to update cart", { duration: 1000, dismissible: true });
     }
   };
@@ -75,6 +75,7 @@ const CartPopover = () => {
     try {
       await removeCartItem(cartItemId).unwrap();
       toast.success(`${productName} removed from cart`, { duration: 1000, dismissible: true });
+    // eslint-disable-next-line no-unused-vars
     } catch (err) {
       toast.error("Failed to remove item", { duration: 1000, dismissible: true });
     }
