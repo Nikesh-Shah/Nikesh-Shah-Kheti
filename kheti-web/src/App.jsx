@@ -40,6 +40,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import { initializeSocket, disconnectSocket } from './config/socket';
 import AdminCategories from './pages/admin/AdminCategories';
 import FarmerEarnings from './pages/farmer/FarmerEarnings';
+import { EsewaSuccess, EsewaFailure } from './pages/EsewaPayment';
 
 function App() {
   const { token, isAuthenticated } = useSelector((state) => state.auth);
@@ -266,6 +267,8 @@ function App() {
         <Route path="/marketplace" element={<Marketplace />} />
         <Route path="/hero" element={<Hero />} />
         <Route path="/product/:id" element={<ProductDetail />} />
+        <Route path="/payment/esewa/success" element={<EsewaSuccess />} />
+        <Route path="/payment/esewa/failure" element={<EsewaFailure />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Router>
