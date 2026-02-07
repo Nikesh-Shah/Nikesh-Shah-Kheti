@@ -1,4 +1,6 @@
 import prisma from '../config/prismaClient.js';
+import { initiateEsewaPayment, verifyEsewaPayment, checkTransactionStatus } from '../services/esewaService.js';
+import { notifyPaymentStatus } from '../services/notificationService.js';
 
 export const createPayment = async (req, res) => {
   try {
@@ -91,5 +93,140 @@ export const deletePayment = async (req, res) => {
     res.status(200).json({ message: 'Payment deleted successfully' });
   } catch (err) {
     res.status(500).json({ error: 'Failed to delete payment', details: err.message });
+  }
+};
+
+export const initiateEsewa = async (req, res) => {
+  try {
+    const { order_id } = req.body;
+
+    const order = await prisma.order.findUnique({
+      where: { order_id: Number(order_id) },
+      include: { payment: true },
+    });
+
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    const esewaData = initiateEsewaPayment(order.order_id, order.total_amount);
+
+    let payment;
+    if (order.payment) {
+      payment = await prisma.payment.update({
+        where: { payment_id: order.payment.payment_id },
+        data: {
+          payment_method: 'esewa',
+          status: 'PENDING',
+          transaction_uuid: esewaData.formData.transaction_uuid,
+        },
+      });
+    } else {
+      payment = await prisma.payment.create({
+        data: {
+          order_id: order.order_id,
+          payment_method: 'esewa',
+          amount: order.total_amount,
+          status: 'PENDING',
+          transaction_uuid: esewaData.formData.transaction_uuid,
+        },
+      });
+    }
+
+    res.status(200).json({
+      payment,
+      esewaPaymentUrl: esewaData.paymentUrl,
+      esewaFormData: esewaData.formData,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to initiate eSewa payment', details: err.message });
+  }
+};
+
+export const verifyEsewa = async (req, res) => {
+  try {
+    const { data } = req.query; 
+
+    if (!data) {
+      return res.status(400).json({ error: 'Missing payment data from eSewa' });
+    }
+
+    const decodedData = JSON.parse(Buffer.from(data, 'base64').toString('utf-8'));
+    const { transaction_uuid, transaction_code, status, total_amount } = decodedData;
+
+    const isValid = verifyEsewaPayment(decodedData);
+    if (!isValid) {
+      return res.status(400).json({ error: 'Invalid payment signature' });
+    }
+
+    const payment = await prisma.payment.findUnique({
+      where: { transaction_uuid },
+      include: { order: { include: { user: true } } },
+    });
+
+    if (!payment) {
+      return res.status(404).json({ error: 'Payment not found for this transaction' });
+    }
+
+    const statusCheck = await checkTransactionStatus(transaction_uuid, total_amount);
+
+    if (statusCheck.status === 'COMPLETE') {
+      await prisma.payment.update({
+        where: { payment_id: payment.payment_id },
+        data: {
+          status: 'COMPLETED',
+          transaction_code: transaction_code || statusCheck.ref_id,
+        },
+      });
+
+      await prisma.order.update({
+        where: { order_id: payment.order_id },
+        data: { status: 'CONFIRMED' },
+      });
+
+      if (payment.order?.user_id) {
+        await notifyPaymentStatus(payment.order.user_id, payment, 'COMPLETED');
+      }
+
+      const FRONTEND_URL = process.env.FRONTEND_URL ;
+      return res.redirect(`${FRONTEND_URL}/payment/esewa/success?order_id=${payment.order_id}`);
+    } else {
+      await prisma.payment.update({
+        where: { payment_id: payment.payment_id },
+        data: { status: 'FAILED' },
+      });
+
+      await prisma.order.update({
+        where: { order_id: payment.order_id },
+        data: { status: 'CANCELLED' },
+      });
+
+      const FRONTEND_URL = process.env.FRONTEND_URL ;
+      return res.redirect(`${FRONTEND_URL}/payment/esewa/failure?order_id=${payment.order_id}`);
+    }
+  } catch (err) {
+    console.error('eSewa verification error:', err);
+    const FRONTEND_URL = process.env.FRONTEND_URL ;
+    return res.redirect(`${FRONTEND_URL}/payment/esewa/failure?error=${encodeURIComponent(err.message)}`);
+  }
+};
+
+export const checkEsewaStatus = async (req, res) => {
+  try {
+    const { transaction_uuid } = req.params;
+
+    const payment = await prisma.payment.findUnique({
+      where: { transaction_uuid },
+      include: { order: true },
+    });
+
+    if (!payment) {
+      return res.status(404).json({ error: 'Payment not found' });
+    }
+
+    const statusCheck = await checkTransactionStatus(transaction_uuid, payment.amount);
+    res.status(200).json({ payment, esewaStatus: statusCheck });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to check eSewa status', details: err.message });
   }
 };
