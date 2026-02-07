@@ -7,79 +7,111 @@ import {
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Bell, Package, Tag, MessageCircle, CheckCircle, DollarSign, Trash2 } from "lucide-react";
+import { Bell, Package, Tag, MessageCircle, CheckCircle, IndianRupee, Trash2, Loader2 } from "lucide-react";
 import { getSocket } from "@/config/socket";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import {
+  useGetUserNotificationsQuery,
+  useMarkAsReadMutation,
+  useMarkAllAsReadMutation,
+  useDeleteNotificationMutation,
+  useClearAllNotificationsMutation,
+} from "@/store/api/notificationApi";
 
 const NotificationPopover = () => {
   const { user } = useSelector((state) => state.auth);
+  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [notifications, setNotifications] = useState([]);
 
+  // API queries & mutations
+  const { data: notificationsData, refetch } = useGetUserNotificationsQuery(undefined, {
+    skip: !isAuthenticated,
+    pollingInterval: 60000, // Refetch every 60 seconds
+  });
+
+  const [markAsRead] = useMarkAsReadMutation();
+  const [markAllAsRead] = useMarkAllAsReadMutation();
+  const [deleteNotification] = useDeleteNotificationMutation();
+  const [clearAllNotifications] = useClearAllNotificationsMutation();
+
+  const notifications = notificationsData?.data || [];
+  const unreadCount = notifications.filter(n => !n.is_read).length;
+
+  // Listen for real-time notifications via socket and refetch
   useEffect(() => {
     const socket = getSocket();
-    // Only setup listeners if socket is initialized
-    if (!socket) {
-      console.log("Socket not initialized yet, notifications will not work until user logs in");
-      return;
-    }
+    if (!socket) return;
 
-    // Listen for new notifications and add to list
-    socket.on("notification", (notification) => {
+    const handleNotification = (notification) => {
       toast.info(notification.title, {
         description: notification.message,
       });
-      setNotifications((prev) => [notification, ...prev].slice(0, 20)); // Keep last 20
-    });
+      // Refetch from API to sync
+      refetch();
+    };
+
+    socket.on("notification", handleNotification);
 
     return () => {
-      socket.off("notification");
+      socket.off("notification", handleNotification);
     };
-  }, []);
+  }, [refetch]);
 
-  const unreadCount = notifications.filter(n => !n.is_read).length;
-
-  const handleMarkAllRead = () => {
-    setNotifications((prev) =>
-      prev.map((notif) => ({ ...notif, is_read: true }))
-    );
-    toast.success("All notifications marked as read");
+  const handleMarkAllRead = async () => {
+    try {
+      await markAllAsRead().unwrap();
+      toast.success("All notifications marked as read");
+    } catch {
+      toast.error("Failed to mark notifications as read");
+    }
   };
 
-  const handleNotificationClick = (notification) => {
-    // Mark as read
-    setNotifications((prev) =>
-      prev.map((n) =>
-        n.id === notification.id ? { ...n, is_read: true } : n
-      )
-    );
+  const handleNotificationClick = async (notification) => {
+    // Mark as read if unread
+    if (!notification.is_read) {
+      try {
+        await markAsRead(notification.notification_id).unwrap();
+      } catch {
+        // Silently fail
+      }
+    }
 
-    // Navigate based on notification type
+    // Navigate based on notification type and user role
     const userRole = user?.role?.toLowerCase() || 'buyer';
-    if (notification.type === "ORDER" && notification.data?.orderId) {
+    const data = notification.data || {};
+
+    if (notification.type === "ORDER" && data.orderId) {
       navigate(`/${userRole}/orders`);
       setOpen(false);
-    } else if (notification.type === "MESSAGE" && notification.data?.chatId) {
+    } else if (notification.type === "MESSAGE" && data.chatId) {
       navigate(`/${userRole}/chat`);
       setOpen(false);
-    } else if (notification.type === "PAYMENT" && notification.data?.paymentId) {
+    } else if (notification.type === "PAYMENT" && data.paymentId) {
       navigate(`/${userRole}/orders`);
       setOpen(false);
     }
   };
 
-  const handleDeleteNotification = (e, notificationId) => {
+  const handleDeleteNotification = async (e, notificationId) => {
     e.stopPropagation();
-    setNotifications((prev) => prev.filter((n) => n.id !== notificationId));
-    toast.success("Notification deleted");
+    try {
+      await deleteNotification(notificationId).unwrap();
+      toast.success("Notification deleted");
+    } catch {
+      toast.error("Failed to delete notification");
+    }
   };
 
-  const handleClearAllNotifications = () => {
+  const handleClearAllNotifications = async () => {
     if (notifications.length === 0) return;
-    setNotifications([]);
-    toast.success("All notifications cleared");
+    try {
+      await clearAllNotifications().unwrap();
+      toast.success("All notifications cleared");
+    } catch {
+      toast.error("Failed to clear notifications");
+    }
   };
 
   const formatTime = (timestamp) => {
@@ -101,13 +133,13 @@ const NotificationPopover = () => {
 
   const getNotificationIcon = (type) => {
     switch (type) {
-      case "order":
+      case "ORDER":
         return Package;
-      case "message":
+      case "MESSAGE":
         return MessageCircle;
-      case "payment":
-        return DollarSign;
-      case "promo":
+      case "PAYMENT":
+        return IndianRupee;
+      case "PROMO":
         return Tag;
       default:
         return CheckCircle;
@@ -118,7 +150,7 @@ const NotificationPopover = () => {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button className="relative p-2  rounded-lg transition-colors hover:bg-primary hover:text-primary-foreground active:bg-secondary/80 focus:outline-none">
-          <Bell className="h-6 w-6" />
+          <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
             <span className="absolute -top-0.5 -right-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
               {unreadCount > 9 ? "9+" : unreadCount}
@@ -167,7 +199,7 @@ const NotificationPopover = () => {
               
               return (
                 <div
-                  key={notification.id}
+                  key={notification.notification_id}
                   className={`flex items-start gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors cursor-pointer group ${
                     !notification.is_read ? "bg-primary/5" : ""
                   }`}
@@ -196,7 +228,7 @@ const NotificationPopover = () => {
                       {notification.message}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {formatTime(notification.created_at || notification.createdAt || new Date())}
+                      {formatTime(notification.created_at)}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
@@ -207,7 +239,7 @@ const NotificationPopover = () => {
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7 opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-opacity"
-                      onClick={(e) => handleDeleteNotification(e, notification.id)}
+                      onClick={(e) => handleDeleteNotification(e, notification.notification_id)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
