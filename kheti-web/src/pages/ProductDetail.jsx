@@ -217,17 +217,27 @@ export default function ProductDetail() {
               {/* Ratings */}
               <div className="flex items-center gap-3 flex-wrap">
                 <div className="flex items-center gap-1">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <Star
-                      key={star}
-                      className={`h-4 w-4 stroke-2 ${
-                        star <= Math.floor(averageRating)
-                          ? "text-yellow-500"
-                          : "text-muted-foreground"
-                      }`}
-                      fill="none"
-                    />
-                  ))}
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const full = star <= Math.floor(averageRating);
+                    const half = !full && star === Math.floor(averageRating) + 1 && averageRating % 1 >= 0.25;
+                    if (half) {
+                      return (
+                        <div key={star} className="relative h-4 w-4">
+                          <Star className="absolute h-4 w-4 text-muted-foreground stroke-2" fill="none" />
+                          <div className="absolute overflow-hidden w-[50%]">
+                            <Star className="h-4 w-4 text-yellow-500 stroke-2" fill="none" />
+                          </div>
+                        </div>
+                      );
+                    }
+                    return (
+                      <Star
+                        key={star}
+                        className={`h-4 w-4 stroke-2 ${full ? "text-yellow-500" : "text-muted-foreground"}`}
+                        fill="none"
+                      />
+                    );
+                  })}
                 </div>
                 <Link to="#reviews" className="text-primary text-sm hover:underline">
                   {averageRating} ({reviews.length} {reviews.length === 1 ? 'Rating' : 'Ratings'})
@@ -452,17 +462,27 @@ export default function ProductDetail() {
               <div className="text-center">
                 <p className="text-4xl font-bold text-foreground">{averageRating}/5</p>
                 <div className="flex items-center gap-1 justify-center mt-1">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <Star
-                      key={star}
-                      className={`h-4 w-4 stroke-2 ${
-                        star <= Math.floor(averageRating)
-                          ? "text-yellow-500"
-                          : "text-muted-foreground"
-                      }`}
-                      fill="none"
-                    />
-                  ))}
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const full = star <= Math.floor(averageRating);
+                    const half = !full && star === Math.floor(averageRating) + 1 && averageRating % 1 >= 0.25;
+                    if (half) {
+                      return (
+                        <div key={star} className="relative h-4 w-4">
+                          <Star className="absolute h-4 w-4 text-muted-foreground stroke-2" fill="none" />
+                          <div className="absolute overflow-hidden w-[50%]">
+                            <Star className="h-4 w-4 text-yellow-500 stroke-2" fill="none" />
+                          </div>
+                        </div>
+                      );
+                    }
+                    return (
+                      <Star
+                        key={star}
+                        className={`h-4 w-4 stroke-2 ${full ? "text-yellow-500" : "text-muted-foreground"}`}
+                        fill="none"
+                      />
+                    );
+                  })}
                 </div>
                 <p className="text-sm text-muted-foreground mt-1">{reviews.length} Ratings</p>
               </div>
