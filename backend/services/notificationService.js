@@ -1,24 +1,24 @@
 import prisma from '../config/prismaClient.js';
 import { emitNotificationToUser } from '../config/socket.js';
 
-// Create notification
+// Create notification - persists to DB and emits via socket
 export const createNotification = async (userId, type, title, message, data = {}) => {
   try {
-    const notification = {
-      id: Date.now(),
-      userId,
-      type, // 'order', 'message', 'payment', 'system'
-      title,
-      message,
-      data,
-      read: false,
-      createdAt: new Date(),
-    };
+    // Save to database
+    const notification = await prisma.notification.create({
+      data: {
+        user_id: userId,
+        type: type.toUpperCase(), // ORDER, MESSAGE, PAYMENT, SYSTEM
+        title,
+        message,
+        data,
+        is_read: false,
+      },
+    });
 
-    // Emit real-time notification
+    // Emit real-time notification via socket
     emitNotificationToUser(userId, notification);
 
-    // You can store in database if needed (add Notification model to schema)
     return notification;
   } catch (error) {
     console.error('Error creating notification:', error);
@@ -28,8 +28,15 @@ export const createNotification = async (userId, type, title, message, data = {}
 
 // Notify farmer about new order
 export const notifyFarmerNewOrder = async (farmerId, order, buyerName) => {
+  // Resolve farmer_id to user_id since Notification references User
+  const farmer = await prisma.farmer.findUnique({
+    where: { farmer_id: farmerId },
+    select: { user_id: true },
+  });
+  if (!farmer) return;
+
   return createNotification(
-    farmerId,
+    farmer.user_id,
     'order',
     'New Order Received!',
     `${buyerName} placed an order for रू ${order.total_amount.toLocaleString()}`,
