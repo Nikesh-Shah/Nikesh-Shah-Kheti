@@ -21,6 +21,7 @@ import { useGetCartByUserIdQuery, useCreateCartMutation, useAddItemToCartMutatio
 import { useGetOrCreateChatMutation } from "@/store/api/chatApi";
 import { useGetWishlistQuery, useAddToWishlistMutation, useRemoveFromWishlistMutation } from "@/store/api/wishlistApi";
 import { useCreateOrderMutation } from "@/store/api/orderApi";
+import { useInitiateEsewaPaymentMutation, useCreatePaymentMutation } from "@/store/api/paymentApi";
 import { useMemo, useState } from "react";
 
 const ProductCard = ({ product, index }) => {
@@ -33,6 +34,8 @@ const ProductCard = ({ product, index }) => {
   const [addItemToCart, { isLoading: adding }] = useAddItemToCartMutation();
   const [getOrCreateChat, { isLoading: creatingChat }] = useGetOrCreateChatMutation();
   const [createOrder, { isLoading: isCreatingOrder }] = useCreateOrderMutation();
+  const [initiateEsewaPayment, { isLoading: isInitiatingEsewa }] = useInitiateEsewaPaymentMutation();
+  const [createPayment] = useCreatePaymentMutation();
   
   // Wishlist hooks
   const { data: wishlist = [] } = useGetWishlistQuery(userId, { skip: !userId });
@@ -233,7 +236,42 @@ const ProductCard = ({ product, index }) => {
         order_items: orderItems,
       };
 
-      await createOrder(orderData).unwrap();
+      const order = await createOrder(orderData).unwrap();
+
+      if (paymentMethod === 'esewa') {
+        // Initiate eSewa payment
+        const esewaResponse = await initiateEsewaPayment({ order_id: order.order_id }).unwrap();
+
+        // Build and submit eSewa form
+        const { esewaPaymentUrl, esewaFormData } = esewaResponse;
+        
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = esewaPaymentUrl;
+
+        // Spread into new object since RTK Query freezes responses
+        const formPayload = { ...esewaFormData };
+
+        Object.entries(formPayload).forEach(([key, value]) => {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = key;
+          input.value = value;
+          form.appendChild(input);
+        });
+
+        document.body.appendChild(form);
+        form.submit();
+        return;
+      }
+
+      // COD flow
+      await createPayment({
+        order_id: order.order_id,
+        payment_method: 'cod',
+        amount: total,
+        status: 'PENDING',
+      }).unwrap();
 
       setOrderPlaced(true);
       setTimeout(() => {
@@ -330,17 +368,28 @@ const ProductCard = ({ product, index }) => {
         {/* Rating */}
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-0.5">
-            {[1, 2, 3, 4, 5].map((star) => (
-              <Star
-                key={star}
-                className={`h-4 w-4 ${
-                  star <= Math.round(product.rating || 0)
-                    ? "text-yellow-400 stroke-2"
-                    : "text-gray-300 stroke-2"
-                }`}
-                fill="none"
-              />
-            ))}
+            {[1, 2, 3, 4, 5].map((star) => {
+              const rating = product.rating || 0;
+              const full = star <= Math.floor(rating);
+              const half = !full && star === Math.floor(rating) + 1 && rating % 1 >= 0.25;
+              if (half) {
+                return (
+                  <div key={star} className="relative h-4 w-4">
+                    <Star className="absolute h-4 w-4 text-gray-300 stroke-2" fill="none" />
+                    <div className="absolute overflow-hidden w-[50%]">
+                      <Star className="h-4 w-4 text-yellow-400 stroke-2" fill="none" />
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <Star
+                  key={star}
+                  className={`h-4 w-4 stroke-2 ${full ? "text-yellow-400" : "text-gray-300"}`}
+                  fill="none"
+                />
+              );
+            })}
           </div>
           <span className="text-sm font-medium text-muted-foreground">
             {product.rating > 0 ? `${product.rating} (${product.reviewCount || 0})` : "No reviews"}
@@ -512,29 +561,16 @@ const ProductCard = ({ product, index }) => {
                     </div>
                   </label>
                   <label 
-                    htmlFor="wallet-buy"
+                    htmlFor="esewa-buy"
                     className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                      paymentMethod === 'wallet' ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'
+                      paymentMethod === 'esewa' ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'
                     }`}
                   >
-                    <RadioGroupItem value="wallet" id="wallet-buy" />
+                    <RadioGroupItem value="esewa" id="esewa-buy" />
                     <Wallet className="h-5 w-5 text-muted-foreground" />
                     <div className="flex-1">
-                      <p className="text-sm font-medium">Digital Wallet</p>
-                      <p className="text-xs text-muted-foreground">eSewa, Khalti, IME Pay</p>
-                    </div>
-                  </label>
-                  <label 
-                    htmlFor="card-buy"
-                    className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                      paymentMethod === 'card' ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'
-                    }`}
-                  >
-                    <RadioGroupItem value="card" id="card-buy" />
-                    <CreditCard className="h-5 w-5 text-muted-foreground" />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">Credit/Debit Card</p>
-                      <p className="text-xs text-muted-foreground">Visa, Mastercard</p>
+                      <p className="text-sm font-medium">eSewa</p>
+                      <p className="text-xs text-muted-foreground">Pay with eSewa digital wallet</p>
                     </div>
                   </label>
                 </RadioGroup>
@@ -544,9 +580,14 @@ const ProductCard = ({ product, index }) => {
                 className="w-full" 
                 size="lg" 
                 onClick={handlePlaceOrder}
-                disabled={isCreatingOrder}
+                disabled={isCreatingOrder || isInitiatingEsewa}
               >
-                {isCreatingOrder ? "Placing Order..." : `Place Order - ₹${total.toFixed(2)}`}
+                {isCreatingOrder || isInitiatingEsewa 
+                  ? "Processing..." 
+                  : paymentMethod === 'esewa' 
+                    ? `Pay with eSewa - Rs.${total.toFixed(2)}`
+                    : `Place Order - Rs.${total.toFixed(2)}`
+                }
               </Button>
             </div>
           </>
