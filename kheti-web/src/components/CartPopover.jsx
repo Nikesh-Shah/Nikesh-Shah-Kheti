@@ -23,6 +23,7 @@ import { selectCurrentUser, setCredentials } from "@/store/slices/authSlice";
 import { useGetCartByUserIdQuery, useUpdateCartItemMutation, useRemoveCartItemMutation, useClearCartMutation } from "@/store/api/cartApi";
 import { useUpdateProfileMutation } from "@/store/api/authApi";
 import { useCreateOrderMutation } from "@/store/api/orderApi";
+import { useInitiateEsewaPaymentMutation, useCreatePaymentMutation } from "@/store/api/paymentApi";
 import { toast } from "sonner";
 
 
@@ -36,6 +37,8 @@ const CartPopover = () => {
   const [removeCartItem, { isLoading: removing }] = useRemoveCartItemMutation();
   const [updateProfile, { isLoading: isUpdatingProfile }] = useUpdateProfileMutation();
   const [createOrder, { isLoading: isCreatingOrder }] = useCreateOrderMutation();
+  const [initiateEsewaPayment, { isLoading: isInitiatingEsewa }] = useInitiateEsewaPaymentMutation();
+  const [createPayment] = useCreatePaymentMutation();
   const [clearCart] = useClearCartMutation();
   const items = cart?.cart_items || [];
   const cartItemsCount = items.reduce((sum, item) => sum + (item.quantity || 0), 0);
@@ -155,6 +158,46 @@ const CartPopover = () => {
       };
 
       const order = await createOrder(orderData).unwrap();
+
+      if (paymentMethod === 'esewa') {
+        // Initiate eSewa payment
+        const esewaResponse = await initiateEsewaPayment({ order_id: order.order_id }).unwrap();
+        
+        // Clear cart before redirect
+        if (cart?.cart_id) {
+          await clearCart(cart.cart_id).unwrap();
+        }
+
+        // Build and submit eSewa form
+        const { esewaPaymentUrl, esewaFormData } = esewaResponse;
+        
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = esewaPaymentUrl;
+
+        // Spread into new object since RTK Query freezes responses
+        const formPayload = { ...esewaFormData };
+
+        Object.entries(formPayload).forEach(([key, value]) => {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = key;
+          input.value = value;
+          form.appendChild(input);
+        });
+
+        document.body.appendChild(form);
+        form.submit();
+        return;
+      }
+
+      // COD flow
+      await createPayment({
+        order_id: order.order_id,
+        payment_method: 'cod',
+        amount: total,
+        status: 'PENDING',
+      }).unwrap();
 
       if (cart?.cart_id) {
         await clearCart(cart.cart_id).unwrap();
@@ -388,29 +431,16 @@ const CartPopover = () => {
                     </div>
                   </label>
                   <label 
-                    htmlFor="wallet"
+                    htmlFor="esewa"
                     className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                      paymentMethod === 'wallet' ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'
+                      paymentMethod === 'esewa' ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'
                     }`}
                   >
-                    <RadioGroupItem value="wallet" id="wallet" />
+                    <RadioGroupItem value="esewa" id="esewa" />
                     <Wallet className="h-5 w-5 text-muted-foreground" />
                     <div className="flex-1">
-                      <p className="text-sm font-medium">Digital Wallet</p>
-                      <p className="text-xs text-muted-foreground">eSewa, Khalti, IME Pay</p>
-                    </div>
-                  </label>
-                  <label 
-                    htmlFor="card"
-                    className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                      paymentMethod === 'card' ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'
-                    }`}
-                  >
-                    <RadioGroupItem value="card" id="card" />
-                    <CreditCard className="h-5 w-5 text-muted-foreground" />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">Credit/Debit Card</p>
-                      <p className="text-xs text-muted-foreground">Visa, Mastercard</p>
+                      <p className="text-sm font-medium">eSewa</p>
+                      <p className="text-xs text-muted-foreground">Pay with eSewa digital wallet</p>
                     </div>
                   </label>
                 </RadioGroup>
@@ -420,9 +450,14 @@ const CartPopover = () => {
                 className="w-full" 
                 size="lg" 
                 onClick={handlePlaceOrder}
-                disabled={isCreatingOrder}
+                disabled={isCreatingOrder || isInitiatingEsewa}
               >
-                {isCreatingOrder ? "Placing Order..." : `Place Order - ₹${total.toFixed(2)}`}
+                {isCreatingOrder || isInitiatingEsewa 
+                  ? "Processing..." 
+                  : paymentMethod === 'esewa' 
+                    ? `Pay with eSewa - Rs.${total.toFixed(2)}`
+                    : `Place Order - Rs.${total.toFixed(2)}`
+                }
               </Button>
             </div>
           </>
