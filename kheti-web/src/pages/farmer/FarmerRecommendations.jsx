@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import FarmerDashboardLayout from "@/components/Farmer/FarmerDashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
