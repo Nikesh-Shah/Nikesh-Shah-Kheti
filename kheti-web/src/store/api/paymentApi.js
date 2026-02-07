@@ -8,7 +8,7 @@ export const paymentApi = createApi({
   endpoints: (builder) => ({
     createPayment: builder.mutation({
       query: (payment) => ({
-        url: '/payment',
+        url: '/payments',
         method: 'POST',
         body: payment,
       }),
@@ -16,23 +16,23 @@ export const paymentApi = createApi({
     }),
 
     getAllPayments: builder.query({
-      query: () => '/payment',
+      query: () => '/payments',
       providesTags: ['Payment'],
     }),
 
     getPaymentById: builder.query({
-      query: (id) => `/payment/${id}`,
+      query: (id) => `/payments/${id}`,
       providesTags: (result, error, id) => [{ type: 'Payment', id }],
     }),
 
     getPaymentByOrderId: builder.query({
-      query: (orderId) => `/payment/order/${orderId}`,
+      query: (orderId) => `/payments/order/${orderId}`,
       providesTags: (result, error, orderId) => [{ type: 'Payment', id: `order-${orderId}` }],
     }),
 
     updatePayment: builder.mutation({
       query: ({ id, ...data }) => ({
-        url: `/payment/${id}`,
+        url: `/payments/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -41,10 +41,24 @@ export const paymentApi = createApi({
 
     deletePayment: builder.mutation({
       query: (id) => ({
-        url: `/payment/${id}`,
+        url: `/payments/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['Payment'],
+    }),
+
+    // eSewa: Initiate payment
+    initiateEsewaPayment: builder.mutation({
+      query: (data) => ({
+        url: '/payments/esewa/initiate',
+        method: 'POST',
+        body: data,
+      }),
+    }),
+
+    // eSewa: Check payment status
+    checkEsewaStatus: builder.query({
+      query: (transactionUuid) => `/payments/esewa/status/${transactionUuid}`,
     }),
   }),
 });
@@ -59,4 +73,6 @@ export const {
   useLazyGetPaymentByOrderIdQuery,
   useUpdatePaymentMutation,
   useDeletePaymentMutation,
+  useInitiateEsewaPaymentMutation,
+  useCheckEsewaStatusQuery,
 } = paymentApi;
