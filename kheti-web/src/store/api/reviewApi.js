@@ -1,5 +1,6 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "./baseApi";
+import { productApi } from "./productApi";
 
 const reviewApi = createApi({
   reducerPath: "reviewApi",
@@ -14,6 +15,10 @@ const reviewApi = createApi({
         body: { user_id: userId, product_id: productId, order_id: orderId, rating, comment },
       }),
       invalidatesTags: ["Review"],
+      onQueryStarted: async (arg, { dispatch, queryFulfilled }) => {
+        await queryFulfilled;
+        dispatch(productApi.util.invalidateTags(["Product"]));
+      },
     }),
 
     // Get all reviews
@@ -25,13 +30,13 @@ const reviewApi = createApi({
     // Get reviews by product ID
     getReviewsByProductId: builder.query({
       query: (productId) => `/reviews/product/${productId}`,
-      providesTags: (result, error, productId) => [{ type: "Review", id: `product-${productId}` }],
+      providesTags: (result, error, productId) => [{ type: "Review", id: `product-${productId}` }, "Review"],
     }),
 
     // Get reviews by user ID
     getReviewsByUserId: builder.query({
       query: (userId) => `/reviews/user/${userId}`,
-      providesTags: (result, error, userId) => [{ type: "Review", id: `user-${userId}` }],
+      providesTags: (result, error, userId) => [{ type: "Review", id: `user-${userId}` }, "Review"],
     }),
 
     // Update review
@@ -41,10 +46,11 @@ const reviewApi = createApi({
         method: "PUT",
         body: { rating, comment },
       }),
-      invalidatesTags: (result, error, { reviewId }) => [
-        { type: "Review", id: reviewId },
-        "Review",
-      ],
+      invalidatesTags: ["Review"],
+      onQueryStarted: async (arg, { dispatch, queryFulfilled }) => {
+        await queryFulfilled;
+        dispatch(productApi.util.invalidateTags(["Product"]));
+      },
     }),
 
     // Delete review
@@ -54,6 +60,10 @@ const reviewApi = createApi({
         method: "DELETE",
       }),
       invalidatesTags: ["Review"],
+      onQueryStarted: async (arg, { dispatch, queryFulfilled }) => {
+        await queryFulfilled;
+        dispatch(productApi.util.invalidateTags(["Product"]));
+      },
     }),
   }),
 });
