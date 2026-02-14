@@ -1,10 +1,5 @@
 import prisma from '../config/prismaClient.js';
 
-/**
- * Logging Service
- * Centralized service for logging system activities, transactions, and user actions
- */
-
 // Log Categories
 export const LogActions = {
   // Authentication
