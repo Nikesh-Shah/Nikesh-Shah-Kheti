@@ -8,7 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import locationData from "@/Data/nepal_location.json";
 import { 
   User, 
   Mail, 
@@ -29,6 +31,8 @@ const FarmerProfile = () => {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
   const [isEditing, setIsEditing] = useState(false);
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
   const [editData, setEditData] = useState({
     firstName: "",
     lastName: "",
@@ -37,6 +41,12 @@ const FarmerProfile = () => {
     district: "",
     municipality: "",
   });
+  
+  // Location dropdown states
+  const [selectedProvince, setSelectedProvince] = useState(null);
+  const [selectedDistrict, setSelectedDistrict] = useState(null);
+  const [filteredDistricts, setFilteredDistricts] = useState([]);
+  const [filteredMunicipalities, setFilteredMunicipalities] = useState([]);
 
   // Fetch farmer data & update mutation
   const { data: farmerData, isLoading } = useGetFarmerByUserIdQuery(user?.id, {
@@ -72,15 +82,68 @@ const FarmerProfile = () => {
         district: profileData.district,
         municipality: profileData.municipality,
       });
+      
+      // Initialize location dropdowns
+      const province = locationData.provinceList.find(p => p.name === profileData.province);
+      if (province) {
+        setSelectedProvince(province);
+        setFilteredDistricts(province.districtList);
+        
+        const district = province.districtList.find(d => d.name === profileData.district);
+        if (district) {
+          setSelectedDistrict(district);
+          setFilteredMunicipalities(district.municipalityList);
+        }
+      }
     }
   }, [profileData]);
 
   const handleInputChange = (field, value) => {
     setEditData(prev => ({ ...prev, [field]: value }));
   };
+  
+  const handleProvinceChange = (provinceName) => {
+    const province = locationData.provinceList.find(p => p.name === provinceName);
+    setSelectedProvince(province);
+    setFilteredDistricts(province?.districtList || []);
+    setFilteredMunicipalities([]);
+    setSelectedDistrict(null);
+    setEditData(prev => ({ ...prev, province: provinceName, district: "", municipality: "" }));
+  };
+  
+  const handleDistrictChange = (districtName) => {
+    const district = filteredDistricts.find(d => d.name === districtName);
+    setSelectedDistrict(district);
+    setFilteredMunicipalities(district?.municipalityList || []);
+    setEditData(prev => ({ ...prev, district: districtName, municipality: "" }));
+  };
+  
+  const handleMunicipalityChange = (municipalityName) => {
+    setEditData(prev => ({ ...prev, municipality: municipalityName }));
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error("File too large", {
+          description: "Please select an image smaller than 5MB.",
+        });
+        return;
+      }
+      setImageFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   const handleSave = async () => {
-    if (!user?.farmer?.id) {
+    const farmerId = user?.farmer?.farmer_id || farmerData?.farmer_id;
+    
+    if (!farmerId) {
       toast.error("Error", {
         description: "Farmer profile not found.",
       });
@@ -88,14 +151,21 @@ const FarmerProfile = () => {
     }
 
     try {
+      const formData = new FormData();
+      formData.append('first_name', editData.firstName);
+      formData.append('last_name', editData.lastName);
+      formData.append('phone', editData.phone);
+      formData.append('province', editData.province);
+      formData.append('district', editData.district);
+      formData.append('municipality', editData.municipality);
+      
+      if (imageFile) {
+        formData.append('profile_image', imageFile);
+      }
+
       const result = await updateFarmer({
-        farmerId: user.farmer.id,
-        first_name: editData.firstName,
-        last_name: editData.lastName,
-        phone: editData.phone,
-        province: editData.province,
-        district: editData.district,
-        municipality: editData.municipality,
+        farmerId: farmerId,
+        formData,
       }).unwrap();
 
       // Update local auth state with new farmer data
@@ -110,12 +180,15 @@ const FarmerProfile = () => {
             province: editData.province,
             district: editData.district,
             municipality: editData.municipality,
+            profile_image: result.data?.profile_image || user.farmer.profile_image,
           }
         },
         token: localStorage.getItem("token"),
       }));
 
       setIsEditing(false);
+      setImageFile(null);
+      setImagePreview(null);
       toast.success("Profile Updated", {
         description: "Your profile has been updated successfully.",
       });
@@ -135,6 +208,22 @@ const FarmerProfile = () => {
       district: profileData.district,
       municipality: profileData.municipality,
     });
+    
+    // Reset location dropdowns
+    const province = locationData.provinceList.find(p => p.name === profileData.province);
+    if (province) {
+      setSelectedProvince(province);
+      setFilteredDistricts(province.districtList);
+      
+      const district = province.districtList.find(d => d.name === profileData.district);
+      if (district) {
+        setSelectedDistrict(district);
+        setFilteredMunicipalities(district.municipalityList);
+      }
+    }
+    
+    setImageFile(null);
+    setImagePreview(null);
     setIsEditing(false);
   };
 
@@ -214,15 +303,28 @@ const FarmerProfile = () => {
               <div className="flex flex-col items-center text-center">
                 <div className="relative">
                   <Avatar className="h-24 w-24">
-                    <AvatarImage src={profileData.profileImage} />
+                    <AvatarImage src={imagePreview || profileData.profileImage} />
                     <AvatarFallback className="bg-primary/10 text-primary text-2xl font-semibold">
                       {profileData.firstName?.charAt(0) || 'F'}{profileData.lastName?.charAt(0) || 'N'}
                     </AvatarFallback>
                   </Avatar>
                   {isEditing && (
-                    <button className="absolute bottom-0 right-0 h-8 w-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md hover:bg-primary/90 transition-colors">
-                      <Camera className="h-4 w-4" />
-                    </button>
+                    <>
+                      <input
+                        type="file"
+                        id="profile-image-input"
+                        accept="image/*"
+                        onChange={handleImageChange}
+                        className="hidden"
+                      />
+                      <button 
+                        type="button"
+                        onClick={() => document.getElementById('profile-image-input')?.click()}
+                        className="absolute bottom-0 right-0 h-8 w-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md hover:bg-primary/90 transition-colors"
+                      >
+                        <Camera className="h-4 w-4" />
+                      </button>
+                    </>
                   )}
                 </div>
                 <h2 className="mt-4 text-xl font-semibold text-foreground">
@@ -327,65 +429,90 @@ const FarmerProfile = () => {
                 <div className="grid gap-4 sm:grid-cols-3">
                   <div className="space-y-2">
                     <Label htmlFor="province">Province</Label>
-                    <div className="relative">
-                      <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="province"
-                        value={isEditing ? editData.province : profileData.province}
-                        onChange={(e) => handleInputChange("province", e.target.value)}
-                        disabled={!isEditing || isUpdating}
-                        className="pl-10"
-                        placeholder="Province"
-                      />
-                    </div>
+                    {isEditing ? (
+                      <Select
+                        value={editData.province}
+                        onValueChange={handleProvinceChange}
+                        disabled={isUpdating}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select Province" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {locationData.provinceList.map((province) => (
+                            <SelectItem key={province.id} value={province.name}>
+                              {province.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <div className="relative">
+                        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                          value={profileData.province}
+                          disabled
+                          className="pl-10"
+                        />
+                      </div>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="district">District</Label>
-                    <Input
-                      id="district"
-                      value={isEditing ? editData.district : profileData.district}
-                      onChange={(e) => handleInputChange("district", e.target.value)}
-                      disabled={!isEditing || isUpdating}
-                      placeholder="District"
-                    />
+                    {isEditing ? (
+                      <Select
+                        value={editData.district}
+                        onValueChange={handleDistrictChange}
+                        disabled={!editData.province || isUpdating}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select District" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {filteredDistricts.map((district) => (
+                            <SelectItem key={district.id} value={district.name}>
+                              {district.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        value={profileData.district}
+                        disabled
+                      />
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="municipality">Municipality</Label>
-                    <Input
-                      id="municipality"
-                      value={isEditing ? editData.municipality : profileData.municipality}
-                      onChange={(e) => handleInputChange("municipality", e.target.value)}
-                      disabled={!isEditing || isUpdating}
-                      placeholder="Municipality"
-                    />
+                    {isEditing ? (
+                      <Select
+                        value={editData.municipality}
+                        onValueChange={handleMunicipalityChange}
+                        disabled={!editData.district || isUpdating}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select Municipality" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {filteredMunicipalities.map((municipality) => (
+                            <SelectItem key={municipality.id} value={municipality.name}>
+                              {municipality.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        value={profileData.municipality}
+                        disabled
+                      />
+                    )}
                   </div>
                 </div>
               </div>
 
-              <Separator />
 
-              {/* Account Info */}
-              <div className="space-y-4">
-                <h3 className="text-sm font-medium text-foreground">Account Information</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>Role</Label>
-                    <Input
-                      value="Farmer"
-                      disabled={true}
-                      className="bg-muted"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Farmer ID</Label>
-                    <Input
-                      value={user?.farmer?.farmer_id || 'N/A'}
-                      disabled={true}
-                      className="bg-muted"
-                    />
-                  </div>
-                </div>
-              </div>
             </CardContent>
           </Card>
         </div>
