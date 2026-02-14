@@ -1,6 +1,7 @@
 import prisma from '../config/prismaClient.js';
 import { initiateEsewaPayment, verifyEsewaPayment, checkTransactionStatus } from '../services/esewaService.js';
 import { notifyPaymentStatus } from '../services/notificationService.js';
+import { logTransaction, LogActions, getRequestMetadata } from '../services/loggingService.js';
 
 export const createPayment = async (req, res) => {
   try {
@@ -133,6 +134,11 @@ export const initiateEsewa = async (req, res) => {
       });
     }
 
+    // Log payment initiation
+    const { ipAddress } = getRequestMetadata(req);
+    await logTransaction(null, LogActions.PAYMENT_INITIATED, 'Payment', payment.payment_id, 
+      `Initiated eSewa payment for order #${order_id}`, ipAddress);
+
     res.status(200).json({
       payment,
       esewaPaymentUrl: esewaData.paymentUrl,
@@ -188,6 +194,10 @@ export const verifyEsewa = async (req, res) => {
         await notifyPaymentStatus(payment.order.user_id, payment, 'COMPLETED');
       }
 
+      // Log successful payment
+      await logTransaction(payment.order?.user_id, LogActions.PAYMENT_SUCCESS, 'Payment', payment.payment_id, 
+        `Payment completed for order #${payment.order_id} - रू${total_amount}`);
+
       const FRONTEND_URL = process.env.FRONTEND_URL ;
       return res.redirect(`${FRONTEND_URL}/payment/esewa/success?order_id=${payment.order_id}`);
     } else {
@@ -200,6 +210,10 @@ export const verifyEsewa = async (req, res) => {
         where: { order_id: payment.order_id },
         data: { status: 'CANCELLED' },
       });
+
+      // Log failed payment
+      await logTransaction(payment.order?.user_id, LogActions.PAYMENT_FAILED, 'Payment', payment.payment_id, 
+        `Payment failed for order #${payment.order_id}`);
 
       const FRONTEND_URL = process.env.FRONTEND_URL ;
       return res.redirect(`${FRONTEND_URL}/payment/esewa/failure?order_id=${payment.order_id}`);
