@@ -37,6 +37,8 @@ import { useGetAllProductsQuery } from "@/store/api/productApi";
 import { useGetAllOrdersQuery } from "@/store/api/orderApi";
 import { useGetAllDevicesQuery } from "@/store/api/deviceApi";
 import { useGetAllCategoriesQuery } from "@/store/api/categoryApi";
+import { useGetAllFarmsQuery } from "@/store/api/farmApi";
+import { useGetAllSensorReadingsQuery } from "@/store/api/sensorReadingApi";
 
 const AdminDashboard = () => {
   // API hooks
@@ -45,21 +47,24 @@ const AdminDashboard = () => {
   const { data: ordersData, isLoading: ordersLoading } = useGetAllOrdersQuery();
   const { data: devicesData, isLoading: devicesLoading } = useGetAllDevicesQuery();
   const { data: categoriesData } = useGetAllCategoriesQuery();
+  const { data: farmsData, isLoading: farmsLoading } = useGetAllFarmsQuery();
+  const { data: sensorReadingsData } = useGetAllSensorReadingsQuery();
 
-  const users = useMemo(() => usersData?.data || [], [usersData]);
-  const products = useMemo(() => productsData?.data || [], [productsData]);
-  const orders = useMemo(() => ordersData?.data || [], [ordersData]);
-  const devices = useMemo(() => devicesData?.data || [], [devicesData]);
+  const users = useMemo(() => usersData || [], [usersData]);
+  const products = useMemo(() => productsData || [], [productsData]);
+  const orders = useMemo(() => ordersData || [], [ordersData]);
+  const devices = useMemo(() => devicesData || [], [devicesData]);
   const categories = useMemo(() => categoriesData?.data || [], [categoriesData]);
+  const farms = useMemo(() => farmsData || [], [farmsData]);
+  const sensorReadings = useMemo(() => sensorReadingsData?.data || [], [sensorReadingsData]);
 
   // Calculate stats
   const farmers = useMemo(() => users.filter(u => u.role === 'FARMER'), [users]);
   const buyers = useMemo(() => users.filter(u => u.role === 'BUYER'), [users]);
   const activeFarms = useMemo(() => {
-    // Count unique farms from farmers with products
-    const farmersWithProducts = new Set(products.map(p => p.farmerId));
-    return farmersWithProducts.size;
-  }, [products]);
+    // Count farms with current crop or recent activity
+    return farms.filter(f => f.current_crop || f.updated_at).length;
+  }, [farms]);
 
   const stats = useMemo(() => [
     { 
@@ -104,6 +109,17 @@ const AdminDashboard = () => {
       ? totalRevenue / completedOrders.length 
       : 0;
 
+    // Format revenue based on amount
+    const formatRevenue = (amount) => {
+      if (amount >= 100000) {
+        return `रू ${(amount / 100000).toFixed(1)}L`;
+      } else if (amount >= 1000) {
+        return `रू ${(amount / 1000).toFixed(1)}K`;
+      } else {
+        return `रू ${amount.toLocaleString('en-IN')}`;
+      }
+    };
+
     return [
       { 
         label: "Total Products", 
@@ -117,7 +133,7 @@ const AdminDashboard = () => {
       },
       { 
         label: "Total Revenue", 
-        value: `रू ${(totalRevenue / 100000).toFixed(1)}L`, 
+        value: formatRevenue(totalRevenue), 
         change: `${completedOrders.length} completed` 
       },
       { 
@@ -134,7 +150,7 @@ const AdminDashboard = () => {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     
     users.forEach(user => {
-      const date = new Date(user.createdAt);
+      const date = new Date(user.created_at);
       const monthKey = months[date.getMonth()];
       
       if (!monthlyData[monthKey]) {
@@ -205,19 +221,24 @@ const AdminDashboard = () => {
   // Recent users
   const recentUsers = useMemo(() => {
     return [...users]
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
       .slice(0, 4)
       .map(user => {
-        const timeDiff = Math.floor((Date.now() - new Date(user.createdAt)) / 3600000); // hours
+        const timeDiff = Math.floor((Date.now() - new Date(user.created_at)) / 3600000); // hours
         const timeAgo = timeDiff < 24 
           ? `${timeDiff} hours ago` 
           : `${Math.floor(timeDiff / 24)} days ago`;
 
+        const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unknown User';
+        const userLocation = user.role === 'FARMER' 
+          ? (user.municipality || user.district || user.province || 'N/A')
+          : (user.city || user.address || 'N/A');
+
         return {
-          id: user.id,
-          name: user.name,
+          id: user.user_id,
+          name: userName,
           type: user.role === 'FARMER' ? 'Farmer' : user.role === 'BUYER' ? 'Buyer' : 'Admin',
-          location: user.address || 'N/A',
+          location: userLocation,
           status: "active",
           joined: timeAgo,
         };
@@ -228,14 +249,17 @@ const AdminDashboard = () => {
   const pendingListings = useMemo(() => {
     return products
       .filter(p => p.quantity > 0)
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .sort((a, b) => new Date(b.created_at || b.createdAt) - new Date(a.created_at || a.createdAt))
       .slice(0, 3)
       .map(product => {
         const farmer = users.find(u => u.user_id === product.farmer_id);
+        const farmerName = farmer 
+          ? `${farmer.first_name || ''} ${farmer.last_name || ''}`.trim() 
+          : 'Unknown';
         return {
           id: product.product_id,
           product: product.name,
-          farmer: farmer?.name || 'Unknown',
+          farmer: farmerName,
           price: `रू${product.price}/${product.unit}`,
           quantity: `${product.quantity} ${product.unit}`,
         };
@@ -246,17 +270,24 @@ const AdminDashboard = () => {
   const systemAlerts = useMemo(() => {
     const alerts = [];
     
-    // Check for offline devices (no recent readings)
-    const offlineDevices = devices.filter(d => {
-      // Device considered offline if no status info
-      return !d.isActive;
-    });
+    // Check for offline devices (no recent readings in last 24 hours)
+    const now = Date.now();
+    const oneDayAgo = now - (24 * 60 * 60 * 1000);
+    const devicesWithRecentReadings = new Set(
+      sensorReadings
+        .filter(r => new Date(r.timestamp || r.createdAt).getTime() > oneDayAgo)
+        .map(r => r.device_id)
+    );
+    
+    const offlineDevices = devices.filter(d => 
+      !devicesWithRecentReadings.has(d.device_id) && d.status !== 'ONLINE'
+    );
     
     if (offlineDevices.length > 0) {
       alerts.push({
         type: "warning",
         message: `${offlineDevices.length} IoT devices may be offline`,
-        time: "Recent",
+        time: "Last 24h",
       });
     }
 
@@ -270,6 +301,18 @@ const AdminDashboard = () => {
       });
     }
 
+    // Check sensor readings activity
+    const recentReadings = sensorReadings.filter(r => 
+      new Date(r.timestamp || r.createdAt).getTime() > oneDayAgo
+    );
+    if (recentReadings.length > 0) {
+      alerts.push({
+        type: "success",
+        message: `${recentReadings.length} sensor readings collected today`,
+        time: "Live",
+      });
+    }
+
     // System operational
     alerts.push({
       type: "success",
@@ -278,9 +321,9 @@ const AdminDashboard = () => {
     });
 
     return alerts;
-  }, [devices, products]);
+  }, [devices, products, sensorReadings]);
 
-  const isLoading = usersLoading || productsLoading || ordersLoading || devicesLoading;
+  const isLoading = usersLoading || productsLoading || ordersLoading || devicesLoading || farmsLoading;
 
   if (isLoading) {
     return (
