@@ -1,4 +1,5 @@
 import prisma from '../config/prismaClient.js';
+import { logCRUD, LogActions, getRequestMetadata } from '../services/loggingService.js';
 
 // Get all users (Admin only)
 export const getAllUsers = async (req, res) => {
@@ -122,6 +123,10 @@ export const updateUser = async (req, res) => {
       },
     });
 
+    // Log user update
+    const { ipAddress } = getRequestMetadata(req);
+    await logCRUD(req.userId, LogActions.USER_UPDATE, 'User', user.user_id, `Updated user: ${user.email}`);
+
     res.status(200).json({
       success: true,
       message: 'User updated successfully',
@@ -142,9 +147,14 @@ export const deleteUser = async (req, res) => {
   try {
     const { id } = req.params;
 
+    const user = await prisma.user.findUnique({ where: { user_id: Number(id) } });
     await prisma.user.delete({
       where: { user_id: Number(id) },
     });
+
+    // Log user deletion
+    const { ipAddress } = getRequestMetadata(req);
+    await logCRUD(req.userId, LogActions.USER_DELETE, 'User', Number(id), `Deleted user: ${user?.email || 'Unknown'}`);
 
     res.status(200).json({
       success: true,
@@ -170,5 +180,64 @@ export const getFarmerByUserId = async (req, res) => {
     res.json(farmer);
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
+  }
+};
+
+// Update farmer profile
+export const updateFarmer = async (req, res) => {
+  try {
+    const { farmerId } = req.params;
+    const { first_name, last_name, phone, province, district, municipality, profile_image } = req.body;
+
+    // Check if farmer exists
+    const existingFarmer = await prisma.farmer.findUnique({
+      where: { farmer_id: Number(farmerId) },
+    });
+
+    if (!existingFarmer) {
+      return res.status(404).json({
+        success: false,
+        message: 'Farmer not found',
+      });
+    }
+
+    // Update farmer profile
+    const updatedFarmer = await prisma.farmer.update({
+      where: { farmer_id: Number(farmerId) },
+      data: {
+        first_name,
+        last_name,
+        phone,
+        province,
+        district,
+        municipality,
+        ...(profile_image && { profile_image }),
+      },
+    });
+
+    // Log farmer profile update
+    const { ipAddress, userAgent } = getRequestMetadata(req);
+    await logCRUD(
+      req.userId,
+      LogActions.PROFILE_UPDATE,
+      'Farmer',
+      updatedFarmer.farmer_id,
+      `Updated farmer profile: ${first_name} ${last_name}`,
+      ipAddress,
+      userAgent
+    );
+
+    res.status(200).json({
+      success: true,
+      message: 'Farmer profile updated successfully',
+      data: updatedFarmer,
+    });
+  } catch (error) {
+    console.error('Error updating farmer:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to update farmer profile',
+      error: error.message,
+    });
   }
 };
