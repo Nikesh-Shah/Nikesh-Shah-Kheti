@@ -10,7 +10,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import AdminDashboardLayout from "@/components/Admin/AdminDashboardLayout";
 import { useGetAllOrdersQuery } from "@/store/api/orderApi";
 import { useGetAllUsersQuery } from "@/store/api/userApi";
-import { useGetAllProductsQuery } from "@/store/api/productApi";
 
 const AdminEarnings = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -19,13 +18,11 @@ const AdminEarnings = () => {
   // API Hooks
   const { data: ordersData, isLoading: ordersLoading } = useGetAllOrdersQuery();
   const { data: usersData, isLoading: usersLoading } = useGetAllUsersQuery();
-  const { data: productsData, isLoading: productsLoading } = useGetAllProductsQuery();
 
-  const orders = ordersData?.data || [];
-  const users = usersData?.data || [];
-  const products = productsData?.data || [];
+  const orders = useMemo(() => ordersData || [], [ordersData]);
+  const users = useMemo(() => usersData || [], [usersData]);
 
-  const isLoading = ordersLoading || usersLoading || productsLoading;
+  const isLoading = ordersLoading || usersLoading;
 
   // Filter orders by time period
   const filteredOrders = useMemo(() => {
@@ -50,24 +47,30 @@ const AdminEarnings = () => {
     }
 
     return orders.filter(order => {
-      const orderDate = new Date(order.createdAt);
+      const orderDate = new Date(order.created_at);
       return orderDate >= startDate;
     });
   }, [orders, timePeriod]);
 
   // Calculate stats
   const stats = useMemo(() => {
-    const completedOrders = filteredOrders.filter(o => o.status === 'COMPLETED');
+    const completedOrders = filteredOrders.filter(o => o.status === 'COMPLETED' || o.status === 'DELIVERED');
     
-    const totalPlatformRevenue = completedOrders.reduce((sum, order) => sum + (order.totalAmount || 0), 0);
+    const totalPlatformRevenue = completedOrders.reduce((sum, order) => sum + (order.total_amount || 0), 0);
     const commissionRate = 0.05; // 5%
     const totalCommission = totalPlatformRevenue * commissionRate;
     
-    // Pending payouts (orders that are completed but not yet paid out)
-    const pendingOrders = filteredOrders.filter(o => o.status === 'COMPLETED' && !o.isPaidOut);
-    const totalPendingPayouts = pendingOrders.reduce((sum, order) => sum + (order.totalAmount || 0), 0);
+    // All completed orders are pending payouts (simplified - no isPaidOut field)
+    const totalPendingPayouts = completedOrders.reduce((sum, order) => sum + (order.total_amount || 0), 0);
     
-    const activeSellers = new Set(completedOrders.map(o => o.product?.farmerId).filter(Boolean)).size;
+    // Count unique farmers from order items
+    const farmerIds = new Set();
+    completedOrders.forEach(order => {
+      order.order_items?.forEach(item => {
+        if (item.farmer_id) farmerIds.add(item.farmer_id);
+      });
+    });
+    const activeSellers = farmerIds.size;
 
     return {
       totalPlatformRevenue,
@@ -82,35 +85,40 @@ const AdminEarnings = () => {
     const farmerMap = new Map();
 
     filteredOrders.forEach(order => {
-      if (!order.product) return;
+      if (!order.order_items) return;
       
-      const farmerId = order.product.farmerId;
-      if (!farmerId) return;
+      // Process each order item
+      order.order_items.forEach(item => {
+        const farmerId = item.farmer_id;
+        if (!farmerId) return;
 
-      const farmer = users.find(u => u.id === farmerId);
-      if (!farmer) return;
+        const farmer = item.farmer || users.find(u => u.user_id === farmerId);
+        if (!farmer) return;
 
-      if (!farmerMap.has(farmerId)) {
-        farmerMap.set(farmerId, {
-          id: farmerId,
-          name: farmer.name || 'Unknown',
-          totalSales: 0,
-          commission: 0,
-          pending: 0,
-          status: 'active',
-        });
-      }
-
-      const farmerData = farmerMap.get(farmerId);
-      const orderAmount = order.totalAmount || 0;
-      farmerData.totalSales += orderAmount;
-      
-      if (order.status === 'COMPLETED') {
-        farmerData.commission += orderAmount * 0.05;
-        if (!order.isPaidOut) {
-          farmerData.pending += orderAmount;
+        if (!farmerMap.has(farmerId)) {
+          const farmerName = farmer.first_name && farmer.last_name
+            ? `${farmer.first_name} ${farmer.last_name}`.trim()
+            : farmer.email || 'Unknown';
+          
+          farmerMap.set(farmerId, {
+            id: farmerId,
+            name: farmerName,
+            totalSales: 0,
+            commission: 0,
+            pending: 0,
+            status: 'active',
+          });
         }
-      }
+
+        const farmerData = farmerMap.get(farmerId);
+        const itemAmount = (item.quantity || 0) * (item.price || 0);
+        farmerData.totalSales += itemAmount;
+        
+        if (order.status === 'COMPLETED' || order.status === 'DELIVERED') {
+          farmerData.commission += itemAmount * 0.05;
+          farmerData.pending += itemAmount;
+        }
+      });
     });
 
     return Array.from(farmerMap.values()).sort((a, b) => b.totalSales - a.totalSales);
@@ -130,22 +138,32 @@ const AdminEarnings = () => {
   const recentTransactions = useMemo(() => {
     return filteredOrders
       .slice()
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       .slice(0, 10)
       .map(order => {
-        const farmer = users.find(u => u.id === order.product?.farmerId);
-        const buyer = users.find(u => u.id === order.buyerId);
-        const amount = order.totalAmount || 0;
-        const commission = order.status === 'COMPLETED' ? amount * 0.05 : 0;
+        // Get first farmer from order items
+        const firstItem = order.order_items?.[0];
+        const farmer = firstItem?.farmer || users.find(u => u.user_id === firstItem?.farmer_id);
+        const farmerName = farmer
+          ? `${farmer.first_name || ''} ${farmer.last_name || ''}`.trim() || farmer.email || 'Unknown'
+          : 'Unknown';
+        
+        const buyer = users.find(u => u.user_id === order.user_id);
+        const buyerName = buyer
+          ? `${buyer.first_name || ''} ${buyer.last_name || ''}`.trim() || buyer.email || '-'
+          : '-';
+        
+        const amount = order.total_amount || 0;
+        const commission = (order.status === 'COMPLETED' || order.status === 'DELIVERED') ? amount * 0.05 : 0;
 
         return {
-          id: order.id,
-          type: order.status === 'COMPLETED' && order.isPaidOut ? 'Payout' : 'Sale',
-          farmer: farmer?.name || 'Unknown',
-          buyer: buyer?.name || '-',
+          id: order.order_id,
+          type: 'Sale',
+          farmer: farmerName,
+          buyer: buyerName,
           amount,
           commission,
-          date: new Date(order.createdAt).toLocaleDateString('en-US'),
+          date: new Date(order.created_at).toLocaleDateString('en-US'),
           status: order.status,
         };
       });
