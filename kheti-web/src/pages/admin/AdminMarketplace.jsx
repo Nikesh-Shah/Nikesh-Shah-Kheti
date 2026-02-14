@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/exhaustive-deps */
 import AdminDashboardLayout from "@/components/Admin/AdminDashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,6 +72,9 @@ export default function AdminMarketplace() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [productToDelete, setProductToDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [listingsPage, setListingsPage] = useState(1);
+  const [ordersPage, setOrdersPage] = useState(1);
+  const itemsPerPage = 10;
 
   // API hooks
   const { data: productsData, isLoading: productsLoading } = useGetAllProductsQuery();
@@ -176,6 +189,20 @@ export default function AdminMarketplace() {
     );
   }, [listings, searchListings]);
 
+  // Paginate listings
+  const paginatedListings = useMemo(() => {
+    const startIndex = (listingsPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return filteredListings.slice(startIndex, endIndex);
+  }, [filteredListings, listingsPage]);
+
+  const totalListingsPages = Math.ceil(filteredListings.length / itemsPerPage);
+
+  // Reset listings page when search changes
+  useMemo(() => {
+    setListingsPage(1);
+  }, [searchListings]);
+
   // Filter orders
   const filteredOrders = useMemo(() => {
     if (!searchOrders) return ordersTableData;
@@ -187,6 +214,20 @@ export default function AdminMarketplace() {
       order.product.toLowerCase().includes(search)
     );
   }, [ordersTableData, searchOrders]);
+
+  // Paginate orders
+  const paginatedOrders = useMemo(() => {
+    const startIndex = (ordersPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return filteredOrders.slice(startIndex, endIndex);
+  }, [filteredOrders, ordersPage]);
+
+  const totalOrdersPages = Math.ceil(filteredOrders.length / itemsPerPage);
+
+  // Reset orders page when search changes
+  useMemo(() => {
+    setOrdersPage(1);
+  }, [searchOrders]);
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -381,6 +422,7 @@ export default function AdminMarketplace() {
               </CardHeader>
               <CardContent>
                 {filteredListings.length > 0 ? (
+                  <>
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -394,7 +436,7 @@ export default function AdminMarketplace() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredListings.map((listing) => (
+                      {paginatedListings.map((listing) => (
                         <TableRow key={listing.id}>
                           <TableCell className="font-medium">
                             {listing.product}
@@ -437,6 +479,53 @@ export default function AdminMarketplace() {
                       ))}
                     </TableBody>
                   </Table>
+                  {totalListingsPages > 1 && (
+                    <div className="mt-4 flex items-center justify-between">
+                      <p className="text-sm text-muted-foreground">
+                        Showing {((listingsPage - 1) * itemsPerPage) + 1} to {Math.min(listingsPage * itemsPerPage, filteredListings.length)} of {filteredListings.length} listings
+                      </p>
+                      <Pagination>
+                        <PaginationContent>
+                          <PaginationItem>
+                            <PaginationPrevious 
+                              onClick={() => setListingsPage(p => Math.max(1, p - 1))}
+                              className={listingsPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                            />
+                          </PaginationItem>
+                          {[...Array(totalListingsPages)].map((_, i) => {
+                            const page = i + 1;
+                            if (
+                              page === 1 ||
+                              page === totalListingsPages ||
+                              (page >= listingsPage - 1 && page <= listingsPage + 1)
+                            ) {
+                              return (
+                                <PaginationItem key={page}>
+                                  <PaginationLink
+                                    onClick={() => setListingsPage(page)}
+                                    isActive={page === listingsPage}
+                                    className="cursor-pointer"
+                                  >
+                                    {page}
+                                  </PaginationLink>
+                                </PaginationItem>
+                              );
+                            } else if (page === listingsPage - 2 || page === listingsPage + 2) {
+                              return <PaginationEllipsis key={page} />;
+                            }
+                            return null;
+                          })}
+                          <PaginationItem>
+                            <PaginationNext 
+                              onClick={() => setListingsPage(p => Math.min(totalListingsPages, p + 1))}
+                              className={listingsPage === totalListingsPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                            />
+                          </PaginationItem>
+                        </PaginationContent>
+                      </Pagination>
+                    </div>
+                  )}
+                  </>
                 ) : (
                   <div className="text-center py-12 text-muted-foreground">
                     <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
@@ -465,6 +554,7 @@ export default function AdminMarketplace() {
               </CardHeader>
               <CardContent>
                 {filteredOrders.length > 0 ? (
+                  <>
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -478,7 +568,7 @@ export default function AdminMarketplace() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredOrders.map((order) => (
+                      {paginatedOrders.map((order) => (
                         <TableRow key={order.id}>
                           <TableCell className="font-medium font-mono text-xs">
                             #{order.id}
@@ -500,6 +590,53 @@ export default function AdminMarketplace() {
                       ))}
                     </TableBody>
                   </Table>
+                  {totalOrdersPages > 1 && (
+                    <div className="mt-4 flex items-center justify-between">
+                      <p className="text-sm text-muted-foreground">
+                        Showing {((ordersPage - 1) * itemsPerPage) + 1} to {Math.min(ordersPage * itemsPerPage, filteredOrders.length)} of {filteredOrders.length} orders
+                      </p>
+                      <Pagination>
+                        <PaginationContent>
+                          <PaginationItem>
+                            <PaginationPrevious 
+                              onClick={() => setOrdersPage(p => Math.max(1, p - 1))}
+                              className={ordersPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                            />
+                          </PaginationItem>
+                          {[...Array(totalOrdersPages)].map((_, i) => {
+                            const page = i + 1;
+                            if (
+                              page === 1 ||
+                              page === totalOrdersPages ||
+                              (page >= ordersPage - 1 && page <= ordersPage + 1)
+                            ) {
+                              return (
+                                <PaginationItem key={page}>
+                                  <PaginationLink
+                                    onClick={() => setOrdersPage(page)}
+                                    isActive={page === ordersPage}
+                                    className="cursor-pointer"
+                                  >
+                                    {page}
+                                  </PaginationLink>
+                                </PaginationItem>
+                              );
+                            } else if (page === ordersPage - 2 || page === ordersPage + 2) {
+                              return <PaginationEllipsis key={page} />;
+                            }
+                            return null;
+                          })}
+                          <PaginationItem>
+                            <PaginationNext 
+                              onClick={() => setOrdersPage(p => Math.min(totalOrdersPages, p + 1))}
+                              className={ordersPage === totalOrdersPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                            />
+                          </PaginationItem>
+                        </PaginationContent>
+                      </Pagination>
+                    </div>
+                  )}
+                  </>
                 ) : (
                   <div className="text-center py-12 text-muted-foreground">
                     <ShoppingCart className="h-12 w-12 mx-auto mb-4 opacity-50" />
