@@ -15,7 +15,8 @@ import {
   Lightbulb,
   Loader2,
   IndianRupee,
-  Cpu
+  Cpu,
+  User
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,6 +44,8 @@ const farmerLinks = [
   { href: "/farmer/earnings", label: "Earnings", icon: IndianRupee },
   { href: "/farmer/reports", label: "Reports", icon: BarChart3 },
   { href: "/farmer/chat", label: "Messages", icon: MessageSquare },
+  { href: "/farmer/profile", label: "Profile", icon: User },
+
 ];
 
 const FarmerSidebar = () => {
@@ -67,6 +70,9 @@ const FarmerSidebar = () => {
     setIsLoggingOut(false);
     navigate('/login');
   };
+  const handleProfileClick = () => {
+    navigate('/farmer/profile');
+  }                                           
   return (
     <Sidebar collapsible="icon" className="border-r border-border">
       {/* Header */}
@@ -117,7 +123,7 @@ const FarmerSidebar = () => {
       <SidebarFooter className="border-t border-border">
         <div className="p-4">
           {!isCollapsed && (
-            <div className="flex items-center gap-3 mb-3">
+            <div className="flex items-center gap-3 mb-3" onClick={handleProfileClick}>
               <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
                 <span className="text-sm font-semibold text-primary">
                   {user?.farmer?.first_name?.charAt(0) || user?.email?.charAt(0).toUpperCase() || "F"}
@@ -129,7 +135,7 @@ const FarmerSidebar = () => {
                     ? `${user.farmer.first_name} ${user.farmer.last_name}` 
                     : "Farmer"}
                 </p>
-                <p className="text-xs text-muted-foreground truncate">{user?.email || "farmer@kheti.com"}</p>
+                <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
               </div>
             </div>
           )}
