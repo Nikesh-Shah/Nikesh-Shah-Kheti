@@ -19,6 +19,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   LineChart,
   Line,
   XAxis,
@@ -40,15 +48,20 @@ import {
   Package,
   TrendingUp,
   Loader2,
+  AlertTriangle,
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { useGetAllProductsQuery, useDeleteProductMutation } from "@/store/api/productApi";
 import { useGetAllOrdersQuery } from "@/store/api/orderApi";
 import { useGetAllUsersQuery } from "@/store/api/userApi";
+import { toast } from "sonner";
 
 export default function AdminMarketplace() {
   const [searchListings, setSearchListings] = useState("");
   const [searchOrders, setSearchOrders] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [productToDelete, setProductToDelete] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // API hooks
   const { data: productsData, isLoading: productsLoading } = useGetAllProductsQuery();
@@ -56,16 +69,16 @@ export default function AdminMarketplace() {
   const { data: usersData } = useGetAllUsersQuery();
   const [deleteProduct] = useDeleteProductMutation();
 
-  const products = useMemo(() => productsData?.data || [], [productsData]);
-  const orders = useMemo(() => ordersData?.data || [], [ordersData]);
-  const users = useMemo(() => usersData?.data || [], [usersData]);
+  const products = useMemo(() => productsData || [], [productsData]);
+  const orders = useMemo(() => ordersData || [], [ordersData]);
+  const users = useMemo(() => usersData || [], [usersData]);
 
   // Calculate stats
   const stats = useMemo(() => {
-    const completedOrders = orders.filter(o => o.status === 'COMPLETED');
-    const totalRevenue = completedOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+    const completedOrders = orders.filter(o => o.status === 'COMPLETED' || o.status === 'DELIVERED');
+    const totalRevenue = completedOrders.reduce((sum, o) => sum + (o.total_amount || 0), 0);
     const totalOrders = orders.length;
-    const activeListings = products.filter(p => p.quantity > 0).length;
+    const activeListings = products.filter(p => (p.status === 'AVAILABLE' || p.status === 'ACTIVE') && p.quantity > 0).length;
     const pendingReview = products.filter(p => p.quantity > 0 && p.quantity < 10).length; // Low stock as pending
 
     return {
@@ -82,10 +95,10 @@ export default function AdminMarketplace() {
     const monthlyRevenue = new Array(12).fill(0);
     
     orders
-      .filter(o => o.status === 'COMPLETED')
+      .filter(o => o.status === 'COMPLETED' || o.status === 'DELIVERED')
       .forEach(order => {
-        const month = new Date(order.createdAt).getMonth();
-        monthlyRevenue[month] += order.total || 0;
+        const month = new Date(order.created_at).getMonth();
+        monthlyRevenue[month] += order.total_amount || 0;
       });
 
     return months.map((month, index) => ({
@@ -97,22 +110,26 @@ export default function AdminMarketplace() {
   // Prepare listings data
   const listings = useMemo(() => {
     return products.map(product => {
-      const farmer = users.find(u => u.id === product.farmerId);
-      const status = product.quantity === 0 
+      const farmer = product.farmer;
+      const farmerName = farmer 
+        ? `${farmer.first_name || ''} ${farmer.last_name || ''}`.trim() || 'Unknown'
+        : 'Unknown';
+      
+      const status = product.status === 'SOLD_OUT' || product.quantity === 0
         ? 'out-of-stock' 
         : product.quantity < 10 
         ? 'low-stock' 
         : 'approved';
 
       return {
-        id: product.id,
+        id: product.product_id,
         product: product.name,
-        farmer: farmer?.name || 'Unknown',
-        farmerId: product.farmerId,
-        price: `Rs. ${product.price}/${product.unit}`,
+        farmer: farmerName,
+        farmerId: product.farmer_id,
+        price: `रू ${product.price}/${product.unit}`,
         quantity: `${product.quantity} ${product.unit}`,
         status,
-        listed: new Date(product.createdAt).toLocaleDateString('en-GB'),
+        listed: new Date(product.created_at).toLocaleDateString('en-GB'),
       };
     });
   }, [products, users]);
@@ -120,24 +137,34 @@ export default function AdminMarketplace() {
   // Prepare orders data
   const ordersTableData = useMemo(() => {
     return orders.map(order => {
-      const buyer = users.find(u => u.id === order.buyerId);
+      const user = users.find(u => u.user_id === order.user_id);
+      const buyerName = user 
+        ? `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email
+        : 'Unknown';
       
-      // Get first product from order items
-      const firstItem = order.items?.[0];
-      const product = firstItem ? products.find(p => p.id === firstItem.productId) : null;
-      const farmer = product ? users.find(u => u.id === product.farmerId) : null;
+      // Get first order item for display
+      const firstItem = order.order_items?.[0];
+      const product = firstItem?.product;
+      const farmer = firstItem?.farmer;
+      const farmerName = farmer 
+        ? `${farmer.first_name || ''} ${farmer.last_name || ''}`.trim() || 'Unknown'
+        : 'Unknown';
+
+      const productText = order.order_items?.length > 1 
+        ? `${product?.name || 'Product'} +${order.order_items.length - 1} more`
+        : product?.name || 'Multiple items';
 
       return {
-        id: order.id,
-        buyer: buyer?.name || 'Unknown',
-        farmer: farmer?.name || 'Unknown',
-        product: product?.name || 'Multiple items',
-        amount: `Rs. ${order.total?.toLocaleString('en-IN')}`,
+        id: order.order_id,
+        buyer: buyerName,
+        farmer: farmerName,
+        product: productText,
+        amount: `रू ${(order.total_amount || 0).toLocaleString('en-IN')}`,
         status: order.status.toLowerCase(),
-        date: new Date(order.createdAt).toLocaleDateString('en-GB'),
+        date: new Date(order.created_at).toLocaleDateString('en-GB'),
       };
     });
-  }, [orders, users, products]);
+  }, [orders, users]);
 
   // Filter listings
   const filteredListings = useMemo(() => {
@@ -154,7 +181,7 @@ export default function AdminMarketplace() {
     if (!searchOrders) return ordersTableData;
     const search = searchOrders.toLowerCase();
     return ordersTableData.filter(order => 
-      order.id.toLowerCase().includes(search) ||
+      String(order.id).toLowerCase().includes(search) ||
       order.buyer.toLowerCase().includes(search) ||
       order.farmer.toLowerCase().includes(search) ||
       order.product.toLowerCase().includes(search)
@@ -182,14 +209,25 @@ export default function AdminMarketplace() {
     }
   };
 
-  const handleDeleteProduct = async (productId) => {
-    if (window.confirm('Are you sure you want to remove this listing?')) {
-      try {
-        await deleteProduct(productId).unwrap();
-      } catch (error) {
-        console.error('Failed to delete product:', error);
-        alert('Failed to remove listing');
-      }
+  const openDeleteDialog = (productId, productName) => {
+    setProductToDelete({ id: productId, name: productName });
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteProduct = async () => {
+    if (!productToDelete) return;
+    
+    setIsDeleting(true);
+    try {
+      await deleteProduct(productToDelete.id).unwrap();
+      toast.success(`"${productToDelete.name}" has been removed from listings`);
+      setDeleteDialogOpen(false);
+      setProductToDelete(null);
+    } catch (error) {
+      console.error('Failed to delete product:', error);
+      toast.error('Failed to remove listing. Please try again.');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -229,11 +267,11 @@ export default function AdminMarketplace() {
                 <div>
                   <p className="text-sm text-muted-foreground">Total Revenue</p>
                   <p className="text-2xl font-bold">
-                    Rs. {(stats.totalRevenue / 100000).toFixed(1)}L
+                    रू {(stats.totalRevenue / 1000).toFixed(0)}K
                   </p>
                   <p className="text-xs text-primary flex items-center">
                     <TrendingUp className="h-3 w-3 mr-1" />
-                    From {orders.filter(o => o.status === 'COMPLETED').length} orders
+                    From {orders.filter(o => o.status === 'COMPLETED' || o.status === 'DELIVERED').length} orders
                   </p>
                 </div>
               </div>
@@ -387,7 +425,7 @@ export default function AdminMarketplace() {
                                 </DropdownMenuItem>
                                 <DropdownMenuItem 
                                   className="text-destructive"
-                                  onClick={() => handleDeleteProduct(listing.id)}
+                                  onClick={() => openDeleteDialog(listing.id, listing.product)}
                                 >
                                   <XCircle className="mr-2 h-4 w-4" />
                                   Remove
@@ -443,7 +481,7 @@ export default function AdminMarketplace() {
                       {filteredOrders.map((order) => (
                         <TableRow key={order.id}>
                           <TableCell className="font-medium font-mono text-xs">
-                            {order.id.slice(0, 8)}...
+                            #{order.id}
                           </TableCell>
                           <TableCell>{order.buyer}</TableCell>
                           <TableCell>{order.farmer}</TableCell>
@@ -473,6 +511,53 @@ export default function AdminMarketplace() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              Remove Product Listing
+            </DialogTitle>
+            <DialogDescription className="pt-4">
+              Are you sure you want to remove <span className="font-semibold text-foreground">{productToDelete?.name}</span> from the marketplace? 
+              This action cannot be undone and will:
+              <ul className="list-disc list-inside mt-2 space-y-1 text-sm">
+                <li>Remove the product from the marketplace</li>
+                <li>Make it unavailable for buyers</li>
+                <li>Delete all associated data</li>
+              </ul>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteDialogOpen(false)}
+              disabled={isDeleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteProduct}
+              disabled={isDeleting}
+            >
+              {isDeleting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Removing...
+                </>
+              ) : (
+                <>
+                  <XCircle className="mr-2 h-4 w-4" />
+                  Remove Listing
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AdminDashboardLayout>
   );
 }
