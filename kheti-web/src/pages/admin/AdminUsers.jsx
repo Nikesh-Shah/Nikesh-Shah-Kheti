@@ -19,6 +19,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Users,
   UserCheck,
   UserX,
@@ -31,14 +39,19 @@ import {
   Tractor,
   ShoppingBag,
   Loader2,
+  AlertTriangle,
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { useGetAllUsersQuery, useDeleteUserMutation } from "@/store/api/userApi";
 import { useGetAllProductsQuery } from "@/store/api/productApi";
 import { useGetAllOrdersQuery } from "@/store/api/orderApi";
+import { toast } from "sonner";
 
 export default function AdminUsers() {
   const [searchTerm, setSearchTerm] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [userToDelete, setUserToDelete] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // API hooks
   const { data: usersData, isLoading: usersLoading } = useGetAllUsersQuery();
@@ -145,14 +158,25 @@ export default function AdminUsers() {
     }
   };
 
-  const handleDeleteUser = async (userId, userName) => {
-    if (window.confirm(`Are you sure you want to delete ${userName}? This action cannot be undone.`)) {
-      try {
-        await deleteUser(userId).unwrap();
-      } catch (error) {
-        console.error('Failed to delete user:', error);
-        alert('Failed to delete user');
-      }
+  const openDeleteDialog = (userId, userName) => {
+    setUserToDelete({ id: userId, name: userName });
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteUser = async () => {
+    if (!userToDelete) return;
+    
+    setIsDeleting(true);
+    try {
+      await deleteUser(userToDelete.id).unwrap();
+      toast.success(`${userToDelete.name} has been deleted successfully`);
+      setDeleteDialogOpen(false);
+      setUserToDelete(null);
+    } catch (error) {
+      console.error('Failed to delete user:', error);
+      toast.error('Failed to delete user. Please try again.');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -341,7 +365,7 @@ export default function AdminUsers() {
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                       className="text-destructive"
-                                      onClick={() => handleDeleteUser(user.id, user.name)}
+                                      onClick={() => openDeleteDialog(user.id, user.name)}
                                     >
                                       <Ban className="mr-2 h-4 w-4" />
                                       Delete User
@@ -369,6 +393,54 @@ export default function AdminUsers() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              Delete User
+            </DialogTitle>
+            <DialogDescription className="pt-4">
+              Are you sure you want to delete <span className="font-semibold text-foreground">{userToDelete?.name}</span>? 
+              This action cannot be undone and will permanently delete:
+              <ul className="list-disc list-inside mt-2 space-y-1 text-sm">
+                <li>User account and profile</li>
+                <li>All associated data</li>
+                <li>Order history</li>
+                <li>Products (if farmer)</li>
+              </ul>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteDialogOpen(false)}
+              disabled={isDeleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteUser}
+              disabled={isDeleting}
+            >
+              {isDeleting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                <>
+                  <Ban className="mr-2 h-4 w-4" />
+                  Delete User
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AdminDashboardLayout>
   );
 }
