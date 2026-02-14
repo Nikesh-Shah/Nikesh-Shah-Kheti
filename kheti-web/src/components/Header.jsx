@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars */
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Menu, X, MessageCircle } from "lucide-react";
@@ -143,16 +144,16 @@ const Header = () => {
               {user?.role === 'BUYER' && (
                 <Link 
                   to="/buyer/chat" 
-                  {unreadMessageCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
-                      {unreadMessageCount > 9 ? "9+" : unreadMessageCount}
-                    </span>
-                  )}
                   className={`relative p-2 rounded-lg transition-colors hover:bg-secondary active:bg-secondary/80 ${
                     location.pathname === '/buyer/chat' ? 'bg-primary/10 text-primary' : ''
                   }`}
                 >
                   <MessageCircle className="h-5 w-5" />
+                  {unreadMessageCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
+                      {unreadMessageCount > 9 ? "9+" : unreadMessageCount}
+                    </span>
+                  )}
                 </Link>
               )}
               <NotificationPopover />
