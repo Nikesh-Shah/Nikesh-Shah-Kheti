@@ -48,7 +48,6 @@ export const notifyFarmerNewOrder = async (farmerId, order, buyerName) => {
   );
 };
 
-// Notify buyer about order status change
 export const notifyBuyerOrderStatus = async (buyerId, order, status) => {
   const statusMessages = {
     CONFIRMED: 'Your order has been confirmed',
@@ -69,7 +68,6 @@ export const notifyBuyerOrderStatus = async (buyerId, order, status) => {
   );
 };
 
-// Notify about new message
 export const notifyNewMessage = async (recipientId, senderId, senderName, chatId) => {
   return createNotification(
     recipientId,
@@ -83,7 +81,6 @@ export const notifyNewMessage = async (recipientId, senderId, senderName, chatId
   );
 };
 
-// Notify about payment
 export const notifyPaymentStatus = async (userId, payment, status) => {
   const statusMessages = {
     COMPLETED: 'Payment successful',
