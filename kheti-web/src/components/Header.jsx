@@ -1,12 +1,14 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Menu, X, MessageCircle } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { selectCurrentUser, selectIsAuthenticated, logout } from "@/store/slices/authSlice";
 import UserMenuPopover from "./UserMenuPopover";
 import CartPopover from "./CartPopover";
 import NotificationPopover from "./NotificationPopover";
+import { useGetUnreadMessageCountQuery } from "@/store/api/chatApi";
+import { getSocket } from "@/config/socket";
 import { toast } from "sonner";
 
 const Header = () => {
@@ -18,6 +20,34 @@ const Header = () => {
   
   const user = useSelector(selectCurrentUser);
   const isAuthenticated = useSelector(selectIsAuthenticated);
+
+  // Get unread message count
+  const { data: unreadData, refetch: refetchUnread } = useGetUnreadMessageCountQuery(user?.id, {
+    skip: !user?.id,
+    pollingInterval: 30000, // Refetch every 30 seconds
+  });
+
+  const unreadMessageCount = unreadData?.data?.count || 0;
+
+  // Listen for real-time messages via socket to update count
+  useEffect(() => {
+    if (!user?.id) return;
+    
+    const socket = getSocket();
+    if (!socket) return;
+
+    const handleNewMessage = () => {
+      refetchUnread();
+    };
+
+    socket.on("message", handleNewMessage);
+    socket.on("notification", handleNewMessage);
+
+    return () => {
+      socket.off("message", handleNewMessage);
+      socket.off("notification", handleNewMessage);
+    };
+  }, [user?.id, refetchUnread]);
 
   const navLinks = [
     { href: "/", label: "Home" },
@@ -67,7 +97,12 @@ const Header = () => {
               }`}
             >
               {link.label}
-            </Link>
+            </  {unreadMessageCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
+                    {unreadMessageCount > 9 ? "9+" : unreadMessageCount}
+                  </span>
+                )}
+              Link>
           ))}
         </nav>
 
@@ -113,6 +148,11 @@ const Header = () => {
               {user?.role === 'BUYER' && (
                 <Link 
                   to="/buyer/chat" 
+                  {unreadMessageCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
+                      {unreadMessageCount > 9 ? "9+" : unreadMessageCount}
+                    </span>
+                  )}
                   className={`relative p-2 rounded-lg transition-colors hover:bg-secondary active:bg-secondary/80 ${
                     location.pathname === '/buyer/chat' ? 'bg-primary/10 text-primary' : ''
                   }`}
