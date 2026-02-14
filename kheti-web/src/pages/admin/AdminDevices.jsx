@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/exhaustive-deps */
 import { useState, useMemo } from "react";
 import AdminDashboardLayout from "@/components/Admin/AdminDashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,9 +43,9 @@ export default function AdminDevices() {
   const { data: usersData, isLoading: usersLoading } = useGetAllUsersQuery();
   const { data: sensorReadingsData, isLoading: readingsLoading } = useGetAllSensorReadingsQuery();
 
-  const devices = devicesData?.data || [];
-  const users = usersData?.data || [];
-  const sensorReadings = sensorReadingsData?.data || [];
+  const devices = useMemo(() => devicesData || [], [devicesData]);
+  const users = useMemo(() => usersData || [], [usersData]);
+  const sensorReadings = useMemo(() => sensorReadingsData || [], [sensorReadingsData]);
 
   const isLoading = devicesLoading || usersLoading || readingsLoading;
 
@@ -55,13 +56,13 @@ export default function AdminDevices() {
     
     const totalDevices = devices.length;
     const onlineDevices = devices.filter(d => {
-      const lastComm = d.lastCommunication ? new Date(d.lastCommunication).getTime() : 0;
-      return d.status === 'ACTIVE' && lastComm > fiveMinutesAgo;
+      const lastComm = d.last_seen ? new Date(d.last_seen).getTime() : 0;
+      return d.status === 'ONLINE' && lastComm > fiveMinutesAgo;
     }).length;
-    const lowBatteryDevices = devices.filter(d => d.batteryLevel < 20).length;
+    const lowBatteryDevices = devices.filter(d => (d.battery_level || 100) < 20).length;
     const offlineDevices = devices.filter(d => {
-      const lastComm = d.lastCommunication ? new Date(d.lastCommunication).getTime() : 0;
-      return d.status === 'INACTIVE' || lastComm <= fiveMinutesAgo;
+      const lastComm = d.last_seen ? new Date(d.last_seen).getTime() : 0;
+      return d.status === 'OFFLINE' || lastComm <= fiveMinutesAgo;
     }).length;
 
     return {
@@ -75,27 +76,32 @@ export default function AdminDevices() {
   // Prepare table data
   const devicesTableData = useMemo(() => {
     return devices.map(device => {
-      const farmer = users.find(u => u.id === device.farmerId);
+      const farmer = users.find(u => u.user_id === device.farmer_id);
+      const farmerName = farmer ? `${farmer.first_name || ''} ${farmer.last_name || ''}`.trim() : 'Unknown';
+      const farmName = device.assigned_farm?.farm_name || 'Unassigned';
+      
       const deviceReadings = sensorReadings
-        .filter(r => r.deviceId === device.id)
+        .filter(r => r.device_id === device.device_id)
         .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
       
       const latestReading = deviceReadings[0];
       const now = Date.now();
-      const lastComm = device.lastCommunication ? new Date(device.lastCommunication).getTime() : 0;
+      const lastComm = device.last_seen ? new Date(device.last_seen).getTime() : 0;
       const fiveMinutesAgo = now - 5 * 60 * 1000;
       
       // Determine status
       let status = 'offline';
-      if (device.status === 'ACTIVE' && lastComm > fiveMinutesAgo) {
+      if (device.status === 'ONLINE' && lastComm > fiveMinutesAgo) {
         status = 'online';
-      } else if (device.batteryLevel < 20) {
+      } else if ((device.battery_level || 100) < 20) {
+        status = 'warning';
+      } else if (device.status === 'WARNING') {
         status = 'warning';
       }
 
       // Calculate last sync
       let lastSync = 'Never';
-      if (device.lastCommunication) {
+      if (device.last_seen) {
         const diffMs = now - lastComm;
         const diffMins = Math.floor(diffMs / 60000);
         const diffHours = Math.floor(diffMs / 3600000);
@@ -107,32 +113,25 @@ export default function AdminDevices() {
         else lastSync = `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
       }
 
-      // Get last reading value
+      // Get last reading value - show multiple readings
       let lastReadingValue = 'N/A';
       if (latestReading) {
-        switch (device.deviceType) {
-          case 'MOISTURE':
-            lastReadingValue = `${latestReading.moisture || 0}%`;
-            break;
-          case 'TEMPERATURE':
-            lastReadingValue = `${latestReading.temperature || 0}°C`;
-            break;
-          case 'HUMIDITY':
-            lastReadingValue = `${latestReading.humidity || 0}%`;
-            break;
-          case 'PH':
-            lastReadingValue = `${latestReading.ph || 0}`;
-            break;
-        }
+        const readings = [];
+        if (latestReading.temperature != null) readings.push(`${latestReading.temperature.toFixed(1)}°C`);
+        if (latestReading.humidity != null) readings.push(`${latestReading.humidity.toFixed(1)}% RH`);
+        if (latestReading.soil_moisture != null) readings.push(`${latestReading.soil_moisture.toFixed(1)}% SM`);
+        if (latestReading.ph != null) readings.push(`pH ${latestReading.ph.toFixed(1)}`);
+        lastReadingValue = readings.length > 0 ? readings.join(', ') : 'N/A';
       }
 
       return {
-        id: device.id,
-        name: device.deviceName || `Device #${device.id}`,
-        farm: farmer?.name || 'Unknown Farm',
-        type: device.deviceType,
+        id: device.device_id,
+        name: device.device_name || `Device #${device.device_id}`,
+        farm: farmName,
+        farmer: farmerName,
+        type: device.device_type || 'SENSOR',
         status,
-        battery: device.batteryLevel,
+        battery: device.battery_level || 100,
         lastReading: lastReadingValue,
         lastSync,
       };
@@ -146,6 +145,7 @@ export default function AdminDevices() {
     const term = searchTerm.toLowerCase();
     return devicesTableData.filter(device => 
       device.name.toLowerCase().includes(term) ||
+      device.farmer.toLowerCase().includes(term) ||
       device.farm.toLowerCase().includes(term) ||
       device.type.toLowerCase().includes(term)
     );
@@ -171,8 +171,10 @@ export default function AdminDevices() {
   };
 
   const getDeviceTypeIcon = (type) => {
-    switch (type) {
+    const deviceType = type?.toUpperCase();
+    switch (deviceType) {
       case 'MOISTURE':
+      case 'SOIL_MOISTURE':
         return <Droplets className="h-4 w-4 text-blue-500" />;
       case 'TEMPERATURE':
         return <Thermometer className="h-4 w-4 text-orange-500" />;
@@ -181,13 +183,15 @@ export default function AdminDevices() {
       case 'HUMIDITY':
         return <Droplets className="h-4 w-4 text-cyan-500" />;
       default:
-        return <Activity className="h-4 w-4" />;
+        return <Activity className="h-4 w-4 text-primary" />;
     }
   };
 
   const getDeviceTypeName = (type) => {
-    switch (type) {
+    const deviceType = type?.toUpperCase();
+    switch (deviceType) {
       case 'MOISTURE':
+      case 'SOIL_MOISTURE':
         return 'Soil Moisture';
       case 'TEMPERATURE':
         return 'Temperature';
@@ -195,8 +199,10 @@ export default function AdminDevices() {
         return 'pH Level';
       case 'HUMIDITY':
         return 'Humidity';
+      case 'SENSOR':
+        return 'Multi-Sensor';
       default:
-        return type;
+        return type || 'Sensor';
     }
   };
 
@@ -306,6 +312,7 @@ export default function AdminDevices() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Device</TableHead>
+                    <TableHead>Farmer</TableHead>
                     <TableHead>Farm</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Status</TableHead>
@@ -319,7 +326,8 @@ export default function AdminDevices() {
                   {filteredDevices.map((device) => (
                     <TableRow key={device.id}>
                       <TableCell className="font-medium">{device.name}</TableCell>
-                      <TableCell>{device.farm}</TableCell>
+                      <TableCell className="text-sm">{device.farmer}</TableCell>
+                      <TableCell className="text-sm">{device.farm}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           {getDeviceTypeIcon(device.type)}
