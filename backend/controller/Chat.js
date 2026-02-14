@@ -194,13 +194,7 @@ export const sendMessage = async (req, res) => {
       },
     });
 
-    // Update chat's last_message_at
-    await prisma.chat.update({
-      where: { chat_id: parseInt(chatId) },
-      data: { last_message_at: new Date() },
-    });
-
-    // Get chat to find recipient
+    // Get chat to determine sender/recipient roles
     const chat = await prisma.chat.findUnique({
       where: { chat_id: parseInt(chatId) },
       include: {
@@ -208,6 +202,21 @@ export const sendMessage = async (req, res) => {
           select: { user_id: true }
         }
       }
+    });
+
+    // Restore chat visibility if it was deleted by the recipient
+    // If buyer sends message, restore for farmer; if farmer sends, restore for buyer
+    const updateData = { last_message_at: new Date() };
+    if (chat.buyer_id === parseInt(senderId) && chat.deleted_by_farmer) {
+      updateData.deleted_by_farmer = false; // Restore for farmer
+    } else if (chat.farmer.user_id === parseInt(senderId) && chat.deleted_by_buyer) {
+      updateData.deleted_by_buyer = false; // Restore for buyer
+    }
+
+    // Update chat's last_message_at and restore visibility if needed
+    await prisma.chat.update({
+      where: { chat_id: parseInt(chatId) },
+      data: updateData,
     });
 
     // Get recipient's user_id (buyer_id is already user_id, but farmer_id needs to be converted)
