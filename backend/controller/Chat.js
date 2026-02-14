@@ -354,6 +354,62 @@ export const markMessagesAsRead = async (req, res) => {
   }
 };
 
+// Get unread message count for user
+export const getUnreadMessageCount = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    // Get user's role to query appropriate chats
+    const user = await prisma.user.findUnique({
+      where: { user_id: parseInt(userId) },
+      select: { role: true, farmer: { select: { farmer_id: true } } },
+    });
+
+    let chatIds = [];
+
+    if (user.role === 'BUYER') {
+      const chats = await prisma.chat.findMany({
+        where: { 
+          buyer_id: parseInt(userId),
+          deleted_by_buyer: false 
+        },
+        select: { chat_id: true },
+      });
+      chatIds = chats.map(chat => chat.chat_id);
+    } else if (user.role === 'FARMER' && user.farmer) {
+      const chats = await prisma.chat.findMany({
+        where: { 
+          farmer_id: user.farmer.farmer_id,
+          deleted_by_farmer: false 
+        },
+        select: { chat_id: true },
+      });
+      chatIds = chats.map(chat => chat.chat_id);
+    }
+
+    // Count unread messages in those chats (where sender is not the current user)
+    const unreadCount = await prisma.message.count({
+      where: {
+        chat_id: { in: chatIds },
+        sender_id: { not: parseInt(userId) },
+        status: 'sent',
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      data: { count: unreadCount },
+    });
+  } catch (error) {
+    console.error('Error getting unread message count:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get unread message count',
+      error: error.message,
+    });
+  }
+};
+
 // Delete chat
 export const deleteChat = async (req, res) => {
   try {
