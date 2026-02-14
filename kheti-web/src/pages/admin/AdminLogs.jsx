@@ -96,44 +96,98 @@ export default function AdminLogs() {
   const [cleanupLogs, { isLoading: isCleaning }] = useCleanupLogsMutation();
 
   // Extract data from API responses
-  const logs = useMemo(() => logsData?.logs || [], [logsData]);
-  const totalLogs = useMemo(() => logsData?.total || 0, [logsData]);
-  const totalPages = useMemo(() => logsData?.totalPages || 1, [logsData]);
-  const logActions = useMemo(() => actionsData?.actions || [], [actionsData]);
+  const logs = useMemo(() => logsData?.data || [], [logsData]);
+  const totalLogs = useMemo(() => logsData?.pagination?.total || 0, [logsData]);
+  const totalPages = useMemo(() => logsData?.pagination?.totalPages || 1, [logsData]);
+  const logActions = useMemo(() => actionsData?.data || [], [actionsData]);
 
   // Stats from API
   const stats = useMemo(() => {
-    if (!statsData) {
+    if (!statsData?.data) {
       return {
         totalLogs: 0,
         activeUsers: 0,
         authEvents: 0,
         entityChanges: 0,
-        byAction: [],
-        byEntity: [],
+        logsByAction: [],
+        logsByEntity: [],
         topUsers: [],
       };
     }
-    return statsData;
+    
+    const data = statsData.data;
+    
+    // Calculate activeUsers from topUsers count
+    const activeUsers = data.topUsers?.length || 0;
+    
+    // Calculate authEvents from logsByAction (LOGIN, LOGOUT, etc.)
+    const authEvents = data.logsByAction
+      ?.filter(item => 
+        item.action.includes('LOGIN') || 
+        item.action.includes('LOGOUT') || 
+        item.action.includes('REGISTER')
+      )
+      .reduce((sum, item) => sum + item.count, 0) || 0;
+    
+    // Calculate entityChanges from logsByAction (CREATE, UPDATE, DELETE)
+    const entityChanges = data.logsByAction
+      ?.filter(item => 
+        item.action.includes('CREATE') || 
+        item.action.includes('UPDATE') || 
+        item.action.includes('DELETE')
+      )
+      .reduce((sum, item) => sum + item.count, 0) || 0;
+    
+    return {
+      ...data,
+      activeUsers,
+      authEvents,
+      entityChanges,
+    };
   }, [statsData]);
 
   // Prepare chart data
   const logsByActionData = useMemo(() => {
-    return stats.byAction?.slice(0, 6) || [];
-  }, [stats.byAction]);
+    const actionColors = {
+      'USER_LOGIN': '#3b82f6',      // blue
+      'USER_LOGOUT': '#8b5cf6',     // purple
+      'USER_REGISTER': '#10b981',   // green
+      'PROFILE_UPDATE': '#f59e0b',  // amber
+      'PRODUCT_CREATE': '#10b981',  // green
+      'PRODUCT_UPDATE': '#3b82f6',  // blue
+      'PRODUCT_DELETE': '#ef4444',  // red
+      'ORDER_CREATE': '#10b981',    // green
+      'ORDER_UPDATE': '#f59e0b',    // amber
+      'PAYMENT_SUCCESS': '#10b981', // green
+      'PAYMENT_FAILED': '#ef4444',  // red
+    };
+    
+    return stats.logsByAction?.slice(0, 6).map(item => {
+      const formattedAction = item.action.replace(/_/g, ' ');
+      return {
+        action: formattedAction,
+        rawAction: item.action,
+        count: item.count,
+        fill: actionColors[item.action] || '#6b7280' // gray as default
+      };
+    }) || [];
+  }, [stats.logsByAction]);
 
   const logsByEntityData = useMemo(() => {
     const colors = [
-      "hsl(var(--primary))",
-      "hsl(var(--accent))",
-      "hsl(var(--muted-foreground))",
-      "hsl(var(--secondary-foreground))",
+      "#3b82f6", // blue
+      "#10b981", // green
+      "#f59e0b", // amber
+      "#ef4444", // red
+      "#8b5cf6", // purple
+      "#ec4899", // pink
     ];
-    return stats.byEntity?.map((item, index) => ({
-      ...item,
+    return stats.logsByEntity?.map((item, index) => ({
+      name: item.entityType,
+      value: item.count,
       color: colors[index % colors.length],
     })) || [];
-  }, [stats.byEntity]);
+  }, [stats.logsByEntity]);
 
   const topUsersData = useMemo(() => {
     return stats.topUsers?.slice(0, 5) || [];
@@ -294,10 +348,25 @@ export default function AdminLogs() {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={logsByActionData}>
                       <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="action" className="text-xs" tick={{ fontSize: 11 }} />
+                      <XAxis 
+                        dataKey="action" 
+                        className="text-xs" 
+                        tick={{ fontSize: 10 }}
+                      />
                       <YAxis className="text-xs" />
-                      <Tooltip />
-                      <Bar dataKey="count" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                      <Tooltip 
+                        contentStyle={{ 
+                          backgroundColor: 'hsl(var(--background))',
+                          border: '1px solid hsl(var(--border))',
+                          borderRadius: '6px'
+                        }}
+                        labelStyle={{ color: 'hsl(var(--foreground))' }}
+                      />
+                      <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+                        {logsByActionData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.fill} />
+                        ))}
+                      </Bar>
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -504,61 +573,64 @@ export default function AdminLogs() {
             </Table>
 
             {/* Pagination */}
-            {totalPages > 1 && (
+            {logs.length > 0 && (
               <div className="flex items-center justify-between mt-4">
                 <p className="text-sm text-muted-foreground">
                   Showing {logs.length} of {totalLogs.toLocaleString()} logs
+                  {totalPages > 1 && ` • Page ${currentPage} of ${totalPages}`}
                 </p>
-                <Pagination>
-                  <PaginationContent>
-                    <PaginationItem>
-                      <PaginationPrevious
-                        href="#"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          if (currentPage > 1) setCurrentPage((p) => p - 1);
-                        }}
-                        className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
-                      />
-                    </PaginationItem>
-                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                      let pageNum;
-                      if (totalPages <= 5) {
-                        pageNum = i + 1;
-                      } else if (currentPage <= 3) {
-                        pageNum = i + 1;
-                      } else if (currentPage >= totalPages - 2) {
-                        pageNum = totalPages - 4 + i;
-                      } else {
-                        pageNum = currentPage - 2 + i;
-                      }
-                      return (
-                        <PaginationItem key={pageNum}>
-                          <PaginationLink
-                            href="#"
-                            isActive={currentPage === pageNum}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              setCurrentPage(pageNum);
-                            }}
-                          >
-                            {pageNum}
-                          </PaginationLink>
-                        </PaginationItem>
-                      );
-                    })}
-                    <PaginationItem>
-                      <PaginationNext
-                        href="#"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          if (currentPage < totalPages) setCurrentPage((p) => p + 1);
-                        }}
-                        className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
-                      />
-                    </PaginationItem>
-                  </PaginationContent>
-                </Pagination>
+                {totalPages > 1 && (
+                  <Pagination>
+                    <PaginationContent>
+                      <PaginationItem>
+                        <PaginationPrevious
+                          href="#"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            if (currentPage > 1) setCurrentPage((p) => p - 1);
+                          }}
+                          className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
+                        />
+                      </PaginationItem>
+                      {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                        let pageNum;
+                        if (totalPages <= 5) {
+                          pageNum = i + 1;
+                        } else if (currentPage <= 3) {
+                          pageNum = i + 1;
+                        } else if (currentPage >= totalPages - 2) {
+                          pageNum = totalPages - 4 + i;
+                        } else {
+                          pageNum = currentPage - 2 + i;
+                        }
+                        return (
+                          <PaginationItem key={pageNum}>
+                            <PaginationLink
+                              href="#"
+                              isActive={currentPage === pageNum}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                setCurrentPage(pageNum);
+                              }}
+                            >
+                              {pageNum}
+                            </PaginationLink>
+                          </PaginationItem>
+                        );
+                      })}
+                      <PaginationItem>
+                        <PaginationNext
+                          href="#"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            if (currentPage < totalPages) setCurrentPage((p) => p + 1);
+                          }}
+                          className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
+                        />
+                      </PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
+                )}
               </div>
             )}
           </CardContent>
