@@ -5,6 +5,7 @@ import { Menu, X, MessageCircle } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { selectCurrentUser, selectIsAuthenticated, logout } from "@/store/slices/authSlice";
+import { useLogoutMutation } from "@/store/api/authApi";
 import UserMenuPopover from "./UserMenuPopover";
 import CartPopover from "./CartPopover";
 import NotificationPopover from "./NotificationPopover";
@@ -21,6 +22,7 @@ const Header = () => {
   
   const user = useSelector(selectCurrentUser);
   const isAuthenticated = useSelector(selectIsAuthenticated);
+  const [logoutMutation] = useLogoutMutation();
 
   // Get unread message count
   const { data: unreadData, refetch: refetchUnread } = useGetUnreadMessageCountQuery(user?.id, {
@@ -63,14 +65,18 @@ const Header = () => {
       setIsLoggingOut(true);
       toast.loading("Logging out...", { id: "logout" });
       
-      // Small delay to show the loading state
-      await new Promise(resolve => setTimeout(resolve, 500));
+      // Call backend logout endpoint
+      await logoutMutation().unwrap();
       
       dispatch(logout());
       toast.success("Logged out successfully!", { id: "logout" });
       navigate('/');
     } catch (error) {
-      toast.error("Failed to logout. Please try again.", { id: "logout" });
+      console.error('Logout error:', error);
+      // Continue with client-side logout even if API call fails
+      dispatch(logout());
+      toast.success("Logged out successfully!", { id: "logout" });
+      navigate('/');
     } finally {
       setIsLoggingOut(false);
     }
