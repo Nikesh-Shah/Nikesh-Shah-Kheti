@@ -30,6 +30,7 @@ import {
   TrendingUp,
   Calendar,
   Loader2,
+  IndianRupee,
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { useGetAllUsersQuery } from "@/store/api/userApi";
@@ -38,11 +39,16 @@ import { useGetAllProductsQuery } from "@/store/api/productApi";
 import { useGetAllCategoriesQuery } from "@/store/api/categoryApi";
 
 const COLORS = [
-  "hsl(var(--primary))",
-  "hsl(var(--accent))",
-  "hsl(142, 55%, 60%)",
-  "hsl(142, 35%, 45%)",
-  "hsl(142, 25%, 30%)",
+  "hsl(220, 70%, 50%)",   // Blue
+  "hsl(340, 70%, 50%)",   // Red/Pink
+  "hsl(142, 55%, 60%)",   // Green
+  "hsl(45, 100%, 50%)",   // Yellow/Gold
+  "hsl(280, 60%, 55%)",   // Purple
+  "hsl(25, 95%, 53%)",    // Orange
+  "hsl(195, 100%, 45%)",  // Cyan
+  "hsl(310, 60%, 60%)",   // Magenta
+  "hsl(160, 70%, 45%)",   // Teal
+  "hsl(30, 80%, 55%)",    // Brown/Tan
 ];
 
 export default function AdminReports() {
@@ -54,10 +60,10 @@ export default function AdminReports() {
   const { data: productsData, isLoading: productsLoading } = useGetAllProductsQuery();
   const { data: categoriesData } = useGetAllCategoriesQuery();
 
-  const users = useMemo(() => usersData?.data || [], [usersData]);
-  const orders = useMemo(() => ordersData?.data || [], [ordersData]);
-  const products = useMemo(() => productsData?.data || [], [productsData]);
-  const categories = useMemo(() => categoriesData?.data || [], [categoriesData]);
+  const users = useMemo(() => usersData || [], [usersData]);
+  const orders = useMemo(() => ordersData || [], [ordersData]);
+  const products = useMemo(() => productsData || [], [productsData]);
+  const categories = useMemo(() => categoriesData || [], [categoriesData]);
 
   // Calculate summary stats
   const stats = useMemo(() => {
@@ -66,13 +72,13 @@ export default function AdminReports() {
     const totalUsers = farmers.length + buyers.length;
     
     // Count unique farms (farmers with products)
-    const farmersWithProducts = new Set(products.map(p => p.farmerId));
+    const farmersWithProducts = new Set(products.map(p => p.farmer_id));
     const totalFarms = farmersWithProducts.size;
     
     const totalOrders = orders.length;
-    const completedOrders = orders.filter(o => o.status === 'COMPLETED');
+    const completedOrders = orders.filter(o => o.status === 'COMPLETED' || o.status === 'DELIVERED');
     const avgOrderValue = completedOrders.length > 0
-      ? completedOrders.reduce((sum, o) => sum + (o.total || 0), 0) / completedOrders.length
+      ? completedOrders.reduce((sum, o) => sum + (o.total_amount || 0), 0) / completedOrders.length
       : 0;
 
     return {
@@ -89,7 +95,7 @@ export default function AdminReports() {
     const monthlyData = {};
     
     users.forEach(user => {
-      const date = new Date(user.createdAt);
+      const date = new Date(user.created_at);
       const monthKey = months[date.getMonth()];
       
       if (!monthlyData[monthKey]) {
@@ -125,7 +131,7 @@ export default function AdminReports() {
     const monthlyOrders = new Array(12).fill(0);
     
     orders.forEach(order => {
-      const month = new Date(order.createdAt).getMonth();
+      const month = new Date(order.created_at).getMonth();
       monthlyOrders[month] += 1;
     });
 
@@ -140,7 +146,7 @@ export default function AdminReports() {
     const categoryMap = {};
     
     products.forEach(product => {
-      const category = categories.find(c => c.id === product.categoryId);
+      const category = categories.find(c => c.category_id === product.category_id);
       const categoryName = category?.name || 'Others';
       
       if (!categoryMap[categoryName]) {
@@ -151,6 +157,8 @@ export default function AdminReports() {
 
     const total = Object.values(categoryMap).reduce((sum, val) => sum + val, 0);
     
+    // Show top 8 most popular categories
+    // Colors will cycle if there are more than 10 categories
     return Object.entries(categoryMap)
       .map(([name, count], index) => ({
         name,
@@ -158,16 +166,16 @@ export default function AdminReports() {
         color: COLORS[index % COLORS.length],
       }))
       .sort((a, b) => b.value - a.value)
-      .slice(0, 5);
+      .slice(0, 8);
   }, [products, categories]);
 
   // Regional data by district
   const regionData = useMemo(() => {
     const districtMap = {};
     
-    // Count farms by district
-    users.filter(u => u.role === 'FARMER' && u.district).forEach(farmer => {
-      const district = farmer.district;
+    // Count farms by district (using farmer's district field)
+    users.filter(u => u.role === 'FARMER' && u.district).forEach(user => {
+      const district = user.district || 'Unknown';
       if (!districtMap[district]) {
         districtMap[district] = { farms: 0, orders: 0 };
       }
@@ -176,16 +184,13 @@ export default function AdminReports() {
 
     // Count orders by farmer's district
     orders.forEach(order => {
-      order.items?.forEach(item => {
-        const product = products.find(p => p.id === item.productId);
-        if (product) {
-          const farmer = users.find(u => u.id === product.farmerId);
-          if (farmer?.district) {
-            if (!districtMap[farmer.district]) {
-              districtMap[farmer.district] = { farms: 0, orders: 0 };
-            }
-            districtMap[farmer.district].orders += 1;
+      order.order_items?.forEach(item => {
+        if (item.farmer?.district) {
+          const district = item.farmer.district;
+          if (!districtMap[district]) {
+            districtMap[district] = { farms: 0, orders: 0 };
           }
+          districtMap[district].orders += 1;
         }
       });
     });
@@ -198,7 +203,7 @@ export default function AdminReports() {
       }))
       .sort((a, b) => b.farms - a.farms)
       .slice(0, 5);
-  }, [users, orders, products]);
+  }, [users, orders]);
 
   const handleExportReport = () => {
     const report = {
@@ -309,7 +314,7 @@ export default function AdminReports() {
                   <p className="text-2xl font-bold">{stats.totalOrders.toLocaleString()}</p>
                   <p className="text-xs text-primary flex items-center mt-1">
                     <ShoppingCart className="h-3 w-3 mr-1" />
-                    {orders.filter(o => o.status === 'COMPLETED').length} completed
+                    {orders.filter(o => o.status === 'COMPLETED' || o.status === 'DELIVERED').length} completed
                   </p>
                 </div>
                 <div className="p-3 rounded-lg bg-primary/10">
@@ -324,7 +329,7 @@ export default function AdminReports() {
                 <div>
                   <p className="text-sm text-muted-foreground">Avg. Order Value</p>
                   <p className="text-2xl font-bold">
-                    Rs. {stats.avgOrderValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                    रू {stats.avgOrderValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   </p>
                   <p className="text-xs text-primary flex items-center mt-1">
                     <TrendingUp className="h-3 w-3 mr-1" />
@@ -358,14 +363,14 @@ export default function AdminReports() {
                         <Line
                           type="monotone"
                           dataKey="farmers"
-                          stroke="hsl(var(--primary))"
+                          stroke="hsl(220, 70%, 50%)"
                           strokeWidth={2}
                           name="Farmers"
                         />
                         <Line
                           type="monotone"
                           dataKey="buyers"
-                          stroke="hsl(var(--accent))"
+                          stroke="hsl(340, 70%, 50%)"
                           strokeWidth={2}
                           name="Buyers"
                         />
@@ -374,11 +379,11 @@ export default function AdminReports() {
                   </div>
                   <div className="flex justify-center gap-6 mt-4">
                     <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-primary" />
+                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: "hsl(220, 70%, 50%)" }} />
                       <span className="text-sm">Farmers</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-accent" />
+                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: "hsl(340, 70%, 50%)" }} />
                       <span className="text-sm">Buyers</span>
                     </div>
                   </div>
@@ -410,7 +415,7 @@ export default function AdminReports() {
                       <Tooltip />
                       <Bar
                         dataKey="orders"
-                        fill="hsl(var(--primary))"
+                        fill="hsl(142, 55%, 60%)"
                         radius={[4, 4, 0, 0]}
                       />
                     </BarChart>
@@ -457,7 +462,7 @@ export default function AdminReports() {
                       </PieChart>
                     </ResponsiveContainer>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 mt-4">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mt-4">
                     {cropDistribution.map((item) => (
                       <div
                         key={item.name}
@@ -505,14 +510,16 @@ export default function AdminReports() {
                         </div>
                         <div className="flex gap-1">
                           <div
-                            className="h-2 rounded-full bg-primary"
+                            className="h-2 rounded-full"
                             style={{
+                              backgroundColor: "hsl(220, 70%, 50%)",
                               width: `${Math.min((region.farms / Math.max(...regionData.map(r => r.farms))) * 100, 100)}%`,
                             }}
                           />
                           <div
-                            className="h-2 rounded-full bg-accent"
+                            className="h-2 rounded-full"
                             style={{
+                              backgroundColor: "hsl(340, 70%, 50%)",
                               width: `${Math.min((region.orders / Math.max(...regionData.map(r => r.orders))) * 100, 100)}%`,
                             }}
                           />
@@ -522,11 +529,11 @@ export default function AdminReports() {
                   </div>
                   <div className="flex justify-center gap-6 mt-6">
                     <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-primary" />
+                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: "hsl(220, 70%, 50%)" }} />
                       <span className="text-sm">Farms</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-accent" />
+                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: "hsl(340, 70%, 50%)" }} />
                       <span className="text-sm">Orders</span>
                     </div>
                   </div>
