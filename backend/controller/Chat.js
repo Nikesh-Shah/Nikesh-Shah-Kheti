@@ -203,18 +203,24 @@ export const sendMessage = async (req, res) => {
     // Get chat to find recipient
     const chat = await prisma.chat.findUnique({
       where: { chat_id: parseInt(chatId) },
+      include: {
+        farmer: {
+          select: { user_id: true }
+        }
+      }
     });
 
-    const recipientId = chat.buyer_id === parseInt(senderId) 
-      ? chat.farmer_id 
-      : chat.buyer_id;
+    // Get recipient's user_id (buyer_id is already user_id, but farmer_id needs to be converted)
+    const recipientUserId = chat.buyer_id === parseInt(senderId) 
+      ? chat.farmer.user_id  // Get user_id from farmer
+      : chat.buyer_id;        // buyer_id is already user_id
 
     const senderName = message.sender.farmer 
       ? `${message.sender.farmer.first_name} ${message.sender.farmer.last_name}`
       : `${message.sender.buyer.first_name} ${message.sender.buyer.last_name}`;
 
     // Send real-time notification
-    await notifyNewMessage(recipientId, parseInt(senderId), senderName, parseInt(chatId));
+    await notifyNewMessage(recipientUserId, parseInt(senderId), senderName, parseInt(chatId));
 
     // Emit message to chat room via socket
     emitMessageToChat(chatId, {
