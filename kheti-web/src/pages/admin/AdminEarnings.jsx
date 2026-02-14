@@ -3,9 +3,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { DollarSign, TrendingUp, ArrowUpRight, Users, ShoppingCart, Download, Search, MoreHorizontal, Eye, CheckCircle, Loader2 } from "lucide-react";
+import { IndianRupee, TrendingUp, ArrowUpRight, Users, ShoppingCart, Download, Search, MoreHorizontal, Eye, CheckCircle, Loader2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import AdminDashboardLayout from "@/components/Admin/AdminDashboardLayout";
 import { useGetAllOrdersQuery } from "@/store/api/orderApi";
@@ -14,6 +23,9 @@ import { useGetAllUsersQuery } from "@/store/api/userApi";
 const AdminEarnings = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [timePeriod, setTimePeriod] = useState("this-month");
+  const [farmerEarningsPage, setFarmerEarningsPage] = useState(1);
+  const [transactionsPage, setTransactionsPage] = useState(1);
+  const itemsPerPage = 10;
 
   // API Hooks
   const { data: ordersData, isLoading: ordersLoading } = useGetAllOrdersQuery();
@@ -134,12 +146,25 @@ const AdminEarnings = () => {
     );
   }, [farmerEarnings, searchTerm]);
 
+  // Paginate farmer earnings
+  const paginatedFarmerEarnings = useMemo(() => {
+    const startIndex = (farmerEarningsPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return filteredFarmerEarnings.slice(startIndex, endIndex);
+  }, [filteredFarmerEarnings, farmerEarningsPage]);
+
+  const totalFarmerEarningsPages = Math.ceil(filteredFarmerEarnings.length / itemsPerPage);
+
+  // Reset farmer earnings page when search changes
+  useMemo(() => {
+    setFarmerEarningsPage(1);
+  }, [searchTerm]);
+
   // Prepare recent transactions
-  const recentTransactions = useMemo(() => {
+  const allTransactions = useMemo(() => {
     return filteredOrders
       .slice()
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      .slice(0, 10)
       .map(order => {
         // Get first farmer from order items
         const firstItem = order.order_items?.[0];
@@ -169,12 +194,26 @@ const AdminEarnings = () => {
       });
   }, [filteredOrders, users]);
 
+  // Paginate transactions
+  const paginatedTransactions = useMemo(() => {
+    const startIndex = (transactionsPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return allTransactions.slice(startIndex, endIndex);
+  }, [allTransactions, transactionsPage]);
+
+  const totalTransactionsPages = Math.ceil(allTransactions.length / itemsPerPage);
+
+  // Reset transactions page when time period changes
+  useMemo(() => {
+    setTransactionsPage(1);
+  }, [timePeriod]);
+
   const handleExport = () => {
     const exportData = {
       period: timePeriod,
       stats,
       farmerEarnings,
-      recentTransactions,
+      recentTransactions: allTransactions,
     };
     
     const dataStr = JSON.stringify(exportData, null, 2);
@@ -243,7 +282,7 @@ const AdminEarnings = () => {
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
                   <CardTitle className="text-sm font-medium text-muted-foreground">Platform Commission</CardTitle>
                   <div className="h-10 w-10 rounded-full bg-green-500/10 flex items-center justify-center">
-                    <DollarSign className="h-5 w-5 text-green-600" />
+                    <IndianRupee className="h-5 w-5 text-green-600" />
                   </div>
                 </CardHeader>
                 <CardContent>
@@ -308,6 +347,7 @@ const AdminEarnings = () => {
                     </p>
                   </div>
                 ) : (
+                  <>
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -320,7 +360,7 @@ const AdminEarnings = () => {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredFarmerEarnings.map((farmer) => (
+                      {paginatedFarmerEarnings.map((farmer) => (
                         <TableRow key={farmer.id}>
                           <TableCell>
                             <div className="flex items-center gap-3">
@@ -369,24 +409,72 @@ const AdminEarnings = () => {
                       ))}
                     </TableBody>
                   </Table>
+                  {totalFarmerEarningsPages > 1 && (
+                    <div className="mt-4 flex items-center justify-between">
+                      <p className="text-sm text-muted-foreground">
+                        Showing {((farmerEarningsPage - 1) * itemsPerPage) + 1} to {Math.min(farmerEarningsPage * itemsPerPage, filteredFarmerEarnings.length)} of {filteredFarmerEarnings.length} farmers
+                      </p>
+                      <Pagination>
+                        <PaginationContent>
+                          <PaginationItem>
+                            <PaginationPrevious 
+                              onClick={() => setFarmerEarningsPage(p => Math.max(1, p - 1))}
+                              className={farmerEarningsPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                            />
+                          </PaginationItem>
+                          {[...Array(totalFarmerEarningsPages)].map((_, i) => {
+                            const page = i + 1;
+                            if (
+                              page === 1 ||
+                              page === totalFarmerEarningsPages ||
+                              (page >= farmerEarningsPage - 1 && page <= farmerEarningsPage + 1)
+                            ) {
+                              return (
+                                <PaginationItem key={page}>
+                                  <PaginationLink
+                                    onClick={() => setFarmerEarningsPage(page)}
+                                    isActive={page === farmerEarningsPage}
+                                    className="cursor-pointer"
+                                  >
+                                    {page}
+                                  </PaginationLink>
+                                </PaginationItem>
+                              );
+                            } else if (page === farmerEarningsPage - 2 || page === farmerEarningsPage + 2) {
+                              return <PaginationEllipsis key={page} />;
+                            }
+                            return null;
+                          })}
+                          <PaginationItem>
+                            <PaginationNext 
+                              onClick={() => setFarmerEarningsPage(p => Math.min(totalFarmerEarningsPages, p + 1))}
+                              className={farmerEarningsPage === totalFarmerEarningsPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                            />
+                          </PaginationItem>
+                        </PaginationContent>
+                      </Pagination>
+                    </div>
+                  )}
+                  </>
                 )}
               </CardContent>
             </Card>
 
-            {/* Recent Transactions */}
+            {/* Recent Transactions */
             <Card>
               <CardHeader>
-                <CardTitle>Recent Transactions</CardTitle>
+                <CardTitle>Recent Transactions ({allTransactions.length})</CardTitle>
                 <CardDescription>Latest platform sales and payout activity</CardDescription>
               </CardHeader>
               <CardContent>
-                {recentTransactions.length === 0 ? (
+                {allTransactions.length === 0 ? (
                   <div className="text-center py-12">
                     <ShoppingCart className="mx-auto h-12 w-12 text-muted-foreground" />
                     <h3 className="mt-4 text-lg font-semibold">No transactions found</h3>
                     <p className="text-sm text-muted-foreground">No sales or payouts in selected period</p>
                   </div>
                 ) : (
+                  <>
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -399,7 +487,7 @@ const AdminEarnings = () => {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {recentTransactions.map((tx) => (
+                      {paginatedTransactions.map((tx) => (
                         <TableRow key={tx.id}>
                           <TableCell>
                             <Badge variant={tx.type === "Sale" ? "default" : "outline"}>
@@ -417,10 +505,57 @@ const AdminEarnings = () => {
                       ))}
                     </TableBody>
                   </Table>
+                  {totalTransactionsPages > 1 && (
+                    <div className="mt-4 flex items-center justify-between">
+                      <p className="text-sm text-muted-foreground">
+                        Showing {((transactionsPage - 1) * itemsPerPage) + 1} to {Math.min(transactionsPage * itemsPerPage, allTransactions.length)} of {allTransactions.length} transactions
+                      </p>
+                      <Pagination>
+                        <PaginationContent>
+                          <PaginationItem>
+                            <PaginationPrevious 
+                              onClick={() => setTransactionsPage(p => Math.max(1, p - 1))}
+                              className={transactionsPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                            />
+                          </PaginationItem>
+                          {[...Array(totalTransactionsPages)].map((_, i) => {
+                            const page = i + 1;
+                            if (
+                              page === 1 ||
+                              page === totalTransactionsPages ||
+                              (page >= transactionsPage - 1 && page <= transactionsPage + 1)
+                            ) {
+                              return (
+                                <PaginationItem key={page}>
+                                  <PaginationLink
+                                    onClick={() => setTransactionsPage(page)}
+                                    isActive={page === transactionsPage}
+                                    className="cursor-pointer"
+                                  >
+                                    {page}
+                                  </PaginationLink>
+                                </PaginationItem>
+                              );
+                            } else if (page === transactionsPage - 2 || page === transactionsPage + 2) {
+                              return <PaginationEllipsis key={page} />;
+                            }
+                            return null;
+                          })}
+                          <PaginationItem>
+                            <PaginationNext 
+                              onClick={() => setTransactionsPage(p => Math.min(totalTransactionsPages, p + 1))}
+                              className={transactionsPage === totalTransactionsPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                            />
+                          </PaginationItem>
+                        </PaginationContent>
+                      </Pagination>
+                    </div>
+                  )}
+                  </>
                 )}
               </CardContent>
             </Card>
-          </>
+}</>
         )}
       </div>
     </AdminDashboardLayout>
