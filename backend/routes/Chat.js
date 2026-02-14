@@ -6,6 +6,7 @@ import {
   getUserChats,
   markMessagesAsRead,
   deleteChat,
+  getUnreadMessageCount,
 } from '../controller/Chat.js';
 import { authenticate } from '../middleware/authMiddleware.js';
 
@@ -18,6 +19,9 @@ router.post('/create', getOrCreateChat);
 
 // Get user's chats
 router.get('/user/:userId', getUserChats);
+
+// Get unread message count
+router.get('/unread/:userId', getUnreadMessageCount);
 
 // Get chat messages
 router.get('/:chatId/messages', getChatMessages);
