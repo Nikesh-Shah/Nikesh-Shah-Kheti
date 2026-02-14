@@ -40,9 +40,10 @@ export default function FarmerChat() {
   
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
+  const loadedChatIdRef = useRef(null);
   
   // RTK Query hooks
-  const { data: chatsData, isLoading: chatsLoading } = useGetUserChatsQuery(user?.id, {
+  const { data: chatsData, isLoading: chatsLoading, refetch: refetchChats } = useGetUserChatsQuery(user?.id, {
     skip: !user?.id,
   });
   const { data: messagesData, isLoading: messagesLoading } = useGetChatMessagesQuery(
@@ -83,12 +84,33 @@ export default function FarmerChat() {
     }
   }, [token]);
   
-  // Load messages when messagesData changes
+  // Global socket listener for sidebar updates (always active)
   useEffect(() => {
-    if (messagesData?.data) {
-      setMessages(messagesData.data);
+    const socket = getSocket();
+    if (!socket || !user?.id) return;
+
+    const handleGlobalNewMessage = (message) => {
+      // Refetch chats list to update sidebar
+      refetchChats();
+    };
+
+    socket.on("new:message", handleGlobalNewMessage);
+
+    return () => {
+      socket.off("new:message", handleGlobalNewMessage);
+    };
+  }, [user?.id, refetchChats]);
+  
+  // Load initial messages when chat is selected
+  useEffect(() => {
+    if (messagesData?.data && selectedChat?.chat_id) {
+      // Only set messages if this is a new chat (not already loaded)
+      if (loadedChatIdRef.current !== selectedChat.chat_id) {
+        setMessages(messagesData.data);
+        loadedChatIdRef.current = selectedChat.chat_id;
+      }
     }
-  }, [messagesData]);
+  }, [messagesData?.data, selectedChat?.chat_id]);
   
   // Auto-scroll to bottom
   const scrollToBottom = () => {
@@ -107,7 +129,7 @@ export default function FarmerChat() {
     // Join chat room
     joinChat(selectedChat.chat_id);
 
-    // Listen for new messages
+    // Listen for new messages in selected chat
     const handleNewMessage = (message) => {
       if (message.chat_id === selectedChat.chat_id) {
         setMessages((prev) => [...prev, message]);
@@ -152,6 +174,7 @@ export default function FarmerChat() {
   // Handle chat selection
   const handleChatSelect = (chat) => {
     setSelectedChat(chat);
+    loadedChatIdRef.current = null; // Reset to allow loading new chat messages
     if (chat.unread_count > 0) {
       markAsRead({ chatId: chat.chat_id, userId: user?.id });
     }
