@@ -1,18 +1,7 @@
 import prisma from '../config/prismaClient.js';
 import { LogActions } from '../services/loggingService.js';
 
-/**
- * Get all activity logs with filtering and pagination
- * Query params:
- * - page: Page number (default 1)
- * - limit: Items per page (default 50)
- * - userId: Filter by user ID
- * - action: Filter by action type
- * - entityType: Filter by entity type
- * - startDate: Filter logs after this date
- * - endDate: Filter logs before this date
- * - search: Search in details field
- */
+
 export const getLogs = async (req, res) => {
   try {
     const {
