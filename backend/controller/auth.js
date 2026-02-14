@@ -6,6 +6,7 @@ import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { findOAuthByProviderAndProviderUserId, createOAuth } from '../services/userService.js';
 import { sendPasswordResetEmail, sendPasswordResetConfirmation } from '../services/emailService.js';
+import { logAuth, LogActions, getRequestMetadata } from '../services/loggingService.js';
 import cloudinary from '../config/cloudinary.js';
 import dotenv from 'dotenv';
 dotenv.config();
@@ -105,6 +106,10 @@ if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: MSG_PHONE_LENG
       });
     }
 
+    // Log registration
+    const { ipAddress, userAgent } = getRequestMetadata(req);
+    await logAuth(user.user_id, LogActions.USER_REGISTER, ipAddress, userAgent, `New ${role} registered`);
+
     res.status(201).json({ message: MSG_USER_CREATED, user: { id: user.user_id, email: user.email, role: user.role } });
   } catch (err) {
     res.status(500).json({ error: MSG_SIGNUP_FAILED, details: err.message });
@@ -141,6 +146,10 @@ export const login = async (req,res)=>{
     // Get first_name and last_name from the appropriate role table
     const firstName = user.role === 'FARMER' ? user.farmer?.first_name : user.buyer?.first_name;
     const lastName = user.role === 'FARMER' ? user.farmer?.last_name : user.buyer?.last_name;
+
+    // Log successful login
+    const { ipAddress, userAgent } = getRequestMetadata(req);
+    await logAuth(user.user_id, LogActions.USER_LOGIN, ipAddress, userAgent, 'User logged in successfully');
 
     res.status(200)
     .cookie('token', token, {
@@ -273,6 +282,10 @@ export const completeOAuthProfile = async (req, res) => {
       process.env.JWT_SECRET,
       { expiresIn: '1d' }
     );
+
+    // Log profile completion
+    const { ipAddress, userAgent } = getRequestMetadata(req);
+    await logAuth(user_id, LogActions.PROFILE_UPDATE, ipAddress, userAgent, 'OAuth profile completed');
 
     res.status(200).json({ token, user, message: MSG_PROFILE_COMPLETED });
   } catch (err) {
