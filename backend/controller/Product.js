@@ -1,5 +1,6 @@
 import prisma from '../config/prismaClient.js';
 import cloudinary from '../config/cloudinary.js';
+import { logCRUD, LogActions, getRequestMetadata } from '../services/loggingService.js';
 import { MSG_FAILED_TO_CREATE_PRODUCT, 
   MSG_FAILED_TO_FETCH_PRODUCTS, 
   MSG_PRODUCT_NOT_FOUND,
@@ -66,6 +67,11 @@ export const createProduct = async (req, res) => {
         status: status || 'AVAILABLE', // Default to AVAILABLE
       },
     });
+    
+    // Log product creation
+    const { ipAddress } = getRequestMetadata(req);
+    await logCRUD(Number(farmer_id), LogActions.PRODUCT_CREATE, 'Product', product.product_id, `Created product: ${name}`);
+    
     res.status(201).json(product);
   } catch (err) {
     console.error('Create product error:', err);
@@ -181,6 +187,11 @@ export const updateProduct = async (req, res) => {
         ...(status !== undefined ? { status } : {}),
       },
     });
+    
+    // Log product update
+    const { ipAddress } = getRequestMetadata(req);
+    await logCRUD(req.userId, LogActions.PRODUCT_UPDATE, 'Product', Number(id), `Updated product: ${product.name}`);
+    
     res.status(200).json(product);
   } catch (err) {
     res.status(500).json({ error: MSG_FAILED_TO_UPDATE_PRODUCT, details: err.message });
@@ -190,7 +201,14 @@ export const updateProduct = async (req, res) => {
 export const deleteProduct = async (req, res) => {
   try {
     const { id } = req.params;
+    const product = await prisma.product.findUnique({ where: { product_id: Number(id) } });
+    
     await prisma.product.delete({ where: { product_id: Number(id) } });
+    
+    // Log product deletion
+    const { ipAddress } = getRequestMetadata(req);
+    await logCRUD(req.userId, LogActions.PRODUCT_DELETE, 'Product', Number(id), `Deleted product: ${product?.name || 'Unknown'}`);
+    
     res.status(200).json({ message:  MSG_PRODUCT_DELETED_SUCCESSFULLY });
   } catch (err) {
     res.status(500).json({ error: MSG_FAILED_TO_DELETE_PRODUCT, details: err.message });
