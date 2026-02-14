@@ -18,10 +18,10 @@ export const userApi = createApi({
       query: (userId) => `/users/farmer/${userId}`,
     }),
     updateFarmer: builder.mutation({
-      query: ({ farmerId, ...data }) => ({
+      query: ({ farmerId, formData }) => ({
         url: `/users/farmers/${farmerId}`,
         method: 'PUT',
-        body: data,
+        body: formData,
       }),
       invalidatesTags: ['Users'],
     }),
