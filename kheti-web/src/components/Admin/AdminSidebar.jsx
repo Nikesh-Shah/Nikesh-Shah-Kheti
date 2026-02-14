@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { logout, selectCurrentUser } from "@/store/slices/authSlice";
+import { useLogoutMutation } from "@/store/api/authApi";
 import { 
   Sprout, 
   LayoutDashboard, 
@@ -49,6 +50,7 @@ const AdminSidebar = () => {
   const { state } = useSidebar();
   const isCollapsed = state === "collapsed";
   const user = useSelector(selectCurrentUser);
+  const [logoutMutation] = useLogoutMutation();
 
   const isActive = (path) => location.pathname === path;
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -56,7 +58,12 @@ const AdminSidebar = () => {
   const handleLogout = async () => {
     setIsLoggingOut(true);
     toast.loading("Logging out...", { id: "logout" });
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    try {
+      await logoutMutation().unwrap();
+    } catch (error) {
+      console.error('Logout error:', error);
+      // Continue with client-side logout even if API call fails
+    }
     dispatch(logout());
     toast.success("Logged out successfully!", { id: "logout" });
     setIsLoggingOut(false);
