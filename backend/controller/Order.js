@@ -5,6 +5,7 @@ import {
   MSG_PRODUCT_NOT_FOUND,
 } from '../constants/message.constants.js';
 import { notifyFarmerNewOrder, notifyBuyerOrderStatus } from '../services/notificationService.js';
+import { logTransaction, LogActions, getRequestMetadata } from '../services/loggingService.js';
 
 export const createOrder = async (req, res) => {
   try {
@@ -70,6 +71,11 @@ export const createOrder = async (req, res) => {
     for (const farmerId of farmerIds) {
       await notifyFarmerNewOrder(farmerId, order, buyerName);
     }
+
+    // Log order creation
+    const { ipAddress } = getRequestMetadata(req);
+    await logTransaction(user_id, LogActions.ORDER_CREATE, 'Order', order.order_id, 
+      `Created order #${order.order_id} worth रू${total_amount}`, ipAddress);
 
     res.status(201).json(order);
   } catch (err) {
@@ -213,6 +219,16 @@ export const updateOrder = async (req, res) => {
       if (['CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED'].includes(status)) {
         await notifyBuyerOrderStatus(order.user_id, order, status);
       }
+
+      // Log order status change
+      const { ipAddress } = getRequestMetadata(req);
+      await logTransaction(req.userId, LogActions.ORDER_STATUS_CHANGE, 'Order', Number(id), 
+        `Order #${id} status changed from ${currentOrder.status} to ${status}`, ipAddress);
+    } else if (status || total_amount || delivery_address) {
+      // Log general order update
+      const { ipAddress } = getRequestMetadata(req);
+      await logTransaction(req.userId, LogActions.ORDER_UPDATE, 'Order', Number(id), 
+        `Updated order #${id}`, ipAddress);
     }
 
     res.status(200).json(order);
@@ -290,6 +306,11 @@ export const cancelOrder = async (req, res) => {
 
     // Notify about cancellation
     await notifyBuyerOrderStatus(user_id, updatedOrder, 'CANCELLED');
+
+    // Log order cancellation
+    const { ipAddress } = getRequestMetadata(req);
+    await logTransaction(user_id, LogActions.ORDER_CANCEL, 'Order', Number(id), 
+      `Cancelled order #${id}`, ipAddress);
 
     res.status(200).json(updatedOrder);
   } catch (err) {
