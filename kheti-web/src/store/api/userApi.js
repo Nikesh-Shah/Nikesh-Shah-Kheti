@@ -17,6 +17,14 @@ export const userApi = createApi({
     getFarmerByUserId: builder.query({
       query: (userId) => `/users/farmer/${userId}`,
     }),
+    updateFarmer: builder.mutation({
+      query: ({ farmerId, ...data }) => ({
+        url: `/users/farmers/${farmerId}`,
+        method: 'PUT',
+        body: data,
+      }),
+      invalidatesTags: ['Users'],
+    }),
     updateUser: builder.mutation({
       query: ({ id, ...data }) => ({
         url: `/users/${id}`,
@@ -44,4 +52,5 @@ export const {
   useUpdateUserMutation,
   useDeleteUserMutation,
   useGetFarmerByUserIdQuery,
+  useUpdateFarmerMutation,
 } = userApi;
