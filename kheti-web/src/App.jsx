@@ -9,6 +9,7 @@ import Register from './pages/Register';
 import OAuthSuccess from './pages/OAuthSuccess';
 import CompleteProfile from './pages/CompleteProfile';
 import FarmerDashboard from './pages/farmer/FarmerDashboard';
+import FarmerProfile from './pages/farmer/FarmerProfile';
 import FarmerProducts from './pages/farmer/FarmerProducts';
 import FarmerOrders from './pages/farmer/FarmerOrders';
 import FarmerRecommendations from './pages/farmer/FarmerRecommendations';
@@ -23,6 +24,7 @@ import AdminReports from './pages/admin/AdminReports';
 import AdminUsers from './pages/admin/AdminUsers';
 import AdminDevices from './pages/admin/AdminDevices';
 import AdminEarnings from './pages/admin/AdminEarnings';
+import AdminLogs from './pages/admin/AdminLogs';
 import BuyerProfile from './pages/buyer/BuyerProfile';
 import BuyerOrders from './pages/buyer/BuyerOrders';
 import BuyerChats from './pages/buyer/BuyerChats';
@@ -72,6 +74,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={['FARMER']}>
               <FarmerDashboard />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/farmer/profile" 
+          element={
+            <ProtectedRoute allowedRoles={['FARMER']}>
+              <FarmerProfile />
             </ProtectedRoute>
           } 
         />
@@ -194,6 +204,14 @@ function App() {
               <AdminCategories />
             </ProtectedRoute>
           }
+        />
+        <Route 
+          path="/admin/logs" 
+          element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <AdminLogs />
+            </ProtectedRoute>
+          } 
         />
         <Route 
           path="/admin/devices" 
