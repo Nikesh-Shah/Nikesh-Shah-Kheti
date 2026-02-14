@@ -44,11 +44,14 @@ import autoTable from "jspdf-autotable";
 import { toast } from "sonner";
 
 const COLORS = [
-  "hsl(var(--primary))",
-  "hsl(var(--accent))",
-  "hsl(142, 55%, 60%)",
-  "hsl(142, 35%, 45%)",
-  "hsl(142, 25%, 30%)",
+  "hsl(220, 70%, 50%)",   // Blue
+  "hsl(340, 70%, 50%)",   // Red/Pink
+  "hsl(142, 55%, 60%)",   // Green
+  "hsl(45, 100%, 50%)",   // Yellow/Gold
+  "hsl(280, 60%, 55%)",   // Purple
+  "hsl(25, 95%, 53%)",    // Orange
+  "hsl(195, 100%, 45%)",  // Cyan
+  "hsl(310, 60%, 60%)",   // Magenta
 ];
 
 export default function FarmerReports() {
@@ -570,9 +573,9 @@ export default function FarmerReports() {
                           <Line
                             type="monotone"
                             dataKey="sales"
-                            stroke="hsl(var(--primary))"
+                            stroke="hsl(142, 55%, 45%)"
                             strokeWidth={2}
-                            dot={{ fill: "hsl(var(--primary))" }}
+                            dot={{ fill: "hsl(142, 55%, 45%)" }}
                           />
                         </LineChart>
                       </ResponsiveContainer>
