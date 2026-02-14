@@ -779,3 +779,29 @@ export const changePassword = async (req, res) => {
     });
   }
 };
+
+export const logout = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+
+    // Log the logout action
+    const metadata = getRequestMetadata(req);
+    await logAuth(
+      userId,
+      LogActions.USER_LOGOUT,
+      metadata.ipAddress,
+      metadata.userAgent,
+      'User logged out successfully'
+    );
+
+    return res.status(200).json({
+      message: 'Logged out successfully',
+    });
+  } catch (error) {
+    console.error('Logout error:', error);
+    return res.status(500).json({
+      error: 'Failed to logout',
+      details: error.message,
+    });
+  }
+};
