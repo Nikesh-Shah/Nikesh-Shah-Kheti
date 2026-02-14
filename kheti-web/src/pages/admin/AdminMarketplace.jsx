@@ -36,6 +36,7 @@ import {
   Flag,
   ShoppingCart,
   DollarSign,
+  IndianRupee,
   Package,
   TrendingUp,
   Loader2,
@@ -223,7 +224,7 @@ export default function AdminMarketplace() {
             <CardContent className="pt-6">
               <div className="flex items-center gap-4">
                 <div className="p-3 rounded-lg bg-primary/10">
-                  <DollarSign className="h-6 w-6 text-primary" />
+                  <IndianRupee className="h-6 w-6 text-primary" />
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Total Revenue</p>
