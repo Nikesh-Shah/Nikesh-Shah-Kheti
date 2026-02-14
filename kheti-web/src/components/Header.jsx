@@ -97,12 +97,7 @@ const Header = () => {
               }`}
             >
               {link.label}
-            </  {unreadMessageCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
-                    {unreadMessageCount > 9 ? "9+" : unreadMessageCount}
-                  </span>
-                )}
-              Link>
+            </Link>
           ))}
         </nav>
 
