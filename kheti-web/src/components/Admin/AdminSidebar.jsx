@@ -10,7 +10,8 @@ import {
   BarChart3,
   Users,
   FolderTree,
-  IndianRupee
+  IndianRupee,
+  Activity
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
@@ -36,8 +37,8 @@ const adminLinks = [
   { href: "/admin/users", label: "User Management", icon: Users },
   { href: "/admin/devices", label: "Devices", icon: MapPin },
   { href: "/admin/marketplace", label: "Marketplace", icon: ShoppingCart },
-    { href: "/admin/earnings", label: "Earnings", icon: IndianRupee },
-
+  { href: "/admin/earnings", label: "Earnings", icon: IndianRupee },
+  { href: "/admin/logs", label: "Activity Logs", icon: Activity },
   { href: "/admin/reports", label: "Reports", icon: BarChart3 },
 ];
 
