@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { logout, selectCurrentUser } from "@/store/slices/authSlice";
+import { useLogoutMutation } from "@/store/api/authApi";
 import { useState } from "react";
 import { toast } from "sonner";
 import { 
@@ -19,6 +20,7 @@ import {
   User
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Sidebar,
   SidebarContent,
@@ -55,6 +57,7 @@ const FarmerSidebar = () => {
   const user = useSelector(selectCurrentUser);
   const { state } = useSidebar();
   const isCollapsed = state === "collapsed";
+  const [logoutMutation] = useLogoutMutation();
 
   const isActive = (path) => location.pathname === path;
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -64,7 +67,12 @@ const FarmerSidebar = () => {
   const handleLogout = async () => {
     setIsLoggingOut(true);
     toast.loading("Logging out...", { id: "logout" });
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    try {
+      await logoutMutation().unwrap();
+    } catch (error) {
+      console.error('Logout error:', error);
+      // Continue with client-side logout even if API call fails
+    }
     dispatch(logout());
     toast.success("Logged out successfully!", { id: "logout" });
     setIsLoggingOut(false);
@@ -123,12 +131,13 @@ const FarmerSidebar = () => {
       <SidebarFooter className="border-t border-border">
         <div className="p-4">
           {!isCollapsed && (
-            <div className="flex items-center gap-3 mb-3" onClick={handleProfileClick}>
-              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                <span className="text-sm font-semibold text-primary">
+            <div className="flex items-center gap-3 mb-3 cursor-pointer hover:bg-muted/50 rounded-md p-2 -m-2 transition-colors" onClick={handleProfileClick}>
+              <Avatar className="h-10 w-10">
+                <AvatarImage src={user?.farmer?.profile_image} />
+                <AvatarFallback className="bg-primary/10 text-primary text-sm font-semibold">
                   {user?.farmer?.first_name?.charAt(0) || user?.email?.charAt(0).toUpperCase() || "F"}
-                </span>
-              </div>
+                </AvatarFallback>
+              </Avatar>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-foreground truncate">
                   {user?.farmer?.first_name && user?.farmer?.last_name 
