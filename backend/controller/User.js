@@ -1,4 +1,5 @@
 import prisma from '../config/prismaClient.js';
+import cloudinary from '../config/cloudinary.js';
 import { logCRUD, LogActions, getRequestMetadata } from '../services/loggingService.js';
 
 // Get all users (Admin only)
@@ -187,7 +188,7 @@ export const getFarmerByUserId = async (req, res) => {
 export const updateFarmer = async (req, res) => {
   try {
     const { farmerId } = req.params;
-    const { first_name, last_name, phone, province, district, municipality, profile_image } = req.body;
+    const { first_name, last_name, phone, province, district, municipality } = req.body;
 
     // Check if farmer exists
     const existingFarmer = await prisma.farmer.findUnique({
@@ -201,6 +202,32 @@ export const updateFarmer = async (req, res) => {
       });
     }
 
+    let profile_image_url = existingFarmer.profile_image;
+
+    // Upload profile image to Cloudinary if provided
+    if (req.file) {
+      try {
+        // Convert buffer to base64
+        const b64 = Buffer.from(req.file.buffer).toString('base64');
+        const dataURI = `data:${req.file.mimetype};base64,${b64}`;
+
+        // Upload to Cloudinary
+        const uploadResult = await cloudinary.uploader.upload(dataURI, {
+          folder: 'kheti/profiles',
+          resource_type: 'auto',
+        });
+
+        profile_image_url = uploadResult.secure_url;
+      } catch (uploadError) {
+        console.error('Cloudinary upload error:', uploadError);
+        return res.status(500).json({
+          success: false,
+          message: 'Failed to upload profile image',
+          error: uploadError.message,
+        });
+      }
+    }
+
     // Update farmer profile
     const updatedFarmer = await prisma.farmer.update({
       where: { farmer_id: Number(farmerId) },
@@ -211,7 +238,7 @@ export const updateFarmer = async (req, res) => {
         province,
         district,
         municipality,
-        ...(profile_image && { profile_image }),
+        profile_image: profile_image_url,
       },
     });
 
