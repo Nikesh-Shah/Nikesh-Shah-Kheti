@@ -1,5 +1,5 @@
 import express from 'express';
-import { register, login, googleAuth, googleCallback, completeOAuthProfile, getCurrentUser, forgotPassword, verifyOTP, resetPassword, updateProfile, changePassword } from '../controller/auth.js';
+import { register, login, logout, googleAuth, googleCallback, completeOAuthProfile, getCurrentUser, forgotPassword, verifyOTP, resetPassword, updateProfile, changePassword } from '../controller/auth.js';
 import { authenticate } from '../middleware/authMiddleware.js';
 import { upload } from '../middleware/uploadMiddleware.js';
 
@@ -7,6 +7,7 @@ const router = express.Router();
 
 router.post('/register', register);
 router.post('/login', login);
+router.post('/logout', authenticate, logout);
 
 // Password reset routes
 router.post('/forgot-password', forgotPassword);
