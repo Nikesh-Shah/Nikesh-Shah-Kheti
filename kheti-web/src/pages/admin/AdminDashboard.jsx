@@ -54,9 +54,9 @@ const AdminDashboard = () => {
   const products = useMemo(() => productsData || [], [productsData]);
   const orders = useMemo(() => ordersData || [], [ordersData]);
   const devices = useMemo(() => devicesData || [], [devicesData]);
-  const categories = useMemo(() => categoriesData?.data || [], [categoriesData]);
+  const categories = useMemo(() => categoriesData || [], [categoriesData]);
   const farms = useMemo(() => farmsData || [], [farmsData]);
-  const sensorReadings = useMemo(() => sensorReadingsData?.data || [], [sensorReadingsData]);
+  const sensorReadings = useMemo(() => sensorReadingsData || [], [sensorReadingsData]);
 
   // Calculate stats
   const farmers = useMemo(() => users.filter(u => u.role === 'FARMER'), [users]);
@@ -557,62 +557,7 @@ const AdminDashboard = () => {
           </Card>
         </div>
 
-        {/* Pending Listings */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Pending Listings for Approval</CardTitle>
-                <CardDescription>New products awaiting review</CardDescription>
-              </div>
-              <Link to="/admin/marketplace">
-                <Button variant="outline" size="sm">Review All</Button>
-              </Link>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-border">
-                    <th className="text-left py-3 px-4 text-sm font-medium text-muted-foreground">Product</th>
-                    <th className="text-left py-3 px-4 text-sm font-medium text-muted-foreground">Farmer</th>
-                    <th className="text-left py-3 px-4 text-sm font-medium text-muted-foreground">Price</th>
-                    <th className="text-left py-3 px-4 text-sm font-medium text-muted-foreground">Quantity</th>
-                    <th className="text-right py-3 px-4 text-sm font-medium text-muted-foreground">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pendingListings.map((listing, index) => (
-                    <tr key={index} className="border-b border-border/50 hover:bg-secondary/30 transition-colors">
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                            <Package className="h-5 w-5 text-primary" />
-                          </div>
-                          <span className="text-sm font-medium text-foreground">{listing.product}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-sm text-muted-foreground">{listing.farmer}</td>
-                      <td className="py-3 px-4 text-sm font-medium text-foreground">{listing.price}</td>
-                      <td className="py-3 px-4 text-sm text-muted-foreground">{listing.quantity}</td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center justify-end gap-2">
-                          <Link to={`/admin/products/${listing.id}`}>
-                            <Button size="sm" variant="default" className="h-8">
-                              <Eye className="h-4 w-4 mr-1" />
-                              View
-                            </Button>
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
+
       </div>
     </AdminDashboardLayout>
   );
