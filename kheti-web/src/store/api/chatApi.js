@@ -78,6 +78,12 @@ const chatApi = createApi({
       }),
       invalidatesTags: ["Chat"],
     }),
+
+    // Get unread message count
+    getUnreadMessageCount: builder.query({
+      query: (userId) => `/chat/unread/${userId}`,
+      providesTags: ["Message", "Chat"],
+    }),
   }),
 });
 
@@ -88,6 +94,7 @@ export const {
   useSendMessageMutation,
   useMarkMessagesAsReadMutation,
   useDeleteChatMutation,
+  useGetUnreadMessageCountQuery,
 } = chatApi;
 
 export default chatApi;
