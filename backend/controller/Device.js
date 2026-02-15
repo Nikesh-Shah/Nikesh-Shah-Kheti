@@ -12,7 +12,6 @@ export const createDevice = async (req, res) => {
   try {
     const { farmer_id, unique_hardware_id, device_name, status, assigned_farm_id } = req.body;
     
-    // Validate required fields
     if (!farmer_id || !unique_hardware_id || !device_name) {
       return res.status(400).json({ 
         error: 'Missing required fields', 
@@ -144,13 +143,11 @@ export const deleteDevice = async (req, res) => {
   }
 };
 
-// IoT Device Status Update - No authentication required
 export const updateDeviceStatus = async (req, res) => {
   try {
     const { hardware_id } = req.params;
     const { status } = req.body;
 
-    // Validate status
     const validStatuses = ['ONLINE', 'OFFLINE', 'WARNING'];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ 
