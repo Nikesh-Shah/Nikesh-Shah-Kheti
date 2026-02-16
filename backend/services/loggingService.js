@@ -104,7 +104,6 @@ export const createLog = async (logData) => {
 
     return log;
   } catch (error) {
-    // Don't throw error to prevent logging from breaking main operations
     console.error('Failed to create activity log:', error.message);
     return null;
   }
@@ -152,9 +151,7 @@ export const logCRUD = async (userId, action, entityType, entityId, details = nu
   });
 };
 
-/**
- * Log system activity (no user associated)
- */
+
 export const logSystemActivity = async (action, details) => {
   return createLog({
     userId: null,
@@ -167,8 +164,20 @@ export const logSystemActivity = async (action, details) => {
  * Helper to extract IP and User-Agent from Express request
  */
 export const getRequestMetadata = (req) => {
+  let ipAddress = req.ip || req.connection?.remoteAddress || null;
+  
+  // Convert IPv6 localhost to IPv4
+  if (ipAddress === '::1' || ipAddress === '::ffff:127.0.0.1') {
+    ipAddress = '127.0.0.1';
+  }
+  
+  // Remove IPv6 prefix if present
+  if (ipAddress && ipAddress.startsWith('::ffff:')) {
+    ipAddress = ipAddress.replace('::ffff:', '');
+  }
+  
   return {
-    ipAddress: req.ip || req.connection?.remoteAddress || null,
+    ipAddress,
     userAgent: req.get('user-agent') || null,
   };
 };
