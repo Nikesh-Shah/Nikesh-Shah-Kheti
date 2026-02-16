@@ -4,6 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import {
   Select,
   SelectContent,
@@ -79,7 +81,7 @@ export default function AdminLogs() {
   const [actionFilter, setActionFilter] = useState("all");
   const [entityFilter, setEntityFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
-  const limit = 50;
+  const limit = 10;
 
   // API calls
   const { data: logsData, isLoading: logsLoading } = useGetLogsQuery({
@@ -195,23 +197,57 @@ export default function AdminLogs() {
 
   const handleExport = async () => {
     try {
-      const blob = await exportLogs({
-        action: actionFilter !== 'all' ? actionFilter : undefined,
-        entityType: entityFilter !== 'all' ? entityFilter : undefined,
-      }).unwrap();
+      const doc = new jsPDF('l', 'mm', 'a4'); // Landscape orientation
       
-      // Create download link
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `activity-logs-${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      // Add title
+      doc.setFontSize(18);
+      doc.text('Activity Logs Report', 14, 15);
       
-      toast.success("Logs exported successfully");
+      // Add metadata
+      doc.setFontSize(10);
+      doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 22);
+      doc.text(`Total Logs: ${totalLogs}`, 14, 27);
+      if (actionFilter !== 'all') {
+        doc.text(`Filter: ${actionFilter.replace(/_/g, ' ')}`, 14, 32);
+      }
+      
+      // Prepare table data
+      const tableData = logs.map(log => [
+        new Date(log.created_at).toLocaleString(),
+        log.action.replace(/_/g, ' '),
+        log.user_name,
+        log.user_role || 'N/A',
+        log.entity_type || '-',
+        log.details || '-',
+        log.ip_address || '-'
+      ]);
+      
+      // Add table using autoTable
+      autoTable(doc, {
+        startY: actionFilter !== 'all' ? 37 : 32,
+        head: [['Timestamp', 'Action', 'User', 'Role', 'Entity', 'Details', 'IP Address']],
+        body: tableData,
+        theme: 'grid',
+        styles: { fontSize: 8, cellPadding: 2 },
+        headStyles: { fillColor: [59, 130, 246], textColor: 255 },
+        columnStyles: {
+          0: { cellWidth: 35 },
+          1: { cellWidth: 30 },
+          2: { cellWidth: 30 },
+          3: { cellWidth: 20 },
+          4: { cellWidth: 25 },
+          5: { cellWidth: 60 },
+          6: { cellWidth: 25 }
+        },
+        margin: { left: 14, right: 14 }
+      });
+      
+      // Save PDF
+      doc.save(`activity-logs-${new Date().toISOString().split('T')[0]}.pdf`);
+      
+      toast.success("Logs exported as PDF successfully");
     } catch (error) {
+      console.error('Export error:', error);
       toast.error("Failed to export logs");
     }
   };
