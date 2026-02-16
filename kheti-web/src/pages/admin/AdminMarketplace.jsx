@@ -60,7 +60,7 @@ import {
   Loader2,
   AlertTriangle,
 } from "lucide-react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useGetAllProductsQuery, useDeleteProductMutation } from "@/store/api/productApi";
 import { useGetAllOrdersQuery } from "@/store/api/orderApi";
 import { useGetAllUsersQuery } from "@/store/api/userApi";
@@ -199,7 +199,7 @@ export default function AdminMarketplace() {
   const totalListingsPages = Math.ceil(filteredListings.length / itemsPerPage);
 
   // Reset listings page when search changes
-  useMemo(() => {
+  useEffect(() => {
     setListingsPage(1);
   }, [searchListings]);
 
@@ -225,7 +225,7 @@ export default function AdminMarketplace() {
   const totalOrdersPages = Math.ceil(filteredOrders.length / itemsPerPage);
 
   // Reset orders page when search changes
-  useMemo(() => {
+  useEffect(() => {
     setOrdersPage(1);
   }, [searchOrders]);
 
