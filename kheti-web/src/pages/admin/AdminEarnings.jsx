@@ -1,8 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import {
   Pagination,
   PaginationContent,
@@ -156,7 +158,7 @@ const AdminEarnings = () => {
   const totalFarmerEarningsPages = Math.ceil(filteredFarmerEarnings.length / itemsPerPage);
 
   // Reset farmer earnings page when search changes
-  useMemo(() => {
+  useEffect(() => {
     setFarmerEarningsPage(1);
   }, [searchTerm]);
 
@@ -209,21 +211,98 @@ const AdminEarnings = () => {
   }, [timePeriod]);
 
   const handleExport = () => {
-    const exportData = {
-      period: timePeriod,
-      stats,
-      farmerEarnings,
-      recentTransactions: allTransactions,
-    };
-    
-    const dataStr = JSON.stringify(exportData, null, 2);
-    const dataBlob = new Blob([dataStr], { type: 'application/json' });
-    const url = URL.createObjectURL(dataBlob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `earnings-report-${new Date().toISOString().split('T')[0]}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+    try {
+      const doc = new jsPDF('p', 'mm', 'a4');
+      
+      // Add title
+      doc.setFontSize(20);
+      doc.text('Earnings Report', 14, 15);
+      
+      // Add metadata
+      doc.setFontSize(10);
+      doc.text(`Period: ${timePeriod.replace('-', ' ').toUpperCase()}`, 14, 25);
+      doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 30);
+      
+      // Add stats summary
+      doc.setFontSize(12);
+      doc.setFont(undefined, 'bold');
+      doc.text('Financial Summary', 14, 40);
+      doc.setFont(undefined, 'normal');
+      doc.setFontSize(10);
+      doc.text(`Total Revenue: Rs ${stats.totalPlatformRevenue.toLocaleString()}`, 14, 47);
+      doc.text(`Commission (5%): Rs ${stats.totalCommission.toLocaleString()}`, 14, 52);
+      doc.text(`Pending Payouts: Rs ${stats.totalPendingPayouts.toLocaleString()}`, 14, 57);
+      doc.text(`Active Sellers: ${stats.activeSellers}`, 14, 62);
+      
+      // Farmer Earnings Table
+      doc.setFontSize(12);
+      doc.setFont(undefined, 'bold');
+      doc.text('Farmer Earnings', 14, 72);
+      
+      const farmerTableData = filteredFarmerEarnings.map(farmer => [
+        farmer.name,
+        `Rs ${farmer.totalSales.toLocaleString()}`,
+        `Rs ${farmer.commission.toLocaleString()}`,
+        `Rs ${farmer.pending.toLocaleString()}`,
+        farmer.status
+      ]);
+      
+      autoTable(doc, {
+        startY: 75,
+        head: [['Farmer', 'Total Sales', 'Commission', 'Pending', 'Status']],
+        body: farmerTableData,
+        theme: 'grid',
+        styles: { fontSize: 9, cellPadding: 2 },
+        headStyles: { fillColor: [59, 130, 246], textColor: 255 },
+        columnStyles: {
+          0: { cellWidth: 50 },
+          1: { cellWidth: 35 },
+          2: { cellWidth: 30 },
+          3: { cellWidth: 30 },
+          4: { cellWidth: 25 }
+        },
+        margin: { left: 14, right: 14 }
+      });
+      
+      // Recent Transactions Table
+      const finalY = doc.lastAutoTable.finalY || 75;
+      doc.setFontSize(12);
+      doc.setFont(undefined, 'bold');
+      doc.text('Recent Transactions', 14, finalY + 10);
+      
+      const transactionTableData = allTransactions.slice(0, 20).map(txn => [
+        txn.date,
+        txn.farmer,
+        txn.buyer,
+        `Rs ${txn.amount.toLocaleString()}`,
+        `Rs ${txn.commission.toLocaleString()}`,
+        txn.status
+      ]);
+      
+      autoTable(doc, {
+        startY: finalY + 13,
+        head: [['Date', 'Farmer', 'Buyer', 'Amount', 'Commission', 'Status']],
+        body: transactionTableData,
+        theme: 'grid',
+        styles: { fontSize: 8, cellPadding: 2 },
+        headStyles: { fillColor: [59, 130, 246], textColor: 255 },
+        columnStyles: {
+          0: { cellWidth: 25 },
+          1: { cellWidth: 35 },
+          2: { cellWidth: 35 },
+          3: { cellWidth: 25 },
+          4: { cellWidth: 25 },
+          5: { cellWidth: 25 }
+        },
+        margin: { left: 14, right: 14 }
+      });
+      
+      // Save PDF
+      doc.save(`earnings-report-${new Date().toISOString().split('T')[0]}.pdf`);
+    } catch (error) {
+      console.error('Export error:', error);
+      alert('Failed to generate PDF report');
+    }
   };
 
   return (
