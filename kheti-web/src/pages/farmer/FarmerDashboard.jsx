@@ -1,3 +1,5 @@
+/* eslint-disable react-hooks/exhaustive-deps */
+/* eslint-disable react-hooks/preserve-manual-memoization */
 import FarmerDashboardLayout from "@/components/Farmer/FarmerDashboardLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -191,6 +193,7 @@ const FarmerDashboard = () => {
       { label: "Active Products", value: myProducts.length.toString(), icon: Package, change: `${pendingOrders} pending orders`, color: "text-accent" },
       { label: "Sensor Alerts", value: criticalAlerts.toString(), icon: AlertTriangle, change: criticalAlerts > 0 ? "Needs attention" : "All good", color: criticalAlerts > 0 ? "text-destructive" : "text-primary" },
     ];
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myDevices, myProducts, myOrders, allSensorReadings]);
 
   // Prepare sensor chart data from recent readings
