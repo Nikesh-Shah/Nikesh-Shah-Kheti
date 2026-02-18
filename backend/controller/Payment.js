@@ -134,7 +134,6 @@ export const initiateEsewa = async (req, res) => {
       });
     }
 
-    // Log payment initiation
     const { ipAddress } = getRequestMetadata(req);
     await logTransaction(null, LogActions.PAYMENT_INITIATED, 'Payment', payment.payment_id, 
       `Initiated eSewa payment for order #${order_id}`, ipAddress);
@@ -194,7 +193,6 @@ export const verifyEsewa = async (req, res) => {
         await notifyPaymentStatus(payment.order.user_id, payment, 'COMPLETED');
       }
 
-      // Log successful payment
       await logTransaction(payment.order?.user_id, LogActions.PAYMENT_SUCCESS, 'Payment', payment.payment_id, 
         `Payment completed for order #${payment.order_id} - रू${total_amount}`);
 
@@ -211,7 +209,6 @@ export const verifyEsewa = async (req, res) => {
         data: { status: 'CANCELLED' },
       });
 
-      // Log failed payment
       await logTransaction(payment.order?.user_id, LogActions.PAYMENT_FAILED, 'Payment', payment.payment_id, 
         `Payment failed for order #${payment.order_id}`);
 
