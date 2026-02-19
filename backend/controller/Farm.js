@@ -12,7 +12,6 @@ export const createFarm = async (req, res) => {
   try {
     const { farmer_id, name, location, area, area_unit, soil_type, current_crop } = req.body;
     
-    // Validate required fields
     if (!farmer_id || !name || !location) {
       return res.status(400).json({ 
         error: 'Missing required fields', 
@@ -20,7 +19,6 @@ export const createFarm = async (req, res) => {
       });
     }
 
-    // Verify farmer exists
     const farmerExists = await prisma.farmer.findUnique({
       where: { farmer_id: Number(farmer_id) },
     });
