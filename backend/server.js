@@ -23,6 +23,7 @@ import notificationRoutes from './routes/Notification.js';
 import {MSG_SERVER_IS_RUNNING } from './constants/message.constants.js';
 import cookieParser from 'cookie-parser';
 import { initializeSocket } from './config/socket.js';
+import { startPaymentReconciliationJob } from './jobs/paymentReconciliationJob.js';
  
 
 
@@ -70,4 +71,5 @@ app.use('/api/notifications', notificationRoutes);
 server.listen(PORT, () => {
   console.log(`${MSG_SERVER_IS_RUNNING} ${PORT}`);
   console.log('Socket.IO server initialized');
+  startPaymentReconciliationJob();
 });
