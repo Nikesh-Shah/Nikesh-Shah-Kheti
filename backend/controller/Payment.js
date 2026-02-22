@@ -244,3 +244,108 @@ export const checkEsewaStatus = async (req, res) => {
     res.status(500).json({ error: 'Failed to check eSewa status', details: err.message });
   }
 };
+
+/**
+ * Payment Reconciliation
+ * Finds all PENDING eSewa payments older than `thresholdMinutes` (default 10),
+ * re-checks their status with eSewa, and updates payment + order accordingly.
+ * Call this from an admin endpoint or a cron job.
+ */
+export const reconcileEsewaPayments = async (req, res) => {
+  try {
+    const thresholdMinutes = Number(req.query.threshold_minutes) || 10;
+    const thresholdDate = new Date(Date.now() - thresholdMinutes * 60 * 1000);
+
+    // Find all PENDING esewa payments older than the threshold
+    const pendingPayments = await prisma.payment.findMany({
+      where: {
+        payment_method: 'esewa',
+        status: 'PENDING',
+        transaction_uuid: { not: null },
+        created_at: { lt: thresholdDate },
+      },
+      include: { order: { include: { user: true } } },
+    });
+
+    if (pendingPayments.length === 0) {
+      return res.status(200).json({ message: 'No pending payments to reconcile', reconciled: [] });
+    }
+
+    const results = [];
+
+    for (const payment of pendingPayments) {
+      const result = { payment_id: payment.payment_id, transaction_uuid: payment.transaction_uuid, action: null, esewaStatus: null };
+
+      try {
+        const statusCheck = await checkTransactionStatus(payment.transaction_uuid, payment.amount);
+        result.esewaStatus = statusCheck.status;
+
+        if (statusCheck.status === 'COMPLETE') {
+          await prisma.payment.update({
+            where: { payment_id: payment.payment_id },
+            data: {
+              status: 'COMPLETED',
+              transaction_code: statusCheck.ref_id || null,
+            },
+          });
+
+          await prisma.order.update({
+            where: { order_id: payment.order_id },
+            data: { status: 'CONFIRMED' },
+          });
+
+          if (payment.order?.user_id) {
+            await notifyPaymentStatus(payment.order.user_id, payment, 'COMPLETED');
+          }
+
+          await logTransaction(
+            payment.order?.user_id,
+            LogActions.PAYMENT_SUCCESS,
+            'Payment',
+            payment.payment_id,
+            `[Reconciliation] Payment completed for order #${payment.order_id} - रू${payment.amount}`
+          );
+
+          result.action = 'MARKED_COMPLETED';
+
+        } else if (['FAILED', 'AMBIGUOUS', 'NOT_FOUND'].includes(statusCheck.status)) {
+          await prisma.payment.update({
+            where: { payment_id: payment.payment_id },
+            data: { status: 'FAILED' },
+          });
+
+          await prisma.order.update({
+            where: { order_id: payment.order_id },
+            data: { status: 'CANCELLED' },
+          });
+
+          await logTransaction(
+            payment.order?.user_id,
+            LogActions.PAYMENT_FAILED,
+            'Payment',
+            payment.payment_id,
+            `[Reconciliation] Payment failed for order #${payment.order_id} (eSewa status: ${statusCheck.status})`
+          );
+
+          result.action = 'MARKED_FAILED';
+
+        } else {
+          // Still pending on eSewa side — leave as is
+          result.action = 'SKIPPED_STILL_PENDING';
+        }
+      } catch (innerErr) {
+        result.action = 'ERROR';
+        result.error = innerErr.message;
+      }
+
+      results.push(result);
+    }
+
+    return res.status(200).json({
+      message: `Reconciliation complete. Processed ${pendingPayments.length} payment(s).`,
+      reconciled: results,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Reconciliation failed', details: err.message });
+  }
+};
