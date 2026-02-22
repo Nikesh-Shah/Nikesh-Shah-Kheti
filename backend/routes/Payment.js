@@ -8,8 +8,10 @@ import {
   deletePayment,
   initiateEsewa,
   verifyEsewa,
-  checkEsewaStatus
+  checkEsewaStatus,
+  reconcileEsewaPayments
 } from '../controller/Payment.js';
+import { authenticate, authorize } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
@@ -17,6 +19,8 @@ const router = express.Router();
 router.post('/esewa/initiate', initiateEsewa);
 router.get('/esewa/verify', verifyEsewa);
 router.get('/esewa/status/:transaction_uuid', checkEsewaStatus);
+// Admin-only: manually trigger payment reconciliation
+router.post('/esewa/reconcile', authenticate, authorize(['ADMIN']), reconcileEsewaPayments);
 
 router.post('/', createPayment);
 router.get('/', getAllPayments);
