@@ -245,18 +245,12 @@ export const checkEsewaStatus = async (req, res) => {
   }
 };
 
-/**
- * Payment Reconciliation
- * Finds all PENDING eSewa payments older than `thresholdMinutes` (default 10),
- * re-checks their status with eSewa, and updates payment + order accordingly.
- * Call this from an admin endpoint or a cron job.
- */
+
 export const reconcileEsewaPayments = async (req, res) => {
   try {
     const thresholdMinutes = Number(req.query.threshold_minutes) || 10;
     const thresholdDate = new Date(Date.now() - thresholdMinutes * 60 * 1000);
 
-    // Find all PENDING esewa payments older than the threshold
     const pendingPayments = await prisma.payment.findMany({
       where: {
         payment_method: 'esewa',
@@ -330,7 +324,6 @@ export const reconcileEsewaPayments = async (req, res) => {
           result.action = 'MARKED_FAILED';
 
         } else {
-          // Still pending on eSewa side — leave as is
           result.action = 'SKIPPED_STILL_PENDING';
         }
       } catch (innerErr) {
