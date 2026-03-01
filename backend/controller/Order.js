@@ -10,6 +10,11 @@ import { logTransaction, LogActions, getRequestMetadata } from '../services/logg
 export const createOrder = async (req, res) => {
   try {
     const { user_id, total_amount, status, delivery_address, order_items } = req.body;
+    // Use req.userId (from auth middleware) as fallback if body user_id is missing/undefined
+    const resolvedUserId = parseInt(user_id) || req.userId;
+    if (!resolvedUserId) {
+      return res.status(400).json({ error: 'user_id is required' });
+    }
     
     // Validate product availability and quantity
     for (const item of order_items) {
@@ -38,7 +43,7 @@ export const createOrder = async (req, res) => {
     
     const order = await prisma.order.create({
       data: {
-        user_id,
+        user_id: resolvedUserId,
         total_amount,
         status,
         delivery_address,
@@ -74,7 +79,7 @@ export const createOrder = async (req, res) => {
 
     // Log order creation
     const { ipAddress } = getRequestMetadata(req);
-    await logTransaction(user_id, LogActions.ORDER_CREATE, 'Order', order.order_id, 
+    await logTransaction(resolvedUserId, LogActions.ORDER_CREATE, 'Order', order.order_id, 
       `Created order #${order.order_id} worth रू${total_amount}`, ipAddress);
 
     res.status(201).json(order);
