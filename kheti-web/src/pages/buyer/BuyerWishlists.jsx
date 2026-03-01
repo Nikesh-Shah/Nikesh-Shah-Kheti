@@ -1,7 +1,9 @@
 import BuyerLayout from "@/components/Buyer/BuyerLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Heart, ShoppingCart, Trash2, Loader2 } from "lucide-react";
+import { useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
@@ -9,27 +11,32 @@ import {
   useRemoveFromWishlistMutation,
   useClearWishlistMutation,
 } from "@/store/api/wishlistApi";
-import { useAddItemToCartMutation } from "@/store/api/cartApi";
+import {
+  useGetCartByUserIdQuery,
+  useCreateCartMutation,
+  useAddItemToCartMutation,
+} from "@/store/api/cartApi";
 import { toast } from "sonner";
 
 export default function BuyerWishlists() {
   const { user } = useSelector((state) => state.auth);
   const navigate = useNavigate();
+  const [clearDialogOpen, setClearDialogOpen] = useState(false);
 
-  // Fetch wishlist
+  // Wishlist
   const {
-    data: wishlistData,
+    data: wishlistItems = [],
     isLoading,
     error,
-  } = useGetWishlistQuery(user?.id, {
-    skip: !user?.id,
-  });
+  } = useGetWishlistQuery(user?.id, { skip: !user?.id });
 
   const [removeFromWishlist, { isLoading: isRemoving }] = useRemoveFromWishlistMutation();
   const [clearWishlist, { isLoading: isClearing }] = useClearWishlistMutation();
-  const [addToCart, { isLoading: isAddingToCart }] = useAddItemToCartMutation();
 
-  const wishlistItems = wishlistData?.data || [];
+  // Cart
+  const { data: cart, refetch: refetchCart } = useGetCartByUserIdQuery(user?.id, { skip: !user?.id });
+  const [createCart] = useCreateCartMutation();
+  const [addItemToCart, { isLoading: isAddingToCart }] = useAddItemToCartMutation();
 
   const handleRemoveItem = async (wishlistId) => {
     try {
@@ -37,45 +44,41 @@ export default function BuyerWishlists() {
       toast.success("Item removed from wishlist");
     } catch (error) {
       toast.error("Failed to remove item");
-      console.error("Error removing item:", error);
     }
   };
 
   const handleClearWishlist = async () => {
     if (!user?.id) return;
-    if (!confirm("Are you sure you want to clear your entire wishlist?")) return;
-
     try {
       await clearWishlist(user.id).unwrap();
       toast.success("Wishlist cleared");
     } catch (error) {
       toast.error("Failed to clear wishlist");
-      console.error("Error clearing wishlist:", error);
+    } finally {
+      setClearDialogOpen(false);
     }
   };
 
   const handleAddToCart = async (product) => {
-    if (!user?.cart_id) {
-      toast.error("Cart not found. Please refresh the page.");
-      return;
-    }
-
     try {
-      await addToCart({
-        cart_id: user.cart_id,
+      let cartId = cart?.cart_id || cart?.id;
+      if (!cartId) {
+        const newCart = await createCart({ user_id: user.id }).unwrap();
+        cartId = newCart.cart_id || newCart.id;
+        await refetchCart();
+      }
+      await addItemToCart({
+        cart_id: cartId,
         product_id: product.product_id,
         quantity: 1,
       }).unwrap();
-      toast.success("Added to cart");
+      toast.success(`${product.name} added to cart!`);
     } catch (error) {
-      toast.error("Failed to add to cart");
-      console.error("Error adding to cart:", error);
+      toast.error(error?.data?.message || "Failed to add to cart");
     }
   };
 
-  const isInStock = (product) => {
-    return product?.status === "AVAILABLE";
-  };
+  const isInStock = (product) => product?.status === "AVAILABLE";
 
   if (isLoading) {
     return (
@@ -115,7 +118,7 @@ export default function BuyerWishlists() {
           {wishlistItems.length > 0 && (
             <Button
               variant="outline"
-              onClick={handleClearWishlist}
+              onClick={() => setClearDialogOpen(true)}
               disabled={isClearing}
             >
               {isClearing ? (
@@ -154,9 +157,9 @@ export default function BuyerWishlists() {
                 <Card key={item.wishlist_id} className="overflow-hidden group">
                   <div className="relative">
                     <div className="w-full h-48 bg-muted flex items-center justify-center overflow-hidden">
-                      {product?.product_image ? (
+                      {product?.image_url ? (
                         <img
-                          src={product.product_image}
+                          src={product.image_url}
                           alt={product.name}
                           className="w-full h-full object-cover"
                         />
@@ -228,6 +231,17 @@ export default function BuyerWishlists() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={clearDialogOpen}
+        onOpenChange={setClearDialogOpen}
+        onConfirm={handleClearWishlist}
+        title="Clear Wishlist"
+        description="Are you sure you want to remove all items from your wishlist? This action cannot be undone."
+        confirmText={isClearing ? "Clearing..." : "Clear All"}
+        cancelText="Cancel"
+        variant="destructive"
+      />
     </BuyerLayout>
   );
 }
