@@ -27,7 +27,7 @@ import { useMemo, useState } from "react";
 const ProductCard = ({ product, index }) => {
   const navigate = useNavigate();
   const user = useSelector(selectCurrentUser);
-  const userId = user?.id;
+  const userId = user?.id || user?.user_id;
   
   const { data: cart, isLoading: cartLoading, refetch } = useGetCartByUserIdQuery(userId, { skip: !userId });
   const [createCart] = useCreateCartMutation();
