@@ -22,11 +22,13 @@ import {
   MapPin,
   AlertCircle,
   Star,
+  XCircle,
 } from "lucide-react";
 import { useSelector } from "react-redux";
 import { selectCurrentUser } from "@/store/slices/authSlice";
-import { useGetOrdersByUserIdQuery } from "@/store/api/orderApi";
+import { useGetOrdersByUserIdQuery, useCancelOrderMutation } from "@/store/api/orderApi";
 import { useCreateReviewMutation, useGetReviewsByUserIdQuery } from "@/store/api/reviewApi";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -73,14 +75,17 @@ const formatDate = (dateString) => {
 
 export default function BuyerOrders() {
   const user = useSelector(selectCurrentUser);
-  const { data: ordersData, isLoading, error } = useGetOrdersByUserIdQuery(user?.id, {
-    skip: !user?.id,
+  const userId = user?.id || user?.user_id;
+  const { data: ordersData, isLoading, error } = useGetOrdersByUserIdQuery(userId, {
+    skip: !userId,
   });
-  const { data: userReviewsData } = useGetReviewsByUserIdQuery(user?.id, {
-    skip: !user?.id,
+  const { data: userReviewsData } = useGetReviewsByUserIdQuery(userId, {
+    skip: !userId,
   });
   const [createReview, { isLoading: isSubmittingReview }] = useCreateReviewMutation();
-  
+  const [cancelOrder, { isLoading: isCancelling }] = useCancelOrderMutation();
+
+  const [cancelDialog, setCancelDialog] = useState({ open: false, orderId: null });
   const [ratingDialog, setRatingDialog] = useState({
     open: false,
     orderItem: null,
@@ -88,6 +93,17 @@ export default function BuyerOrders() {
     rating: 0,
     comment: "",
   });
+
+  const handleCancelOrder = async () => {
+    try {
+      await cancelOrder(cancelDialog.orderId).unwrap();
+      toast.success("Order cancelled successfully");
+    } catch (error) {
+      toast.error(error?.data?.error || "Failed to cancel order");
+    } finally {
+      setCancelDialog({ open: false, orderId: null });
+    }
+  };
 
   // Check if a product in an order has been reviewed
   const hasReviewed = (orderId, productId) => {
@@ -368,6 +384,18 @@ export default function BuyerOrders() {
                           )}
                         </div>
                         <div className="flex gap-2">
+                          {["PENDING", "PROCESSING"].includes(order.status) && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => setCancelDialog({ open: true, orderId: order.order_id })}
+                              disabled={isCancelling}
+                            >
+                              <XCircle className="mr-2 h-4 w-4" />
+                              Cancel
+                            </Button>
+                          )}
                           <Dialog>
                             <DialogTrigger asChild>
                               <Button variant="outline" size="sm">
@@ -580,6 +608,18 @@ export default function BuyerOrders() {
           </DialogContent>
         </Dialog>
       </div>
+
+      {/* Cancel Order Confirmation */}
+      <ConfirmDialog
+        open={cancelDialog.open}
+        onOpenChange={(open) => setCancelDialog({ open, orderId: null })}
+        onConfirm={handleCancelOrder}
+        title="Cancel Order"
+        description={`Are you sure you want to cancel Order #${cancelDialog.orderId}? This action cannot be undone.`}
+        confirmText={isCancelling ? "Cancelling..." : "Cancel Order"}
+        cancelText="Keep Order"
+        variant="destructive"
+      />
     </BuyerLayout>
   );
 }
