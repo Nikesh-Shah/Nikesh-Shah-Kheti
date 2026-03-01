@@ -28,6 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Plus, Edit, Trash2, Eye, Package, Loader2, Upload } from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useState, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { 
@@ -44,6 +45,8 @@ export default function FarmerProducts() {
   const { data: farmerData, isLoading: farmerLoading } = useGetFarmerByUserIdQuery(user?.id);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [productToDelete, setProductToDelete] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [imageFiles, setImageFiles] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
@@ -213,14 +216,19 @@ export default function FarmerProducts() {
     setIsEditOpen(true);
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this product?')) {
-      try {
-        await deleteProduct(id).unwrap();
-      } catch (error) {
-        console.error('Failed to delete product:', error);
-        alert('Failed to delete product');
-      }
+  const handleDeleteClick = (product) => {
+    setProductToDelete(product);
+    setIsDeleteOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!productToDelete) return;
+    try {
+      await deleteProduct(productToDelete.product_id).unwrap();
+      setIsDeleteOpen(false);
+      setProductToDelete(null);
+    } catch (error) {
+      console.error('Failed to delete product:', error);
     }
   };
 
@@ -695,8 +703,7 @@ export default function FarmerProducts() {
                             variant="ghost"
                             size="icon"
                             className="text-destructive"
-                            onClick={() => handleDelete(product.product_id)}
-                            disabled={isDeleting}
+                            onClick={() => handleDeleteClick(product)}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -716,6 +723,19 @@ export default function FarmerProducts() {
           </CardContent>
         </Card>
       </div>
+      <ConfirmDialog
+        open={isDeleteOpen}
+        onOpenChange={(open) => {
+          setIsDeleteOpen(open);
+          if (!open) setProductToDelete(null);
+        }}
+        onConfirm={handleDeleteConfirm}
+        title="Delete Product"
+        description={`Are you sure you want to delete "${productToDelete?.name}"? This action cannot be undone.`}
+        confirmText={isDeleting ? "Deleting..." : "Delete"}
+        cancelText="Cancel"
+        variant="destructive"
+      />
     </FarmerDashboardLayout>
   );
 }
