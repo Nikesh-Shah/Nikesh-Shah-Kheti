@@ -705,7 +705,15 @@ export const updateProfile = async (req, res) => {
 
     return res.status(200).json({
       message: 'Profile updated successfully',
-      user: updatedUser,
+      user: {
+        id: updatedUser.user_id,
+        email: updatedUser.email,
+        role: updatedUser.role,
+        first_name: updatedUser.role === 'FARMER' ? updatedUser.farmer?.first_name : updatedUser.buyer?.first_name,
+        last_name: updatedUser.role === 'FARMER' ? updatedUser.farmer?.last_name : updatedUser.buyer?.last_name,
+        farmer: updatedUser.farmer || null,
+        buyer: updatedUser.buyer || null,
+      },
     });
   } catch (error) {
     console.error('Update profile error:', error);
