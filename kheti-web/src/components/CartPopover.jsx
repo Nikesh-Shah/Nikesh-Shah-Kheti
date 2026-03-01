@@ -32,7 +32,7 @@ const CartPopover = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const user = useSelector(selectCurrentUser);
-  const userId = user?.id;
+  const userId = user?.id || user?.user_id;
   const { data: cart, isLoading } = useGetCartByUserIdQuery(userId, { skip: !userId });
   const [updateCartItem, { isLoading: updating }] = useUpdateCartItemMutation();
   const [removeCartItem, { isLoading: removing }] = useRemoveCartItemMutation();
