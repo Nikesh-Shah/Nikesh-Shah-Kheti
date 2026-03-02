@@ -323,12 +323,14 @@ const FarmerDashboard = () => {
     }
 
     return [...myPredictions]
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
       .slice(0, 3)
       .map(pred => ({
-        crop: pred.predictedCrop || 'Unknown',
+        crop: pred.recommended_crop || 'Unknown',
         confidence: Math.round((pred.confidence || 0) * 100),
-        reason: pred.soilType ? `Soil: ${pred.soilType}, pH: ${pred.pH || 'N/A'}` : 'Based on sensor data',
+        reason: pred.input_data
+          ? `pH: ${pred.input_data.ph ?? 'N/A'}, N: ${pred.input_data.nitrogen ?? 'N/A'}`
+          : 'Based on sensor data',
       }));
   }, [myPredictions]);
 
