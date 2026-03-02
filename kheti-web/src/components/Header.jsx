@@ -27,7 +27,7 @@ const Header = () => {
   // Get unread message count
   const { data: unreadData, refetch: refetchUnread } = useGetUnreadMessageCountQuery(user?.id, {
     skip: !user?.id,
-    pollingInterval: 30000, // Refetch every 30 seconds
+    pollingInterval: 30000, 
   });
 
   const unreadMessageCount = unreadData?.data?.count || 0;
@@ -70,7 +70,7 @@ const Header = () => {
       
       dispatch(logout());
       toast.success("Logged out successfully!", { id: "logout" });
-      navigate('/');
+      navigate('/login');
     } catch (error) {
       console.error('Logout error:', error);
       // Continue with client-side logout even if API call fails
@@ -120,10 +120,8 @@ const Header = () => {
           </div>
         )}
 
-        {/* User Menu - Logged In */}
         {isAuthenticated && (
           <div className="hidden md:flex items-center gap-4">
-            {/* Chat Icon - Only for BUYER */}
             {user?.role === 'BUYER' && (
               <Link 
                 to="/buyer/chat" 
@@ -134,11 +132,8 @@ const Header = () => {
                 <MessageCircle className="h-5 w-5" />
               </Link>
             )}
-            {/* Notification Icon */}
             <NotificationPopover />
-            {/* Cart Icon - Only for BUYER */}
             {user?.role === 'BUYER' && <CartPopover />}
-            {/* User Menu */}
             <UserMenuPopover onLogout={handleLogout} isLoggingOut={isLoggingOut} />
           </div>
         )}
