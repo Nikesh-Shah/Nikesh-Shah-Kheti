@@ -40,6 +40,13 @@ import {
   ShoppingBag,
   Loader2,
   AlertTriangle,
+  Phone,
+  MapPin,
+  Calendar,
+  Clock,
+  Package,
+  ShoppingCart,
+  User,
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { useGetAllUsersQuery, useDeleteUserMutation } from "@/store/api/userApi";
@@ -52,6 +59,8 @@ export default function AdminUsers() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [detailDialogOpen, setDetailDialogOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
 
   // API hooks
   const { data: usersData, isLoading: usersLoading } = useGetAllUsersQuery();
@@ -106,6 +115,8 @@ export default function AdminUsers() {
           ? `${user.first_name} ${user.last_name}` 
           : 'N/A';
 
+        const profile = user.farmer || user.buyer || {};
+
         return {
           id: user.user_id,
           name: fullName,
@@ -116,9 +127,18 @@ export default function AdminUsers() {
           orders: userOrders.length,
           joinDate: new Date(user.created_at).toLocaleDateString('en-GB'),
           lastActive,
-          location: user.district && user.province 
-            ? `${user.district}, ${user.province}` 
-            : user.city || 'N/A',
+          location: profile.district && profile.province 
+            ? `${profile.district}, ${profile.province}` 
+            : profile.city || 'N/A',
+          // Extra detail fields
+          phone: profile.phone || 'N/A',
+          province: profile.province || 'N/A',
+          district: profile.district || 'N/A',
+          municipality: profile.municipality || profile.address || 'N/A',
+          city: profile.city || 'N/A',
+          userProducts,
+          userOrders,
+          raw: user,
         };
       });
   }, [users, products, orders]);
@@ -161,6 +181,11 @@ export default function AdminUsers() {
   const openDeleteDialog = (userId, userName) => {
     setUserToDelete({ id: userId, name: userName });
     setDeleteDialogOpen(true);
+  };
+
+  const openDetailDialog = (user) => {
+    setSelectedUser(user);
+    setDetailDialogOpen(true);
   };
 
   const handleDeleteUser = async () => {
@@ -359,7 +384,7 @@ export default function AdminUsers() {
                                     </Button>
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end">
-                                    <DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => openDetailDialog(user)}>
                                       <Eye className="mr-2 h-4 w-4" />
                                       View Details
                                     </DropdownMenuItem>
@@ -393,6 +418,116 @@ export default function AdminUsers() {
           </CardContent>
         </Card>
       </div>
+
+      {/* User Detail Dialog */}
+      <Dialog open={detailDialogOpen} onOpenChange={setDetailDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center">
+                <User className="h-5 w-5 text-primary" />
+              </div>
+              {selectedUser?.name}
+            </DialogTitle>
+            <DialogDescription>{selectedUser?.email}</DialogDescription>
+          </DialogHeader>
+
+          {selectedUser && (
+            <div className="space-y-4 pt-1">
+              {/* Role & Status */}
+              <div className="flex items-center gap-3">
+                <Badge variant="outline" className="capitalize gap-1">
+                  {selectedUser.role === 'farmer' ? <Tractor className="h-3 w-3" /> : <ShoppingBag className="h-3 w-3" />}
+                  {selectedUser.role}
+                </Badge>
+                <Badge variant={selectedUser.status === 'active' ? 'default' : 'secondary'} className="capitalize">
+                  {selectedUser.status}
+                </Badge>
+              </div>
+
+              {/* Info Grid */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/50">
+                  <Phone className="h-4 w-4 text-muted-foreground mt-0.5" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Phone</p>
+                    <p className="text-sm font-medium">{selectedUser.phone}</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/50">
+                  <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Location</p>
+                    <p className="text-sm font-medium">{selectedUser.location}</p>
+                  </div>
+                </div>
+                {selectedUser.role === 'farmer' && (
+                  <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/50">
+                    <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">Municipality</p>
+                      <p className="text-sm font-medium">{selectedUser.municipality}</p>
+                    </div>
+                  </div>
+                )}
+                {selectedUser.role === 'buyer' && (
+                  <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/50">
+                    <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">City</p>
+                      <p className="text-sm font-medium">{selectedUser.city}</p>
+                    </div>
+                  </div>
+                )}
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/50">
+                  <Calendar className="h-4 w-4 text-muted-foreground mt-0.5" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Joined</p>
+                    <p className="text-sm font-medium">{selectedUser.joinDate}</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/50">
+                  <Clock className="h-4 w-4 text-muted-foreground mt-0.5" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Last Active</p>
+                    <p className="text-sm font-medium">{selectedUser.lastActive}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Activity Stats */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex items-center gap-3 p-3 rounded-lg border border-border">
+                  {selectedUser.role === 'farmer' ? (
+                    <Package className="h-5 w-5 text-primary" />
+                  ) : (
+                    <ShoppingCart className="h-5 w-5 text-primary" />
+                  )}
+                  <div>
+                    <p className="text-xs text-muted-foreground">
+                      {selectedUser.role === 'farmer' ? 'Products Listed' : 'Orders Placed'}
+                    </p>
+                    <p className="text-xl font-bold">
+                      {selectedUser.role === 'farmer' ? selectedUser.farms : selectedUser.orders}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 p-3 rounded-lg border border-border">
+                  <Mail className="h-5 w-5 text-primary" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Email</p>
+                    <p className="text-sm font-medium truncate max-w-[130px]">{selectedUser.email}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDetailDialogOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
