@@ -114,10 +114,13 @@ export default function AdminMarketplace() {
         monthlyRevenue[month] += order.total_amount || 0;
       });
 
-    return months.map((month, index) => ({
-      month,
-      revenue: monthlyRevenue[index],
-    })).filter(d => d.revenue > 0);
+    const currentMonth = new Date().getMonth(); // 0-indexed
+    return months
+      .map((month, index) => ({
+        month,
+        revenue: monthlyRevenue[index],
+      }))
+      .slice(0, currentMonth + 1); // show Jan → current month, all months including zeros
   }, [orders]);
 
   // Prepare listings data
@@ -380,9 +383,10 @@ export default function AdminMarketplace() {
                     <Line
                       type="monotone"
                       dataKey="revenue"
-                      stroke="hsl(var(--primary))"
+                      stroke="#16a34a"
                       strokeWidth={2}
-                      dot={{ fill: "hsl(var(--primary))" }}
+                      dot={{ fill: "#16a34a", r: 4 }}
+                      activeDot={{ r: 6 }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
