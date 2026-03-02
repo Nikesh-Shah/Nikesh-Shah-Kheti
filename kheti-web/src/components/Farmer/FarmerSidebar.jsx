@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { logout, selectCurrentUser } from "@/store/slices/authSlice";
 import { useLogoutMutation } from "@/store/api/authApi";
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { 
   LayoutDashboard, 
@@ -19,8 +19,12 @@ import {
   Cpu,
   User
 } from "lucide-react";
+import { useGetUnreadMessageCountQuery } from "@/store/api/chatApi";
+import { useGetAllOrdersQuery } from "@/store/api/orderApi";
+import { getSocket } from "@/config/socket";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import {
   Sidebar,
   SidebarContent,
@@ -61,7 +65,41 @@ const FarmerSidebar = () => {
 
   const isActive = (path) => location.pathname === path;
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  
+
+  // Unread message count
+  const { data: unreadData, refetch: refetchUnread } = useGetUnreadMessageCountQuery(
+    user?.user_id,
+    { skip: !user?.user_id, pollingInterval: 30000 }
+  );
+  const unreadCount = unreadData?.data?.count ?? 0;
+
+  // Pending orders count (orders containing this farmer's items with PENDING status)
+  const { data: ordersData, refetch: refetchOrders } = useGetAllOrdersQuery(undefined, {
+    skip: !user?.farmer?.farmer_id,
+    pollingInterval: 60000,
+  });
+  const pendingOrderCount = useMemo(() => {
+    if (!ordersData || !user?.farmer?.farmer_id) return 0;
+    return ordersData.filter(
+      (o) =>
+        o.status === "PENDING" &&
+        o.order_items?.some((item) => item.farmer_id === user.farmer.farmer_id)
+    ).length;
+  }, [ordersData, user?.farmer?.farmer_id]);
+
+  // Refetch on incoming socket message
+  useEffect(() => {
+    const s = getSocket();
+    if (!s) return;
+    const handleNewMessage = () => refetchUnread();
+    const handleNewOrder = () => refetchOrders();
+    s.on("message", handleNewMessage);
+    s.on("new_order", handleNewOrder);
+    return () => {
+      s.off("message", handleNewMessage);
+      s.off("new_order", handleNewOrder);
+    };
+  }, [refetchUnread, refetchOrders]);
 
 
   const handleLogout = async () => {
@@ -107,16 +145,35 @@ const FarmerSidebar = () => {
             <SidebarMenu>
               {farmerLinks.map((link) => {
                 const Icon = link.icon;
+                const isMessages = link.href === "/farmer/chat";
+                const isOrders = link.href === "/farmer/orders";
+                const badgeCount = isMessages
+                  ? unreadCount
+                  : isOrders
+                  ? pendingOrderCount
+                  : 0;
                 return (
                   <SidebarMenuItem key={link.href}>
                     <SidebarMenuButton
                       asChild
                       isActive={isActive(link.href)}
-                      tooltip={link.label}
+                      tooltip={
+                        badgeCount > 0
+                          ? `${link.label} (${badgeCount})`
+                          : link.label
+                      }
                     >
-                      <Link to={link.href}>
-                        <Icon className="h-5 w-5" />
+                      <Link to={link.href} className="relative flex items-center">
+                        <Icon className="h-5 w-5 shrink-0" />
                         <span>{link.label}</span>
+                        {badgeCount > 0 && (
+                          <Badge
+                            variant="destructive"
+                            className="ml-auto h-5 min-w-5 px-1 text-[10px] font-medium"
+                          >
+                            {badgeCount > 99 ? "99+" : badgeCount}
+                          </Badge>
+                        )}
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
