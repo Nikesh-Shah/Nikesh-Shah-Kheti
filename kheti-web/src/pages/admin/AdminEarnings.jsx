@@ -125,7 +125,7 @@ const AdminEarnings = () => {
         }
 
         const farmerData = farmerMap.get(farmerId);
-        const itemAmount = (item.quantity || 0) * (item.price || 0);
+        const itemAmount = item.line_total || (item.quantity || 0) * (item.unit_price || 0);
         farmerData.totalSales += itemAmount;
         
         if (order.status === 'COMPLETED' || order.status === 'DELIVERED') {
