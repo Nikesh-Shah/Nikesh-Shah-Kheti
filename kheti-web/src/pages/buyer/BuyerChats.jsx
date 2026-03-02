@@ -32,12 +32,13 @@ export default function BuyerChats() {
   const [selectedChat, setSelectedChat] = useState(null);
   const [newMessage, setNewMessage] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [realtimeMessages, setRealtimeMessages] = useState([]);
+  const [chatMessages, setChatMessages] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [chatToDelete, setChatToDelete] = useState(null);
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
+  const loadedChatIdRef = useRef(null);
 
   // Fetch user's chats
   const {
@@ -90,39 +91,62 @@ export default function BuyerChats() {
   // Initialize Socket.IO
   useEffect(() => {
     if (token) {
-      const socket = initializeSocket(token);
-
-      // Listen for new messages
-      socket.on("new:message", (message) => {
-        setRealtimeMessages((prev) => [...prev, message]);
-      });
-
-      // Listen for typing indicators
-      socket.on("user:typing", ({ userId, chatId }) => {
-        if (chatId === selectedChat?.chat_id && userId !== user?.id) {
-          setIsTyping(true);
-        }
-      });
-
-      socket.on("user:stopped_typing", ({ userId, chatId }) => {
-        if (chatId === selectedChat?.chat_id && userId !== user?.id) {
-          setIsTyping(false);
-        }
-      });
-
-      return () => {
-        socket.off("new:message");
-        socket.off("user:typing");
-        socket.off("user:stopped_typing");
-      };
+      initializeSocket(token);
     }
-  }, [token, selectedChat, user]);
+  }, [token]);
+
+  // Real-time message & typing listeners (re-register when selectedChat changes)
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !selectedChat) return;
+
+    const handleNewMessage = (message) => {
+      if (message.chat_id === selectedChat?.chat_id) {
+        setChatMessages((prev) => {
+          if (prev.some((m) => m.message_id === message.message_id)) return prev;
+          return [...prev, message];
+        });
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+        if (message.sender_id !== user?.id) {
+          markAsRead({ chatId: selectedChat.chat_id, userId: user?.id });
+        }
+      }
+    };
+
+    const handleTypingStart = ({ userId, chatId }) => {
+      if (chatId === selectedChat?.chat_id && userId !== user?.id) setIsTyping(true);
+    };
+    const handleTypingStop = ({ userId, chatId }) => {
+      if (chatId === selectedChat?.chat_id && userId !== user?.id) setIsTyping(false);
+    };
+
+    socket.on("new:message", handleNewMessage);
+    socket.on("user:typing", handleTypingStart);
+    socket.on("user:stopped_typing", handleTypingStop);
+
+    return () => {
+      socket.off("new:message", handleNewMessage);
+      socket.off("user:typing", handleTypingStart);
+      socket.off("user:stopped_typing", handleTypingStop);
+    };
+  }, [selectedChat, user?.id]);
+
+  // Load initial messages from RTK Query when chat is first selected
+  useEffect(() => {
+    if (messagesData?.data && selectedChat?.chat_id) {
+      if (loadedChatIdRef.current !== selectedChat.chat_id) {
+        setChatMessages(messagesData.data);
+        loadedChatIdRef.current = selectedChat.chat_id;
+      }
+    }
+  }, [messagesData?.data, selectedChat?.chat_id]);
 
   // Join/leave chat rooms when chat changes
   useEffect(() => {
     if (selectedChat?.chat_id) {
       joinChat(selectedChat.chat_id);
-      setRealtimeMessages([]); // Clear realtime messages when switching chats
+      setChatMessages([]);
+      loadedChatIdRef.current = null;
 
       return () => {
         leaveChat(selectedChat.chat_id);
@@ -137,10 +161,10 @@ export default function BuyerChats() {
     }
   }, [selectedChat, user, markAsRead]);
 
-  // Scroll to bottom when messages change
+  // Scroll to bottom when chatMessages change
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messagesData, realtimeMessages]);
+  }, [chatMessages]);
 
   const handleSendMessage = async () => {
     if (!newMessage.trim() || !selectedChat || !user) return;
@@ -228,38 +252,13 @@ export default function BuyerChats() {
       );
   };
 
-  // Format messages for display
-  const formatMessages = () => {
-    if (!messagesData?.data) return [];
-
-    const dbMessages = messagesData.data.map((msg) => {
-      const senderName = msg.sender.farmer
-        ? `${msg.sender.farmer.first_name} ${msg.sender.farmer.last_name}`
-        : msg.sender.buyer
-        ? `${msg.sender.buyer.first_name} ${msg.sender.buyer.last_name}`
-        : "Unknown";
-
-      const currentUserId = user?.id;
-      return {
-        id: msg.message_id,
-        sender: msg.sender_id === currentUserId ? "buyer" : "farmer",
-        text: msg.text,
-        time: formatTime(msg.timestamp),
-        status: msg.status,
-      };
+  // Format a message timestamp for display in bubble
+  const formatMessageTime = (timestamp) => {
+    return new Date(timestamp).toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
     });
-
-    // Merge with realtime messages
-    const currentUserId = user?.id;
-    const rtMessages = realtimeMessages.map((msg) => ({
-      id: msg.message_id,
-      sender: msg.sender_id === currentUserId ? "buyer" : "farmer",
-      text: msg.text,
-      time: formatTime(msg.timestamp || new Date()),
-      status: msg.status,
-    }));
-
-    return [...dbMessages, ...rtMessages];
   };
 
   // Format timestamp
@@ -281,7 +280,6 @@ export default function BuyerChats() {
   };
 
   const conversations = formatChatList();
-  const messages = formatMessages();
 
   // Auto-select chat when formatChatList changes
   useEffect(() => {
@@ -494,7 +492,7 @@ export default function BuyerChats() {
                           Error loading messages
                         </p>
                       </div>
-                    ) : messages.length === 0 ? (
+                    ) : chatMessages.length === 0 ? (
                       <div className="flex items-center justify-center h-full">
                         <p className="text-muted-foreground text-sm">
                           No messages yet. Start the conversation!
@@ -502,7 +500,7 @@ export default function BuyerChats() {
                       </div>
                     ) : (
                       <div className="space-y-4">
-                        {messages.map((msg) => {
+                        {chatMessages.map((msg) => {
                           // Check if message contains product reference
                           const productRefMatch = msg.text.match(/\[PRODUCT_REF\](.*?)\[\/PRODUCT_REF\]/s);
                           let productData = null;
@@ -520,16 +518,16 @@ export default function BuyerChats() {
                           
                           return (
                             <div
-                              key={msg.id}
+                              key={msg.message_id}
                               className={`flex ${
-                                msg.sender === "buyer"
+                                msg.sender_id === user?.id
                                   ? "justify-end"
                                   : "justify-start"
                               }`}
                             >
                               <div
                                 className={`max-w-[70%] rounded-lg overflow-hidden ${
-                                  msg.sender === "buyer"
+                                  msg.sender_id === user?.id
                                     ? "bg-primary text-primary-foreground"
                                     : "bg-muted"
                                 }`}
@@ -567,12 +565,12 @@ export default function BuyerChats() {
                                   )}
                                   <p
                                     className={`text-xs mt-1 ${
-                                      msg.sender === "buyer"
+                                      msg.sender_id === user?.id
                                         ? "text-primary-foreground/70"
                                         : "text-muted-foreground"
                                     }`}
                                   >
-                                    {msg.time}
+                                    {formatMessageTime(msg.timestamp)}
                                   </p>
                                 </div>
                               </div>
