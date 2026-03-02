@@ -14,7 +14,12 @@ import {
   XCircle,
   Eye,
   MoreVertical,
-  Loader2
+  Loader2,
+  Leaf,
+  ShoppingBag,
+  Cpu,
+  IndianRupee,
+  BarChart2
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
@@ -70,14 +75,14 @@ const AdminDashboard = () => {
     { 
       label: "Total Farmers", 
       value: farmers.length.toLocaleString(), 
-      icon: Users, 
+      icon: Leaf, 
       change: "+12%", 
       trend: "up" 
     },
     { 
       label: "Total Buyers", 
       value: buyers.length.toLocaleString(), 
-      icon: Users, 
+      icon: ShoppingBag, 
       change: "+8%", 
       trend: "up" 
     },
@@ -91,7 +96,7 @@ const AdminDashboard = () => {
     { 
       label: "IoT Devices", 
       value: devices.length.toLocaleString(), 
-      icon: Activity, 
+      icon: Cpu, 
       change: "+5%", 
       trend: "up" 
     },
@@ -124,21 +129,25 @@ const AdminDashboard = () => {
       { 
         label: "Total Products", 
         value: products.length.toLocaleString(), 
+        icon: Package,
         change: `${categories.length} categories` 
       },
       { 
         label: "Active Orders", 
         value: activeOrders.toLocaleString(), 
+        icon: ShoppingCart,
         change: `${pendingOrders} pending approval` 
       },
       { 
         label: "Total Revenue", 
         value: formatRevenue(totalRevenue), 
+        icon: IndianRupee,
         change: `${completedOrders.length} completed` 
       },
       { 
         label: "Avg. Order Value", 
         value: `रू${avgOrderValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, 
+        icon: BarChart2,
         change: `From ${completedOrders.length} orders` 
       },
     ];
@@ -401,15 +410,27 @@ const AdminDashboard = () => {
 
         {/* Marketplace Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {marketplaceStats.map((stat, index) => (
-            <Card key={stat.label} className="animate-fade-in" style={{ animationDelay: `${(index + 4) * 50}ms` }}>
-              <CardContent className="p-5">
-                <p className="text-sm text-muted-foreground font-medium">{stat.label}</p>
-                <p className="text-2xl font-bold text-foreground mt-1">{stat.value}</p>
-                <p className="text-xs text-primary mt-2">{stat.change}</p>
-              </CardContent>
-            </Card>
-          ))}
+          {marketplaceStats.map((stat, index) => {
+            const Icon = stat.icon;
+            return (
+              <Card key={stat.label} className="animate-fade-in" style={{ animationDelay: `${(index + 4) * 50}ms` }}>
+                <CardContent className="p-5">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground font-medium">{stat.label}</p>
+                      <p className="text-2xl font-bold text-foreground mt-1">{stat.value}</p>
+                      <p className="text-xs text-primary mt-2">{stat.change}</p>
+                    </div>
+                    {Icon && (
+                      <div className="p-2.5 rounded-lg bg-primary/10 text-primary">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">
