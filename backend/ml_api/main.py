@@ -19,11 +19,9 @@ def predict(data: InputData):
     pred = model.predict([data.features])
     crop_name = le.inverse_transform(pred)
     
-    # Get prediction probabilities for confidence
     proba = model.predict_proba([data.features])
     confidence = float(proba[0].max())
     
-    # Model accuracy from training (updated with actual trained model accuracy)
     model_accuracy = 0.9932  # 99.32% accuracy from Random Forest training
 
     return {
@@ -35,3 +33,7 @@ def predict(data: InputData):
 @app.get("/")
 def root():
     return {"message": "API is running"}
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
