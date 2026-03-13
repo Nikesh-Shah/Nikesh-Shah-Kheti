@@ -1,9 +1,9 @@
 import crypto from 'crypto';
 
-const ESEWA_SECRET_KEY = process.env.ESEWA_SECRET_KEY || '8gBm/:&EnhH.1/q';
-const ESEWA_PRODUCT_CODE = process.env.ESEWA_PRODUCT_CODE || 'EPAYTEST';
-const ESEWA_PAYMENT_URL = process.env.ESEWA_PAYMENT_URL || 'https://rc-epay.esewa.com.np/api/epay/main/v2/form';
-const ESEWA_STATUS_URL = process.env.ESEWA_STATUS_URL || 'https://rc.esewa.com.np/api/epay/transaction/status/';
+const ESEWA_SECRET_KEY = process.env.ESEWA_SECRET_KEY;
+const ESEWA_PRODUCT_CODE = process.env.ESEWA_PRODUCT_CODE ;
+const ESEWA_PAYMENT_URL = process.env.ESEWA_PAYMENT_URL ;
+const ESEWA_STATUS_URL = process.env.ESEWA_STATUS_URL ;
 const BACKEND_URL = process.env.BACKEND_URL ;
 const FRONTEND_URL = process.env.FRONTEND_URL;
 
@@ -32,9 +32,6 @@ export const initiateEsewaPayment = (orderId, amount) => {
 
   const signatureMessage = `total_amount=${totalAmount},transaction_uuid=${transactionUUID},product_code=${ESEWA_PRODUCT_CODE}`;
   const signature = generateSignature(signatureMessage);
-
-  console.log('[eSewa] Signature message:', signatureMessage);
-  console.log('[eSewa] Generated signature:', signature);
 
   return {
     paymentUrl: ESEWA_PAYMENT_URL,
