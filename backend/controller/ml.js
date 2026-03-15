@@ -1010,3 +1010,44 @@ Provide detailed, practical, and region-appropriate information for farmers. Inc
     });
   }
 };
+
+export const farmChatAI = async (req, res) => {
+  try {
+    const { farm, message, history = [] } = req.body;
+
+    if (!farm || !message) {
+      return res.status(400).json({ success: false, message: 'Farm data and message are required' });
+    }
+
+    const farmContext = `Farm Name: ${farm.name}
+Location: ${farm.location}
+Area: ${farm.area} ${farm.area_unit || 'acres'}
+Soil Type: ${farm.soil_type || 'Not specified'}
+Current Crop: ${farm.current_crop || 'None'}`.trim();
+
+    const conversationHistory = history
+      .map(msg => `${msg.role === 'user' ? 'Farmer' : 'AI Assistant'}: ${msg.content}`)
+      .join('\n');
+
+    const prompt = `You are a helpful agricultural AI assistant. A farmer is asking questions about their specific farm. Give practical, concise advice tailored to their farm details. Use simple English.
+
+Farm Details:
+${farmContext}
+${conversationHistory ? `\nPrevious conversation:\n${conversationHistory}\n` : ''}
+Farmer: ${message}
+AI Assistant:`;
+
+    const ai = new GoogleGenAI({});
+    const response = await ai.models.generateContent({
+      model: "gemini-2.0-flash",
+      contents: prompt
+    });
+
+    const reply = response.text.trim();
+    res.status(200).json({ success: true, reply });
+
+  } catch (error) {
+    console.error('Farm chat AI error:', error);
+    res.status(500).json({ success: false, message: 'Failed to get AI response', error: error.message });
+  }
+};
