@@ -100,6 +100,14 @@ export const mlApi = createApi({
       query: (cropName) => `/ml/crop-guide/${cropName}`,
     }),
 
+    farmChatAI: builder.mutation({
+      query: (data) => ({
+        url: '/ml/farm-chat',
+        method: 'POST',
+        body: data,
+      }),
+    }),
+
     deletePrediction: builder.mutation({
       query: (id) => ({
         url: `/ml/my-predictions/${id}`,
@@ -133,4 +141,5 @@ export const {
   useLazyGetCropGrowingTipsQuery,
   useGetDetailedCropGuideQuery,
   useLazyGetDetailedCropGuideQuery,
+  useFarmChatAIMutation,
 } = mlApi;
