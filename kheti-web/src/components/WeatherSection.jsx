@@ -20,7 +20,6 @@ const WeatherSection = () => {
     console.log('🔍 Requesting user location...');
     
     if (!navigator.geolocation) {
-      console.warn('❌ Geolocation not supported by browser');
       setLocationError('Geolocation not supported');
       setIsGettingLocation(false);
       return;
