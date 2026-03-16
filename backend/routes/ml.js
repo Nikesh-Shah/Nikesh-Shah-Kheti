@@ -15,7 +15,8 @@ import {
   getCropGrowingTips,
   deletePredictionByFarmer,
   getDetailedCropGuide,
-  regenerateCropGuide
+  regenerateCropGuide,
+  farmChatAI
 } from '../controller/ml.js';
 import { authenticate, authorize } from '../middleware/authMiddleware.js';
 
@@ -28,6 +29,7 @@ router.delete('/my-predictions/:id', authenticate, authorize(['FARMER']), delete
 router.get('/crop-tips/:cropName', authenticate, getCropGrowingTips);
 router.get('/crop-guide/:cropName', authenticate, getDetailedCropGuide);
 router.post('/crop-guide/:cropName/regenerate', authenticate, authorize(['ADMIN']), regenerateCropGuide);
+router.post('/farm-chat', authenticate, authorize(['FARMER']), farmChatAI);
 
 // Health check
 router.get('/health', authenticate, getMLHealth);
