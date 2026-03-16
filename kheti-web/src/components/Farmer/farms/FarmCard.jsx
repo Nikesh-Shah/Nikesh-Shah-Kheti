@@ -1,4 +1,5 @@
-import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,18 +33,14 @@ import {
 } from "lucide-react";
 import { useGetDevicesByFarmerIdQuery } from "@/store/api/deviceApi";
 import { useSelector } from "react-redux";
+import { FarmAIChat } from "./FarmAIChat";
 
 export function FarmCard({ farm, onEdit, onDelete, availableDevices = [], onAssignDevice, isAssigning }) {
   const { user } = useSelector((state) => state.auth);
-  const navigate = useNavigate();
+  const [isChatOpen, setIsChatOpen] = useState(false);
 
   const handleAskAI = () => {
-    navigate("/farmer/recommendations", {
-      state: {
-        fromFarmForm: true,
-        farmData: farm,
-      },
-    });
+    setIsChatOpen(true);
   };
   const { data: devicesData } = useGetDevicesByFarmerIdQuery(
     user?.farmer?.farmer_id,
@@ -74,7 +71,8 @@ export function FarmCard({ farm, onEdit, onDelete, availableDevices = [], onAssi
   };
 
   return (
-    <Card className="relative">
+    <>
+      <Card className="relative">
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between">
           <div className="space-y-1">
@@ -221,7 +219,7 @@ export function FarmCard({ farm, onEdit, onDelete, availableDevices = [], onAssi
           <Button
             variant="outline"
             size="sm"
-            className="w-full gap-2 border-primary/30 text-primary hover:bg-primary/5 hover:border-primary"
+            className="w-full gap-2 border-primary/30 text-primary hover:bg-primary hover:text-white hover:border-primary"
             onClick={handleAskAI}
           >
             <Sparkles className="h-4 w-4" />
@@ -230,5 +228,12 @@ export function FarmCard({ farm, onEdit, onDelete, availableDevices = [], onAssi
         </div>
       </CardContent>
     </Card>
+
+    <FarmAIChat
+      open={isChatOpen}
+      onOpenChange={setIsChatOpen}
+      farm={farm}
+    />
+    </>
   );
 }
