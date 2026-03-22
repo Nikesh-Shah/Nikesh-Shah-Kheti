@@ -915,12 +915,10 @@ export const regenerateCropGuide = async (req, res) => {
       });
     }
 
-    // Delete existing guide if it exists
     await prisma.cropGuide.deleteMany({
       where: { crop_name: cropName }
     });
 
-    // Generate new guide using Gemini AI
     const ai = new GoogleGenAI({});
     
     const prompt = `Generate a comprehensive agricultural guide for ${cropName} crop in JSON format with the following structure and in simple understandable english:
@@ -987,7 +985,6 @@ Provide detailed, practical, and region-appropriate information for farmers. Inc
       throw new Error('Failed to parse AI response as JSON');
     }
 
-    // Store the new guide in database
     await prisma.cropGuide.create({
       data: {
         crop_name: cropName,
@@ -1021,9 +1018,9 @@ export const farmChatAI = async (req, res) => {
 
     const farmContext = `Farm Name: ${farm.name}
 Location: ${farm.location}
-Area: ${farm.area} ${farm.area_unit || 'acres'}
-Soil Type: ${farm.soil_type || 'Not specified'}
-Current Crop: ${farm.current_crop || 'None'}`.trim();
+Area: ${farm.area} ${farm.area_unit}
+Soil Type: ${farm.soil_type }
+Current Crop: ${farm.current_crop }`.trim();
 
     const conversationHistory = history
       .map(msg => `${msg.role === 'user' ? 'Farmer' : 'AI Assistant'}: ${msg.content}`)
