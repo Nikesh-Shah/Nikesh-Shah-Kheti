@@ -29,6 +29,7 @@ const ProductCard = ({ product, index }) => {
   const user = useSelector(selectCurrentUser);
   const userId = user?.id || user?.user_id;
   
+  // eslint-disable-next-line no-unused-vars
   const { data: cart, isLoading: cartLoading, refetch } = useGetCartByUserIdQuery(userId, { skip: !userId });
   const [createCart] = useCreateCartMutation();
   const [addItemToCart, { isLoading: adding }] = useAddItemToCartMutation();
@@ -37,19 +38,16 @@ const ProductCard = ({ product, index }) => {
   const [initiateEsewaPayment, { isLoading: isInitiatingEsewa }] = useInitiateEsewaPaymentMutation();
   const [createPayment] = useCreatePaymentMutation();
   
-  // Wishlist hooks
   const { data: wishlist = [] } = useGetWishlistQuery(userId, { skip: !userId });
   const [addToWishlist, { isLoading: addingToWishlist }] = useAddToWishlistMutation();
   const [removeFromWishlist, { isLoading: removingFromWishlist }] = useRemoveFromWishlistMutation();
 
-  // Buy Now state
   const [buyNowOpen, setBuyNowOpen] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [quantity, setQuantity] = useState(1);
 
-  // Check if product is in wishlist
   const wishlistItem = useMemo(() => {
     return wishlist?.find((item) => item.product_id === product.product_id);
   }, [wishlist, product.product_id]);
@@ -57,7 +55,6 @@ const ProductCard = ({ product, index }) => {
   const isInWishlist = !!wishlistItem;
   const wishlistLoading = addingToWishlist || removingFromWishlist;
 
-  // Calculate totals for buy now
   const subtotal = product.price * quantity;
   const deliveryFee = 50;
   const total = subtotal + deliveryFee;
@@ -72,7 +69,6 @@ const ProductCard = ({ product, index }) => {
     try {
       let cartId = cart?.cart_id || cart?.id;
       if (!cartId) {
-        // Create cart if not exists
         const res = await createCart({ user_id: userId }).unwrap();
         cartId = res.cart_id || res.id;
         await refetch();
@@ -82,7 +78,7 @@ const ProductCard = ({ product, index }) => {
         duration: 1000,
         dismissible: true,
       });
-    } catch (err) {
+    } catch  {
       toast.error("Failed to add to cart.", {
         duration: 1000,
         dismissible: true,
@@ -100,7 +96,6 @@ const ProductCard = ({ product, index }) => {
       return;
     }
 
-    // Check if token exists
     const token = localStorage.getItem("token");
     if (!token) {
       toast.error("Session expired. Please login again.", { duration: 1000, dismissible: true });
@@ -108,7 +103,6 @@ const ProductCard = ({ product, index }) => {
       return;
     }
 
-    // Validate user ID
     if (!user.id) {
       console.error("User object:", user);
       toast.error("Invalid user session. Please login again.", { duration: 1000, dismissible: true });
@@ -116,7 +110,6 @@ const ProductCard = ({ product, index }) => {
       return;
     }
 
-    // Validate farmer ID
     const farmerId = product.farmer_id || product.user_id;
     if (!farmerId) {
       console.error("Product object:", product);
@@ -133,7 +126,6 @@ const ProductCard = ({ product, index }) => {
       }).unwrap();
 
       toast.success("Opening chat...", { duration: 1000, dismissible: true });
-      // Navigate with chat_id and product context to pre-select the chat
       navigate("/buyer/chat", { 
         state: { 
           chatId: result.data.chat_id,
@@ -198,7 +190,6 @@ const ProductCard = ({ product, index }) => {
       return;
     }
 
-    // Pre-fill address with user's buyer data
     if (user?.buyer) {
       const userAddress = [
         user.buyer.address,
@@ -239,17 +230,14 @@ const ProductCard = ({ product, index }) => {
       const order = await createOrder(orderData).unwrap();
 
       if (paymentMethod === 'esewa') {
-        // Initiate eSewa payment
         const esewaResponse = await initiateEsewaPayment({ order_id: order.order_id }).unwrap();
 
-        // Build and submit eSewa form
         const { esewaPaymentUrl, esewaFormData } = esewaResponse;
         
         const form = document.createElement('form');
         form.method = 'POST';
         form.action = esewaPaymentUrl;
 
-        // Spread into new object since RTK Query freezes responses
         const formPayload = { ...esewaFormData };
 
         Object.entries(formPayload).forEach(([key, value]) => {
@@ -265,7 +253,6 @@ const ProductCard = ({ product, index }) => {
         return;
       }
 
-      // COD flow
       await createPayment({
         order_id: order.order_id,
         payment_method: 'cod',
@@ -292,12 +279,10 @@ const ProductCard = ({ product, index }) => {
       className="group relative overflow-hidden border-0 shadow-kheti-sm hover:shadow-kheti-lg transition-all duration-500 animate-fade-in bg-card"
       style={{ animationDelay: `${index * 80}ms` }}
     >
-      {/* Hover Gradient Overlay */}
       <div className="absolute inset-0 bg-gradient-to-t from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
       
       <Link to={`/product/${product.product_id}`}>
         <div className="relative overflow-hidden">
-          {/* Product Image */}
           <div className="aspect-square bg-gradient-to-br from-secondary via-secondary/80 to-accent/20 flex items-center justify-center relative overflow-hidden">
             {product.image_url ? (
               <img 
@@ -311,14 +296,12 @@ const ProductCard = ({ product, index }) => {
               </span>
             )}
             
-            {/* Category Badge */}
             <Badge 
               className="absolute top-3 left-3 bg-background/90 backdrop-blur-sm text-foreground border-0 shadow-sm capitalize"
             >
               {product.category?.name || "Uncategorized"}
             </Badge>
             
-            {/* Wishlist Button */}
             <button 
               className={`absolute top-3 right-3 p-2.5 rounded-full backdrop-blur-sm transition-all duration-300 ${
                 isInWishlist 
@@ -339,7 +322,6 @@ const ProductCard = ({ product, index }) => {
       </Link>
 
       <CardContent className="p-4 space-y-2">
-        {/* Location */}
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <MapPin className="h-3 w-3" />
           <span>
@@ -349,14 +331,12 @@ const ProductCard = ({ product, index }) => {
           </span>
         </div>
 
-        {/* Product Name */}
         <Link to={`/product/${product.product_id}`}>
           <h3 className="font-semibold text-foreground line-clamp-1 group-hover:text-primary transition-colors">
             {product.name}
           </h3>
         </Link>
 
-        {/* Farmer */}
         <p className="text-sm text-muted-foreground">
           by <span className="text-primary/80 font-medium">
             {typeof product.farmer === 'object' 
@@ -365,7 +345,6 @@ const ProductCard = ({ product, index }) => {
           </span>
         </p>
 
-        {/* Rating */}
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-0.5">
             {[1, 2, 3, 4, 5].map((star) => {
@@ -396,7 +375,6 @@ const ProductCard = ({ product, index }) => {
           </span>
         </div>
 
-        {/* Price & Quantity */}
         <div className="flex items-end justify-between pt-2 border-t border-border/50">
           <div>
             <span className="text-2xl font-bold text-primary">₹{product.price}</span>
@@ -463,7 +441,6 @@ const ProductCard = ({ product, index }) => {
       </CardFooter>
     </Card>
 
-    {/* Buy Now Checkout Dialog */}
     <Dialog open={buyNowOpen} onOpenChange={setBuyNowOpen}>
       <DialogContent className="sm:max-w-md">
         {orderPlaced ? (
@@ -486,11 +463,9 @@ const ProductCard = ({ product, index }) => {
             </DialogHeader>
 
             <div className="space-y-4 mt-2">
-              {/* Order Summary */}
               <div className="bg-muted/50 rounded-xl p-4 space-y-2">
                 <h4 className="font-medium text-sm text-foreground">Order Summary</h4>
                 <div className="text-sm space-y-1">
-                  {/* Quantity Selector */}
                   <div className="flex items-center justify-between pb-2">
                     <span className="text-muted-foreground">Quantity</span>
                     <div className="flex items-center gap-2">
@@ -532,7 +507,6 @@ const ProductCard = ({ product, index }) => {
                 </div>
               </div>
 
-              {/* Delivery Address */}
               <div className="space-y-2">
                 <Label htmlFor="buyNowAddress">Delivery Address</Label>
                 <Input 
@@ -543,7 +517,6 @@ const ProductCard = ({ product, index }) => {
                 />
               </div>
 
-              {/* Payment Method */}
               <div className="space-y-2">
                 <Label>Payment Method</Label>
                 <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="grid grid-cols-1 gap-2">
