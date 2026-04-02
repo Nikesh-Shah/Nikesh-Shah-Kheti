@@ -18,7 +18,6 @@ const router = express.Router();
 router.post('/esewa/initiate', initiateEsewa);
 router.get('/esewa/verify', verifyEsewa);
 router.get('/esewa/status/:transaction_uuid', checkEsewaStatus);
-// Admin-only: manually trigger payment reconciliation
 router.post('/esewa/reconcile', authenticate, authorize(['ADMIN']), reconcileEsewaPayments);
 
 router.post('/', createPayment);
