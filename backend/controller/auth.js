@@ -106,7 +106,6 @@ if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: MSG_PHONE_LENG
       });
     }
 
-    // Log registration
     const { ipAddress, userAgent } = getRequestMetadata(req);
     await logAuth(user.user_id, LogActions.USER_REGISTER, ipAddress, userAgent, `New ${role} registered`);
 
@@ -143,11 +142,9 @@ export const login = async (req,res)=>{
       {expiresIn:'1d'}
     );
 
-    // Get first_name and last_name from the appropriate role table
     const firstName = user.role === 'FARMER' ? user.farmer?.first_name : user.buyer?.first_name;
     const lastName = user.role === 'FARMER' ? user.farmer?.last_name : user.buyer?.last_name;
 
-    // Log successful login
     const { ipAddress, userAgent } = getRequestMetadata(req);
     await logAuth(user.user_id, LogActions.USER_LOGIN, ipAddress, userAgent, 'User logged in successfully');
 
@@ -184,7 +181,6 @@ passport.use(new GoogleStrategy({
 async (req, accessToken, refreshToken, profile, done) => {
   try {
     const existingOAuth = await findOAuthByProviderAndProviderUserId('google', profile.id);
-    // Check if this is a registration flow (has role parameter)
     const isRegistrationFlow = req.query.state?.includes('register');
     
     if (existingOAuth) {
@@ -192,18 +188,14 @@ async (req, accessToken, refreshToken, profile, done) => {
         where: { user_id: existingOAuth.user_id },
         include: { farmer: true, buyer: true }
       });
-      // If user exists and this is a registration attempt, flag it
       if (isRegistrationFlow) {
         return done(null, { user, isNew: false, alreadyExists: true });
       }
-      // For login flow, allow existing user to sign in
       return done(null, { user, isNew: false, alreadyExists: false });
     } else {
-      // New user - only allow creation if registration flow with valid role
       let intendedRole = 'BUYER';
       if (isRegistrationFlow) {
         intendedRole = req.query.state?.replace('register_', '') || 'BUYER';
-        // Validate intendedRole
         const validRoles = ['BUYER', 'FARMER'];
         if (!validRoles.includes(intendedRole)) {
           return done(new Error('Invalid registration role'));
@@ -283,7 +275,6 @@ export const completeOAuthProfile = async (req, res) => {
       { expiresIn: '1d' }
     );
 
-    // Log profile completion
     const { ipAddress, userAgent } = getRequestMetadata(req);
     await logAuth(user_id, LogActions.PROFILE_UPDATE, ipAddress, userAgent, 'OAuth profile completed');
 
@@ -303,7 +294,6 @@ export const googleCallback = (req, res) => {
 
     const { user, isNew, needsProfileCompletion, googleProfile, alreadyExists } = data;
 
-    // If account already exists during registration flow
     if (alreadyExists) {
       return res.redirect(`${process.env.FRONTEND_URL}/oauth-success?accountExists=true`);
     }
@@ -326,14 +316,12 @@ export const googleCallback = (req, res) => {
       { expiresIn: '1d' }
     );
 
-    // Store token in cookie and redirect to OAuth success page
     res.cookie('token', token, { 
       httpOnly: true, 
       secure: process.env.NODE_ENV === 'production',
-      maxAge: 24 * 60 * 60 * 1000 // 1 day
+      maxAge: 24 * 60 * 60 * 1000 
     });
     
-    // Redirect to OAuth success page with token
     res.redirect(`${process.env.FRONTEND_URL}/oauth-success?token=${token}`);
   })(req, res);
 };
@@ -341,7 +329,6 @@ export const googleCallback = (req, res) => {
 export const googleAuth = (role) => {
   return passport.authenticate('google', {
     scope: ['profile', 'email'],
-    // If role is provided, it's registration. Otherwise, it's login.
     state: role ? `register_${role}` : 'login',
   });
 };
@@ -352,7 +339,7 @@ export const getCurrentUser = async (req, res) => {
     console.log('req.userId:', req.userId);
     console.log('req.user:', req.user);
     
-    const userId = req.userId; // Set by authMiddleware
+    const userId = req.userId; 
 
     if (!userId) {
       return res.status(401).json({ error: 'User ID not found in token' });
@@ -370,7 +357,6 @@ export const getCurrentUser = async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    // Format the response similar to login
     const firstName = user.role === 'FARMER' ? user.farmer?.first_name : user.buyer?.first_name;
     const lastName = user.role === 'FARMER' ? user.farmer?.last_name : user.buyer?.last_name;
 
@@ -391,10 +377,7 @@ export const getCurrentUser = async (req, res) => {
   }
 };
 
-/**
- * Forgot Password - Send OTP to email
- * POST /api/auth/forgot-password
- */
+
 export const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
@@ -403,7 +386,6 @@ export const forgotPassword = async (req, res) => {
       return res.status(400).json({ error: MSG_INVALID_EMAIL_FORMAT });
     }
 
-    // Find user by email
     const user = await prisma.user.findUnique({
       where: { email },
       include: {
@@ -412,32 +394,26 @@ export const forgotPassword = async (req, res) => {
       },
     });
 
-    // Don't reveal if user exists or not (security best practice)
     if (!user) {
       return res.status(200).json({ 
         message: 'If an account with that email exists, an OTP has been sent.' 
       });
     }
 
-    // Check if user registered with OAuth (no password)
     if (!user.password_hash) {
       return res.status(400).json({ 
         error: 'This account is registered with Google. Please use Google Sign-In.' 
       });
     }
 
-    // Generate 6-digit OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // OTP expires in 10 minutes
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    // Delete any existing password reset records for this user
     await prisma.passwordReset.deleteMany({
       where: { user_id: user.user_id },
     });
 
-    // Create new password reset record with OTP
     await prisma.passwordReset.create({
       data: {
         user_id: user.user_id,
@@ -446,14 +422,12 @@ export const forgotPassword = async (req, res) => {
       },
     });
 
-    // Get user's name
     const userName = user.farmer
       ? `${user.farmer.first_name} ${user.farmer.last_name}`
       : user.buyer
       ? `${user.buyer.first_name} ${user.buyer.last_name}`
       : 'User';
 
-    // Send OTP email
     await sendPasswordResetEmail(user.email, otp, userName);
 
     return res.status(200).json({
@@ -468,10 +442,7 @@ export const forgotPassword = async (req, res) => {
   }
 };
 
-/**
- * Verify OTP
- * POST /api/auth/verify-otp
- */
+
 export const verifyOTP = async (req, res) => {
   try {
     const { email, otp } = req.body;
@@ -484,7 +455,6 @@ export const verifyOTP = async (req, res) => {
       return res.status(400).json({ error: 'OTP must be 6 digits' });
     }
 
-    // Find user by email
     const user = await prisma.user.findUnique({
       where: { email },
     });
@@ -493,7 +463,6 @@ export const verifyOTP = async (req, res) => {
       return res.status(400).json({ error: 'Invalid OTP' });
     }
 
-    // Find OTP record
     const otpRecord = await prisma.passwordReset.findFirst({
       where: {
         user_id: user.user_id,
@@ -509,13 +478,11 @@ export const verifyOTP = async (req, res) => {
       return res.status(400).json({ error: 'Invalid OTP' });
     }
 
-    // Check if OTP has expired
     if (otpRecord.expires_at < new Date()) {
       await prisma.passwordReset.delete({ where: { reset_id: otpRecord.reset_id } });
       return res.status(400).json({ error: 'OTP has expired. Please request a new one.' });
     }
 
-    // Mark OTP as verified
     await prisma.passwordReset.update({
       where: { reset_id: otpRecord.reset_id },
       data: { verified: true },
@@ -534,10 +501,6 @@ export const verifyOTP = async (req, res) => {
   }
 };
 
-/**
- * Reset Password - Reset password using verified OTP
- * POST /api/auth/reset-password
- */
 export const resetPassword = async (req, res) => {
   try {
     const { email, otp, newPassword } = req.body;
@@ -558,7 +521,6 @@ export const resetPassword = async (req, res) => {
       return res.status(400).json({ error: MSG_PASSWORD_LENGTH });
     }
 
-    // Find user by email
     const user = await prisma.user.findUnique({
       where: { email },
       include: {
@@ -571,7 +533,6 @@ export const resetPassword = async (req, res) => {
       return res.status(400).json({ error: 'Invalid request' });
     }
 
-    // Find verified OTP record
     const otpRecord = await prisma.passwordReset.findFirst({
       where: {
         user_id: user.user_id,
@@ -588,35 +549,29 @@ export const resetPassword = async (req, res) => {
       return res.status(400).json({ error: 'Invalid or unverified OTP. Please verify OTP first.' });
     }
 
-    // Check if OTP has expired
     if (otpRecord.expires_at < new Date()) {
       await prisma.passwordReset.delete({ where: { reset_id: otpRecord.reset_id } });
       return res.status(400).json({ error: 'OTP has expired. Please request a new one.' });
     }
 
-    // Hash new password
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    // Update user password
     await prisma.user.update({
       where: { user_id: user.user_id },
       data: { password_hash: hashedPassword },
     });
 
-    // Mark OTP as used
     await prisma.passwordReset.update({
       where: { reset_id: otpRecord.reset_id },
       data: { used: true },
     });
 
-    // Get user's name
     const userName = user.farmer
       ? `${user.farmer.first_name} ${user.farmer.last_name}`
       : user.buyer
       ? `${user.buyer.first_name} ${user.buyer.last_name}`
       : 'User';
 
-    // Send confirmation email
     await sendPasswordResetConfirmation(user.email, userName);
 
     return res.status(200).json({
@@ -631,10 +586,6 @@ export const resetPassword = async (req, res) => {
   }
 };
 
-/**
- * Update Profile
- * PUT /api/auth/profile
- */
 export const updateProfile = async (req, res) => {
   try {
     const userId = req.userId;
@@ -644,7 +595,6 @@ export const updateProfile = async (req, res) => {
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    // Get user to determine role
     const user = await prisma.user.findUnique({
       where: { user_id: userId },
       include: { farmer: true, buyer: true },
@@ -654,10 +604,8 @@ export const updateProfile = async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    // Handle profile image upload if file exists
     let profile_image = null;
     if (req.file) {
-      // Convert buffer to base64 for Cloudinary upload
       const base64File = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
       
       const result = await cloudinary.uploader.upload(base64File, {
@@ -670,7 +618,6 @@ export const updateProfile = async (req, res) => {
       profile_image = result.secure_url;
     }
 
-    // Prepare update data
     const updateData = {
       first_name,
       last_name,
@@ -679,12 +626,10 @@ export const updateProfile = async (req, res) => {
       city,
     };
 
-    // Only add profile_image if it was uploaded
     if (profile_image) {
       updateData.profile_image = profile_image;
     }
 
-    // Update based on role
     if (user.role === 'FARMER' && user.farmer) {
       await prisma.farmer.update({
         where: { farmer_id: user.farmer.farmer_id },
@@ -697,7 +642,6 @@ export const updateProfile = async (req, res) => {
       });
     }
 
-    // Get updated user
     const updatedUser = await prisma.user.findUnique({
       where: { user_id: userId },
       include: { farmer: true, buyer: true },
@@ -724,10 +668,7 @@ export const updateProfile = async (req, res) => {
   }
 };
 
-/**
- * Change Password
- * PUT /api/auth/change-password
- */
+
 export const changePassword = async (req, res) => {
   try {
     const userId = req.userId;
@@ -745,7 +686,6 @@ export const changePassword = async (req, res) => {
       return res.status(400).json({ error: MSG_PASSWORD_LENGTH });
     }
 
-    // Get user
     const user = await prisma.user.findUnique({
       where: { user_id: userId },
     });
@@ -754,23 +694,19 @@ export const changePassword = async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    // Check if user has password (not OAuth)
     if (!user.password_hash) {
       return res.status(400).json({
         error: 'Cannot change password for OAuth accounts',
       });
     }
 
-    // Verify current password
     const isPasswordValid = await bcrypt.compare(currentPassword, user.password_hash);
     if (!isPasswordValid) {
       return res.status(400).json({ error: 'Current password is incorrect' });
     }
 
-    // Hash new password
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    // Update password
     await prisma.user.update({
       where: { user_id: userId },
       data: { password_hash: hashedPassword },
@@ -792,7 +728,6 @@ export const logout = async (req, res) => {
   try {
     const userId = req.user.userId;
 
-    // Log the logout action
     const metadata = getRequestMetadata(req);
     await logAuth(
       userId,
