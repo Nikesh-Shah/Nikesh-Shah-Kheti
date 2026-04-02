@@ -1,12 +1,6 @@
 import { createTransporter, emailConfig } from '../config/email.js';
 
 /**
- * Email Service
- * Handles sending emails for various purposes
- */
-
-/**
- * Send password reset OTP email
  * @param {string} email - Recipient email address
  * @param {string} otp - 6-digit OTP code
  * @param {string} userName - User's name
@@ -15,7 +9,6 @@ export const sendPasswordResetEmail = async (email, otp, userName) => {
   try {
     const transporter = createTransporter();
     
-    // HTML email template
     const htmlContent = `
       <!DOCTYPE html>
       <html>
@@ -110,7 +103,6 @@ export const sendPasswordResetEmail = async (email, otp, userName) => {
       </html>
     `;
 
-    // Plain text version
     const textContent = `
 Hello ${userName || 'User'},
 
@@ -146,7 +138,6 @@ Kheti Platform Team
 };
 
 /**
- * Send password reset confirmation email
  * @param {string} email - Recipient email address
  * @param {string} userName - User's name
  */
@@ -252,7 +243,6 @@ Kheti Platform Team
     return { success: true, messageId: info.messageId };
   } catch (error) {
     console.error('Failed to send confirmation email:', error);
-    // Don't throw error - confirmation email is not critical
     return { success: false };
   }
 };
