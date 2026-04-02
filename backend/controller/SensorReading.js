@@ -9,12 +9,10 @@ import {
   MSG_FAILED_TO_DELETE_SENSOR_READING
 } from '../constants/message.constants.js';
 
-// Helper function to check critical conditions
 const checkCriticalConditions = (sensorReading) => {
   const alerts = [];
   const { temperature, humidity, ph, nitrogen, phosphorus, potassium, device } = sensorReading;
 
-  // Critical temperature ranges
   if (temperature < 10) {
     alerts.push({
       type: 'critical',
@@ -35,7 +33,6 @@ const checkCriticalConditions = (sensorReading) => {
     });
   }
 
-  // Critical humidity ranges
   if (humidity < 30) {
     alerts.push({
       type: 'critical',
@@ -56,7 +53,6 @@ const checkCriticalConditions = (sensorReading) => {
     });
   }
 
-  // Critical pH ranges
   if (ph < 5.5) {
     alerts.push({
       type: 'critical',
@@ -77,7 +73,6 @@ const checkCriticalConditions = (sensorReading) => {
     });
   }
 
-  // Low nutrient warnings
   if (nitrogen < 20) {
     alerts.push({
       type: 'warning',
@@ -118,7 +113,6 @@ export const createSensorReading = async (req, res) => {
   try {
     const { device_id, timestamp, nitrogen, phosphorus, potassium, temperature, humidity, ph, rainfall } = req.body;
     
-    // Find which field this device is currently assigned to
     const currentAssignment = await prisma.deviceAssignment.findFirst({
       where: {
         device_id: Number(device_id),
@@ -152,14 +146,12 @@ export const createSensorReading = async (req, res) => {
       },
     });
 
-    // Check for critical conditions and send real-time alerts
     const alerts = checkCriticalConditions(sensorReading);
     
     if (alerts.length > 0) {
       const io = getIO();
       const farmerId = sensorReading.device.farmer.user_id;
       
-      // Send each alert as a separate notification
       alerts.forEach(alert => {
         io.to(`user:${farmerId}`).emit('sensor:alert', {
           ...alert,
@@ -168,7 +160,6 @@ export const createSensorReading = async (req, res) => {
           readingId: sensorReading.reading_id,
         });
         
-        // Also emit as general notification
         io.to(`user:${farmerId}`).emit('notification', {
           type: alert.type,
           title: alert.type === 'critical' ? '🚨 Critical Alert' : '⚠️ Warning',
