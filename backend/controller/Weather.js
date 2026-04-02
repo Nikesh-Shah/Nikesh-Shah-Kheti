@@ -11,7 +11,6 @@ export const getCurrentWeather = async (req, res) => {
     } else if (lat && lon) {
       weatherData = await getWeatherByLocation(parseFloat(lat), parseFloat(lon));
     } else {
-      // Default to Kathmandu Valley
       weatherData = await getWeatherByLocation();
     }
     
@@ -30,7 +29,6 @@ export const getCurrentWeather = async (req, res) => {
 
 export const getWeatherHealth = async (req, res) => {
   try {
-    // Test API connection with Kathmandu coordinates
     const testWeather = await getWeatherByLocation(27.7172, 85.3240);
     
     res.status(200).json({
