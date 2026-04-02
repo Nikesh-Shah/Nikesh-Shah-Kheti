@@ -47,7 +47,6 @@ const SocialProofSection = () => {
           </p>
         </div>
 
-        {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-16">
           {stats.map((stat, index) => (
             <div
@@ -65,7 +64,6 @@ const SocialProofSection = () => {
           ))}
         </div>
 
-        {/* Testimonials */}
         <div className="grid md:grid-cols-3 gap-6 mb-16">
           {testimonials.map((testimonial, index) => (
             <Card
@@ -100,7 +98,6 @@ const SocialProofSection = () => {
           ))}
         </div>
 
-        {/* Regions */}
         <div className="text-center">
           <p className="text-sm text-muted-foreground mb-4">Active in regions:</p>
           <div className="flex flex-wrap justify-center gap-3">

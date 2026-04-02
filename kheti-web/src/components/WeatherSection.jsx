@@ -10,9 +10,7 @@ const WeatherSection = () => {
   const hasRequestedLocation = useRef(false);
 
   useEffect(() => {
-    // Prevent duplicate requests (React StrictMode causes double render in dev)
     if (hasRequestedLocation.current) {
-      console.log('⏭️ Skipping duplicate location request');
       return;
     }
     
@@ -20,29 +18,28 @@ const WeatherSection = () => {
     console.log('🔍 Requesting user location...');
     
     if (!navigator.geolocation) {
-      setLocationError('Geolocation not supported');
-      setIsGettingLocation(false);
+      queueMicrotask(() => {
+        setLocationError('Geolocation not supported');
+        setIsGettingLocation(false);
+      });
       return;
     }
 
-    console.log('✅ Geolocation supported, requesting permission...');
-    console.log('⏳ Please allow location access to see local weather');
-    
+    const successCallback = (position) => {
+      const { latitude, longitude } = position.coords;
+      setLocationParams({ lat: latitude, lon: longitude });
+      setLocationError(null);
+      setIsGettingLocation(false);
+    };
+
+    const errorCallback = (error) => {
+      setLocationError(error.message);
+      setIsGettingLocation(false);
+    };
+
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-        console.log('✅ Location permission granted!');
-        console.log('📍 Your coordinates:', latitude, longitude);
-        setLocationParams({ lat: latitude, lon: longitude });
-        setLocationError(null);
-        setIsGettingLocation(false);
-      },
-      (error) => {
-        console.error('❌ Location permission denied or error:', error.message);
-        console.error('❌ Error code:', error.code);
-        setLocationError(error.message);
-        setIsGettingLocation(false);
-      },
+      successCallback,
+      errorCallback,
       {
         enableHighAccuracy: false,
         timeout: 30000,
@@ -80,17 +77,16 @@ const WeatherSection = () => {
       {
         enableHighAccuracy: false,
         timeout: 10000,
-        maximumAge: 0, // Force fresh location when manually requested
+        maximumAge: 0, 
       }
     );
   };
 
   const { data: weatherData, isLoading, isError, error } = useGetCurrentWeatherQuery(
     locationParams || {},
-    { skip: !locationParams } // Don't fetch until we have location
+    { skip: !locationParams } 
   );
 
-  // Show loading while getting location or fetching weather
   if (isGettingLocation || isLoading) {
     return (
       <section className="py-16 lg:py-24 bg-gradient-to-b from-background to-secondary/30">
@@ -109,7 +105,6 @@ const WeatherSection = () => {
     );
   }
 
-  // Show error state with option to enable location
   if (locationError || isError) {
     return (
       <section className="py-16 lg:py-24 bg-gradient-to-b from-background to-secondary/30">
@@ -132,12 +127,10 @@ const WeatherSection = () => {
     );
   }
 
-  // Only show weather data if we have locationParams
   if (!locationParams) {
     return null;
   }
 
-  // Map weather condition to icon
   const getWeatherIcon = (condition) => {
     if (condition.includes('Rain') || condition.includes('Drizzle')) {
       return CloudRain;
@@ -155,7 +148,6 @@ const WeatherSection = () => {
   return (
     <section className="py-16 lg:py-24 bg-gradient-to-b from-background to-secondary/30">
       <div className="container mx-auto px-4">
-        {/* Section Header */}
         <div className="text-center mb-12 animate-fade-in">
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-info/10 text-info text-sm font-medium mb-4">
             <Cloud className="h-4 w-4" />
@@ -171,10 +163,8 @@ const WeatherSection = () => {
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">
-          {/* Main Weather Card */}
           <Card className="lg:col-span-2 p-6 lg:p-8 bg-gradient-to-br from-primary/5 via-background to-info/5 border-primary/20 animate-fade-in">
             <div className="flex flex-col md:flex-row justify-between gap-6">
-              {/* Left: Current Weather */}
               <div className="flex-1">
                 <div className="flex items-center gap-2 text-muted-foreground mb-4">
                   <MapPin className="h-4 w-4 text-primary" />
@@ -206,7 +196,6 @@ const WeatherSection = () => {
                   </div>
                 </div>
 
-                {/* Weather Stats Grid */}
                 <div className="grid grid-cols-2 gap-4">
                   <div className="flex items-center gap-3 p-3 rounded-xl bg-background/50 backdrop-blur">
                     <div className="w-10 h-10 rounded-full bg-info/10 flex items-center justify-center">
@@ -247,7 +236,6 @@ const WeatherSection = () => {
                 </div>
               </div>
 
-              {/* Right: Sunrise/Sunset */}
               <div className="md:w-48 flex flex-row md:flex-col justify-center gap-4 p-4 rounded-2xl bg-gradient-to-b from-amber-500/10 to-indigo-500/10">
                 <div className="flex-1 flex items-center md:flex-col gap-3 text-center">
                   <div className="w-12 h-12 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg">
@@ -271,7 +259,6 @@ const WeatherSection = () => {
               </div>
             </div>
 
-            {/* Hourly Forecast */}
             <div className="mt-8 pt-6 border-t border-border">
               <h4 className="text-sm font-medium text-muted-foreground mb-4">Hourly Forecast</h4>
               <div className="flex gap-2 overflow-x-auto pb-2">
@@ -298,8 +285,7 @@ const WeatherSection = () => {
             </div>
           </Card>
 
-          {/* 5-Day Forecast Card */}
-          <Card className="p-6 bg-card animate-fade-in delay-200">
+         <Card className="p-6 bg-card animate-fade-in delay-200">
             <h3 className="text-lg font-semibold text-foreground mb-6">5-Day Forecast</h3>
             <div className="space-y-4">
               {dailyForecast.map((day, index) => {
@@ -349,7 +335,6 @@ const WeatherSection = () => {
               })}
             </div>
 
-            {/* Farming Tip */}
             <div className="mt-6 p-4 rounded-xl bg-gradient-to-br from-success/10 to-primary/10 border border-success/20">
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-full bg-success/20 flex items-center justify-center flex-shrink-0">

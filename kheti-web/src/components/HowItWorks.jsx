@@ -49,7 +49,6 @@ const HowItWorks = () => {
                 className="relative text-center animate-fade-in"
                 style={{ animationDelay: `${index * 100}ms` }}
               >
-                {/* Connector line */}
                 {index < steps.length - 1 && (
                   <div className="hidden lg:block absolute top-12 left-[60%] w-[80%] h-0.5 bg-gradient-to-r from-primary/50 to-primary/20" />
                 )}
