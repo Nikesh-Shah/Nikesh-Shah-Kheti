@@ -9,22 +9,19 @@ router.post('/register', register);
 router.post('/login', login);
 router.post('/logout', authenticate, logout);
 
-// Password reset routes
 router.post('/forgot-password', forgotPassword);
 router.post('/verify-otp', verifyOTP);
 router.post('/reset-password', resetPassword);
 
 router.get('/google', (req, res, next) => {
-  const role = req.query.role; // Only registration will have a role
+  const role = req.query.role; 
   googleAuth(role)(req, res, next);
 });
 router.get('/google/callback', googleCallback);
 router.post('/complete-profile', completeOAuthProfile);
 
-// Protected route to get current user
 router.get('/me', authenticate, getCurrentUser);
 
-// Protected routes for profile management
 router.put('/profile', authenticate, upload.single('profile_image'), updateProfile);
 router.put('/change-password', authenticate, changePassword);
 
