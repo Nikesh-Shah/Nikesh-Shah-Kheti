@@ -2,7 +2,6 @@ import React, { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import ProtectedRoute from '../components/ProtectedRoute';
 
-// Lazy-loaded pages — only downloaded when the user navigates to them
 const Login = lazy(() => import('../pages/Login'));
 const Register = lazy(() => import('../pages/Register'));
 const OAuthSuccess = lazy(() => import('../pages/OAuthSuccess'));
@@ -62,7 +61,6 @@ function AppRoutes() {
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
-        {/* Public routes */}
         <Route path="/" element={<Home />} />
         <Route path="/about" element={<About />} />
         <Route path="/hero" element={<Hero />} />
@@ -76,7 +74,6 @@ function AppRoutes() {
         <Route path="/payment/esewa/success" element={<EsewaSuccess />} />
         <Route path="/payment/esewa/failure" element={<EsewaFailure />} />
 
-        {/* Farmer routes */}
         <Route path="/farmer/dashboard" element={<ProtectedRoute allowedRoles={['FARMER']}><FarmerDashboard /></ProtectedRoute>} />
         <Route path="/farmer/profile" element={<ProtectedRoute allowedRoles={['FARMER']}><FarmerProfile /></ProtectedRoute>} />
         <Route path="/farmer/products" element={<ProtectedRoute allowedRoles={['FARMER']}><FarmerProducts /></ProtectedRoute>} />
@@ -89,7 +86,6 @@ function AppRoutes() {
         <Route path="/farmer/farms" element={<ProtectedRoute allowedRoles={['FARMER']}><FarmerFarms /></ProtectedRoute>} />
         <Route path="/farmer/devices" element={<ProtectedRoute allowedRoles={['FARMER']}><FarmerDevices /></ProtectedRoute>} />
 
-        {/* Admin routes */}
         <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminDashboard /></ProtectedRoute>} />
         <Route path="/admin/marketplace" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminMarketplace /></ProtectedRoute>} />
         <Route path="/admin/reports" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminReports /></ProtectedRoute>} />
@@ -99,7 +95,6 @@ function AppRoutes() {
         <Route path="/admin/logs" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminLogs /></ProtectedRoute>} />
         <Route path="/admin/earnings" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminEarnings /></ProtectedRoute>} />
 
-        {/* Buyer routes */}
         <Route path="/buyer/profile" element={<ProtectedRoute allowedRoles={['BUYER']}><BuyerProfile /></ProtectedRoute>} />
         <Route path="/buyer/orders" element={<ProtectedRoute allowedRoles={['BUYER']}><BuyerOrders /></ProtectedRoute>} />
         <Route path="/buyer/chat" element={<ProtectedRoute allowedRoles={['BUYER']}><BuyerChats /></ProtectedRoute>} />

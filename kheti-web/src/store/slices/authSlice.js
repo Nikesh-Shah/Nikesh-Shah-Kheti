@@ -6,7 +6,6 @@ const initialState = {
   isAuthenticated: false,
 };
 
-// Load from localStorage on init
 const loadAuthFromStorage = () => {
   try {
     const user = localStorage.getItem('user');
@@ -34,7 +33,6 @@ const authSlice = createSlice({
       state.token = token;
       state.isAuthenticated = true;
       
-      // Persist to localStorage
       localStorage.setItem('user', JSON.stringify(user));
       localStorage.setItem('token', token);
     },
@@ -43,7 +41,6 @@ const authSlice = createSlice({
       state.token = null;
       state.isAuthenticated = false;
       
-      // Clear from localStorage
       localStorage.removeItem('user');
       localStorage.removeItem('token');
     },
@@ -53,7 +50,6 @@ const authSlice = createSlice({
 export const { setCredentials, logout } = authSlice.actions;
 export default authSlice.reducer;
 
-// Selectors
 export const selectCurrentUser = (state) => state.auth.user;
 export const selectCurrentToken = (state) => state.auth.token;
 export const selectIsAuthenticated = (state) => state.auth.isAuthenticated;
