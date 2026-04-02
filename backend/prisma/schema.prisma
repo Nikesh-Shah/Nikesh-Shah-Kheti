@@ -266,7 +266,7 @@ model Product {
 
   name         String
   description  String?
-  image_url    String?  // Cloudinary image URL
+  image_url    String?  
   quantity     Float
   unit         String
   price        Float
@@ -503,7 +503,7 @@ model CropGuide {
 model Notification {
   notification_id Int      @id @default(autoincrement())
   user_id         Int
-  type            String   // ORDER, MESSAGE, PAYMENT, SYSTEM
+  type            String   
   title           String
   message         String
   data            Json?
