@@ -41,7 +41,6 @@ export const getCropPrediction = async (req, res) => {
 
     const prediction = await predictCrop(features);
 
-    // Fetch growing tips from Gemini AI
     let growingTips = [];
     try {
       const ai = new GoogleGenAI({});
@@ -56,7 +55,6 @@ export const getCropPrediction = async (req, res) => {
       });
       const text = response.text;
       
-      // Extract tips from response
       growingTips = text
         .split('\n')
         .filter(line => line.trim() && (line.includes('-') || line.includes('•') || line.match(/^\d+\./)))
@@ -195,9 +193,6 @@ export const getAllPredictions = async (req, res) => {
   }
 };
 
-/**
- * Get a single prediction by ID
- */
 export const getPredictionById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -258,7 +253,6 @@ export const createPredictionForFarmer = async (req, res) => {
       });
     }
 
-    // Verify farmer exists
     const farmer = await prisma.farmer.findUnique({
       where: { farmer_id: parseInt(farmerId) }
     });
@@ -323,7 +317,6 @@ export const addManualRecommendation = async (req, res) => {
       });
     }
 
-    // Verify farmer exists
     const farmer = await prisma.farmer.findUnique({
       where: { farmer_id: parseInt(farmerId) }
     });
@@ -565,7 +558,6 @@ export const deletePredictionByFarmer = async (req, res) => {
   try {
     const { id } = req.params;
     
-    // Get farmer from logged-in user
     const farmer = await prisma.farmer.findUnique({
       where: { user_id: req.user.userId }
     });
@@ -577,7 +569,6 @@ export const deletePredictionByFarmer = async (req, res) => {
       });
     }
 
-    // Check if prediction exists and belongs to this farmer
     const prediction = await prisma.aIRecommendation.findUnique({
       where: { rec_id: parseInt(id) }
     });
@@ -616,13 +607,9 @@ export const deletePredictionByFarmer = async (req, res) => {
 export const getPredictionsByFarmer = async (req, res) => {
   try {
     let targetFarmerId;
-    
-    // If farmerId is in params, use it (admin access)
-    // Otherwise, get farmer_id from logged-in user (farmer access)
     if (req.params.farmerId) {
       targetFarmerId = parseInt(req.params.farmerId);
     } else {
-      // For farmers accessing their own predictions
       const farmer = await prisma.farmer.findUnique({
         where: { user_id: req.user.userId }
       });
@@ -739,13 +726,10 @@ export const getCropGrowingTips = async (req, res) => {
     });
     const text = response.text;
 
-    // Extract tips from response (Gemini might format differently)
     let tips;
     try {
-      // Try to parse as JSON if formatted that way
       tips = JSON.parse(text);
     } catch {
-      // Otherwise split by newlines and clean up
       tips = text
         .split('\n')
         .filter(line => line.trim() && (line.includes('-') || line.includes('•') || line.match(/^\d+\./)))
@@ -797,7 +781,6 @@ export const getDetailedCropGuide = async (req, res) => {
       });
     }
 
-    // Check if guide already exists in database
     const existingGuide = await prisma.cropGuide.findUnique({
       where: { crop_name: cropName }
     });
@@ -810,7 +793,6 @@ export const getDetailedCropGuide = async (req, res) => {
       });
     }
 
-    // Generate new guide using Gemini AI
     const ai = new GoogleGenAI({});
     
     const prompt = `Generate a comprehensive agricultural guide for ${cropName} crop in JSON format with the following structure:
@@ -868,7 +850,6 @@ Provide detailed, practical, and region-appropriate information for farmers. Inc
     });
     const text = response.text.trim();
     
-    // Remove markdown code blocks if present
     let jsonText = text.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
     
     let guideData;
@@ -880,7 +861,6 @@ Provide detailed, practical, and region-appropriate information for farmers. Inc
       throw new Error('Failed to parse AI response as JSON');
     }
 
-    // Store the guide in database for future use
     await prisma.cropGuide.create({
       data: {
         crop_name: cropName,
