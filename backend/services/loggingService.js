@@ -1,61 +1,50 @@
 import prisma from '../config/prismaClient.js';
 
-// Log Categories
 export const LogActions = {
-  // Authentication
   USER_LOGIN: 'USER_LOGIN',
   USER_LOGOUT: 'USER_LOGOUT',
   USER_REGISTER: 'USER_REGISTER',
   PASSWORD_CHANGE: 'PASSWORD_CHANGE',
   
-  // User Management
   USER_CREATE: 'USER_CREATE',
   USER_UPDATE: 'USER_UPDATE',
   USER_DELETE: 'USER_DELETE',
   PROFILE_UPDATE: 'PROFILE_UPDATE',
   
-  // Product Management
   PRODUCT_CREATE: 'PRODUCT_CREATE',
   PRODUCT_UPDATE: 'PRODUCT_UPDATE',
   PRODUCT_DELETE: 'PRODUCT_DELETE',
   PRODUCT_STATUS_CHANGE: 'PRODUCT_STATUS_CHANGE',
   
-  // Order Management
   ORDER_CREATE: 'ORDER_CREATE',
   ORDER_UPDATE: 'ORDER_UPDATE',
   ORDER_STATUS_CHANGE: 'ORDER_STATUS_CHANGE',
   ORDER_CANCEL: 'ORDER_CANCEL',
   
-  // Payment Transactions
   PAYMENT_INITIATED: 'PAYMENT_INITIATED',
   PAYMENT_SUCCESS: 'PAYMENT_SUCCESS',
   PAYMENT_FAILED: 'PAYMENT_FAILED',
   PAYMENT_REFUND: 'PAYMENT_REFUND',
   
-  // Device Management
   DEVICE_REGISTER: 'DEVICE_REGISTER',
   DEVICE_UPDATE: 'DEVICE_UPDATE',
   DEVICE_DELETE: 'DEVICE_DELETE',
   DEVICE_STATUS_CHANGE: 'DEVICE_STATUS_CHANGE',
   
-  // Category Management
   CATEGORY_CREATE: 'CATEGORY_CREATE',
   CATEGORY_UPDATE: 'CATEGORY_UPDATE',
   CATEGORY_DELETE: 'CATEGORY_DELETE',
   
-  // Cart & Wishlist
   CART_ADD: 'CART_ADD',
   CART_REMOVE: 'CART_REMOVE',
   WISHLIST_ADD: 'WISHLIST_ADD',
   WISHLIST_REMOVE: 'WISHLIST_REMOVE',
   
-  // System Activities
   SENSOR_READING: 'SENSOR_READING',
   AI_RECOMMENDATION: 'AI_RECOMMENDATION',
   CHAT_MESSAGE: 'CHAT_MESSAGE',
   NOTIFICATION_SENT: 'NOTIFICATION_SENT',
   
-  // Admin Actions
   ADMIN_ACCESS: 'ADMIN_ACCESS',
   SETTINGS_CHANGE: 'SETTINGS_CHANGE',
   DATA_EXPORT: 'DATA_EXPORT',
@@ -63,7 +52,6 @@ export const LogActions = {
 };
 
 /**
- * Create a new activity log entry
  * @param {Object} logData - Log data object
  * @param {number|null} logData.userId - User ID (null for system actions)
  * @param {string} logData.action - Action performed (use LogActions constants)
@@ -85,7 +73,6 @@ export const createLog = async (logData) => {
       userAgent = null,
     } = logData;
 
-    // Convert details to JSON string if it's an object
     const detailsString = details && typeof details === 'object' 
       ? JSON.stringify(details) 
       : details;
@@ -109,9 +96,7 @@ export const createLog = async (logData) => {
   }
 };
 
-/**
- * Log authentication activity
- */
+
 export const logAuth = async (userId, action, ipAddress, userAgent, details = null) => {
   return createLog({
     userId,
@@ -124,9 +109,6 @@ export const logAuth = async (userId, action, ipAddress, userAgent, details = nu
   });
 };
 
-/**
- * Log transaction (order/payment)
- */
 export const logTransaction = async (userId, action, entityType, entityId, details, ipAddress = null) => {
   return createLog({
     userId,
@@ -138,9 +120,7 @@ export const logTransaction = async (userId, action, entityType, entityId, detai
   });
 };
 
-/**
- * Log CRUD operation
- */
+
 export const logCRUD = async (userId, action, entityType, entityId, details = null) => {
   return createLog({
     userId,
@@ -160,13 +140,10 @@ export const logSystemActivity = async (action, details) => {
   });
 };
 
-/**
- * Helper to extract IP and User-Agent from Express request
- */
+
 export const getRequestMetadata = (req) => {
   let ipAddress = req.ip || req.connection?.remoteAddress || null;
   
-  // Convert IPv6 localhost to IPv4
   if (ipAddress === '::1' || ipAddress === '::ffff:127.0.0.1') {
     ipAddress = '127.0.0.1';
   }
