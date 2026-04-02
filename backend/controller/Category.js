@@ -11,7 +11,6 @@ export const createCategory = async (req, res) => {
     const { name, description } = req.body;
     let image_url = null;
 
-    // Upload image to Cloudinary if provided
     if (req.file) {
       const b64 = Buffer.from(req.file.buffer).toString('base64');
       const dataURI = `data:${req.file.mimetype};base64,${b64}`;
@@ -28,7 +27,6 @@ export const createCategory = async (req, res) => {
       data: { name, image_url, description },
     });
     
-    // Log category creation
     const { ipAddress } = getRequestMetadata(req);
     await logCRUD(req.userId, LogActions.CATEGORY_CREATE, 'Category', category.category_id, `Created category: ${name}`);
     
@@ -70,7 +68,6 @@ export const updateCategory = async (req, res) => {
     const { name, description } = req.body;
     let image_url = undefined;
 
-    // Upload new image to Cloudinary if provided
     if (req.file) {
       const b64 = Buffer.from(req.file.buffer).toString('base64');
       const dataURI = `data:${req.file.mimetype};base64,${b64}`;
@@ -93,7 +90,6 @@ export const updateCategory = async (req, res) => {
       data: updateData,
     });
     
-    // Log category update
     const { ipAddress } = getRequestMetadata(req);
     await logCRUD(req.userId, LogActions.CATEGORY_UPDATE, 'Category', Number(id), `Updated category: ${category.name}`);
     
@@ -103,7 +99,6 @@ export const updateCategory = async (req, res) => {
   }
 };
 
-// Delete Category
 export const deleteCategory = async (req, res) => {
   try {
     const { id } = req.params;
@@ -111,7 +106,6 @@ export const deleteCategory = async (req, res) => {
     
     await prisma.category.delete({ where: { category_id: Number(id) } });
     
-    // Log category deletion
     const { ipAddress } = getRequestMetadata(req);
     await logCRUD(req.userId, LogActions.CATEGORY_DELETE, 'Category', Number(id), `Deleted category: ${category?.name || 'Unknown'}`);
     
