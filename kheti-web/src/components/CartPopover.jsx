@@ -1,5 +1,3 @@
-/* eslint-disable no-unused-vars */
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -51,7 +49,6 @@ const CartPopover = () => {
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [deliveryAddress, setDeliveryAddress] = useState("");
   
-  // Address form fields
   const [newAddress, setNewAddress] = useState("");
   const [newCity, setNewCity] = useState("");
   const [newPhone, setNewPhone] = useState("");
@@ -67,7 +64,7 @@ const CartPopover = () => {
     try {
       await updateCartItem({ cart_item_id: cartItemId, quantity: newQuantity }).unwrap();
       toast.success("Cart updated", { duration: 1000, dismissible: true });
-    } catch (err) {
+    } catch {
       toast.error("Failed to update cart", { duration: 1000, dismissible: true });
     }
   };
@@ -77,7 +74,7 @@ const CartPopover = () => {
       await removeCartItem(cartItemId).unwrap();
       toast.success(`${productName} removed from cart`, { duration: 1000, dismissible: true });
      
-    } catch (err) {
+    } catch {
       toast.error("Failed to remove item", { duration: 1000, dismissible: true });
     }
   };
@@ -86,7 +83,6 @@ const CartPopover = () => {
     e?.preventDefault();
     e?.stopPropagation();
     
-    // Pre-fill address with user's buyer data
     if (user?.buyer) {
       const userAddress = [
         user.buyer.address,
@@ -119,19 +115,17 @@ const CartPopover = () => {
         city: newCity,
       }).unwrap();
 
-      // Update Redux store
       dispatch(setCredentials({
         user: result.user,
         token: localStorage.getItem('token'),
       }));
 
-      // Set delivery address
       const fullAddress = [newAddress, newCity].join(", ");
       setDeliveryAddress(fullAddress);
 
       toast.success("Address saved successfully", { duration: 1000, dismissible: true });
       setAddressDialogOpen(false);
-    } catch (error) {
+    } catch  {
       toast.error("Failed to save address", { duration: 1000, dismissible: true });
     }
   };
@@ -162,22 +156,18 @@ const CartPopover = () => {
       const order = await createOrder(orderData).unwrap();
 
       if (paymentMethod === 'esewa') {
-        // Initiate eSewa payment
         const esewaResponse = await initiateEsewaPayment({ order_id: order.order_id }).unwrap();
         
-        // Clear cart before redirect
         if (cart?.cart_id) {
           await clearCart(cart.cart_id).unwrap();
         }
 
-        // Build and submit eSewa form
         const { esewaPaymentUrl, esewaFormData } = esewaResponse;
         
         const form = document.createElement('form');
         form.method = 'POST';
         form.action = esewaPaymentUrl;
 
-        // Spread into new object since RTK Query freezes responses
         const formPayload = { ...esewaFormData };
 
         Object.entries(formPayload).forEach(([key, value]) => {
@@ -193,7 +183,6 @@ const CartPopover = () => {
         return;
       }
 
-      // COD flow
       await createPayment({
         order_id: order.order_id,
         payment_method: 'cod',
@@ -343,7 +332,6 @@ const CartPopover = () => {
       </PopoverContent>
     </Popover>
 
-    {/* Checkout Dialog */}
     <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
       <DialogContent className="sm:max-w-md">
         {orderPlaced ? (
@@ -366,7 +354,6 @@ const CartPopover = () => {
             </DialogHeader>
 
             <div className="space-y-4 mt-2">
-              {/* Order Summary */}
               <div className="bg-muted/50 rounded-xl p-4 space-y-2">
                 <h4 className="font-medium text-sm text-foreground">Order Summary</h4>
                 <div className="text-sm space-y-1">
@@ -386,7 +373,6 @@ const CartPopover = () => {
                 </div>
               </div>
 
-              {/* Delivery Address */}
               <div className="space-y-2">
                 <Label htmlFor="address">Delivery Address</Label>
                 {!user?.buyer?.address && !deliveryAddress ? (
@@ -395,7 +381,6 @@ const CartPopover = () => {
                     variant="outline"
                     className="w-full justify-start text-left font-normal"
                     onClick={() => {
-                      // Pre-fill phone number if available
                       if (user?.buyer?.phone) {
                         setNewPhone(user.buyer.phone);
                       }
@@ -415,7 +400,6 @@ const CartPopover = () => {
                 )}
               </div>
 
-              {/* Payment Method */}
               <div className="space-y-2">
                 <Label>Payment Method</Label>
                 <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="grid grid-cols-1 gap-2">
@@ -467,7 +451,6 @@ const CartPopover = () => {
       </DialogContent>
     </Dialog>
 
-    {/* Add Address Dialog */}
     <Dialog open={addressDialogOpen} onOpenChange={setAddressDialogOpen}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>

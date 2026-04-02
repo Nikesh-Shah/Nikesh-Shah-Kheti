@@ -45,14 +45,12 @@ const UserMenuPopover = ({ onLogout, isLoggingOut }) => {
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-56 p-3 bg-popover border border-border shadow-lg rounded-xl">
-        {/* User Info Header */}
         <div className="px-1 pb-2">
           <p className="text-base font-semibold text-foreground">{getUserName()}</p>
           <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
         </div>
         <Separator className="my-2" />
         
-        {/* Menu Items */}
         <div className="space-y-1">
           {menuItems.map((item) => (
             <Link
@@ -67,7 +65,6 @@ const UserMenuPopover = ({ onLogout, isLoggingOut }) => {
         </div>
         <Separator className="my-2" />
         
-        {/* Logout */}
         <button
           onClick={onLogout}
           disabled={isLoggingOut}

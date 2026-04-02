@@ -4,12 +4,10 @@ import { useSelector } from 'react-redux';
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, isAuthenticated } = useSelector((state) => state.auth);
 
-  // If not authenticated, redirect to login
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
-  // If authenticated but role not allowed, redirect based on user's role
   if (allowedRoles && !allowedRoles.includes(user?.role)) {
     switch (user?.role) {
       case 'FARMER':
@@ -23,7 +21,6 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
     }
   }
 
-  // If authenticated and role is allowed, render the children
   return children;
 };
 

@@ -25,10 +25,9 @@ const NotificationPopover = () => {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
-  // API queries & mutations
   const { data: notificationsData, refetch } = useGetUserNotificationsQuery(undefined, {
     skip: !isAuthenticated,
-    pollingInterval: 60000, // Refetch every 60 seconds
+    pollingInterval: 60000, 
   });
 
   const [markAsRead] = useMarkAsReadMutation();
@@ -39,7 +38,6 @@ const NotificationPopover = () => {
   const notifications = notificationsData?.data || [];
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
-  // Listen for real-time notifications via socket and refetch
   useEffect(() => {
     const socket = getSocket();
     if (!socket) return;
@@ -48,7 +46,6 @@ const NotificationPopover = () => {
       toast.info(notification.title, {
         description: notification.message,
       });
-      // Refetch from API to sync
       refetch();
     };
 
@@ -69,16 +66,14 @@ const NotificationPopover = () => {
   };
 
   const handleNotificationClick = async (notification) => {
-    // Mark as read if unread
     if (!notification.is_read) {
       try {
         await markAsRead(notification.notification_id).unwrap();
       } catch {
-        // Silently fail
+        toast.error("Failed to mark notification as read");
       }
     }
 
-    // Navigate based on notification type and user role
     const userRole = user?.role?.toLowerCase() || 'buyer';
     const data = notification.data || {};
 
@@ -159,7 +154,6 @@ const NotificationPopover = () => {
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0 bg-popover border border-border shadow-lg rounded-xl">
-        {/* Header */}
         <div className="flex items-center justify-between px-4 py-3">
           <h3 className="font-semibold text-foreground">Notifications</h3>
           <div className="flex items-center gap-2">

@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Menu, X, MessageCircle } from "lucide-react";
@@ -24,7 +23,6 @@ const Header = () => {
   const isAuthenticated = useSelector(selectIsAuthenticated);
   const [logoutMutation] = useLogoutMutation();
 
-  // Get unread message count
   const { data: unreadData, refetch: refetchUnread } = useGetUnreadMessageCountQuery(user?.id, {
     skip: !user?.id,
     pollingInterval: 30000, 
@@ -32,7 +30,6 @@ const Header = () => {
 
   const unreadMessageCount = unreadData?.data?.count || 0;
 
-  // Listen for real-time messages via socket to update count
   useEffect(() => {
     if (!user?.id) return;
     
@@ -65,7 +62,6 @@ const Header = () => {
       setIsLoggingOut(true);
       toast.loading("Logging out...", { id: "logout" });
       
-      // Call backend logout endpoint
       await logoutMutation().unwrap();
       
       dispatch(logout());
@@ -73,7 +69,6 @@ const Header = () => {
       navigate('/login');
     } catch (error) {
       console.error('Logout error:', error);
-      // Continue with client-side logout even if API call fails
       dispatch(logout());
       toast.success("Logged out successfully!", { id: "logout" });
       navigate('/');
@@ -91,7 +86,6 @@ const Header = () => {
           </div>
         </Link>
 
-        {/* Desktop Navigation */}
         <nav className="hidden md:flex items-center gap-1">
           {navLinks.map((link) => (
             <Link
@@ -108,7 +102,6 @@ const Header = () => {
           ))}
         </nav>
 
-        {/* Auth Buttons - Not Logged In */}
         {!isAuthenticated && (
           <div className="hidden md:flex items-center gap-3">
             <Link to="/login">
@@ -138,7 +131,6 @@ const Header = () => {
           </div>
         )}
 
-        {/* Mobile Menu Button */}
         <div className="flex md:hidden items-center gap-2">
           {isAuthenticated && (
             <>
@@ -171,7 +163,6 @@ const Header = () => {
         </div>
       </div>
 
-      {/* Mobile Menu */}
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-border bg-background animate-fade-in">
           <nav className="container mx-auto px-4 py-4 flex flex-col gap-2">
