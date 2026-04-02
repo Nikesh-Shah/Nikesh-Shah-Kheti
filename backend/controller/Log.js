@@ -18,7 +18,6 @@ export const getLogs = async (req, res) => {
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const take = parseInt(limit);
 
-    // Build filter conditions
     const where = {};
 
     if (userId) {
@@ -50,7 +49,6 @@ export const getLogs = async (req, res) => {
       };
     }
 
-    // Get logs with user information
     const [logs, total] = await Promise.all([
       prisma.activityLog.findMany({
         where,
@@ -84,7 +82,6 @@ export const getLogs = async (req, res) => {
       prisma.activityLog.count({ where }),
     ]);
 
-    // Format logs with user details
     const formattedLogs = logs.map((log) => ({
       ...log,
       user_name: log.user
@@ -118,10 +115,7 @@ export const getLogs = async (req, res) => {
   }
 };
 
-/**
- * Get log statistics
- * Provides overview of log activities grouped by action, user, and time period
- */
+
 export const getLogStats = async (req, res) => {
   try {
     const { startDate, endDate } = req.query;
@@ -137,10 +131,8 @@ export const getLogStats = async (req, res) => {
       }
     }
 
-    // Get total logs count
     const totalLogs = await prisma.activityLog.count({ where });
 
-    // Get logs grouped by action
     const logsByAction = await prisma.activityLog.groupBy({
       by: ['action'],
       where,
@@ -154,7 +146,6 @@ export const getLogStats = async (req, res) => {
       },
     });
 
-    // Get logs grouped by entity type
     const logsByEntity = await prisma.activityLog.groupBy({
       by: ['entity_type'],
       where: {
@@ -171,7 +162,6 @@ export const getLogStats = async (req, res) => {
       },
     });
 
-    // Get most active users
     const topUsers = await prisma.activityLog.groupBy({
       by: ['user_id'],
       where: {
@@ -189,7 +179,6 @@ export const getLogStats = async (req, res) => {
       take: 10,
     });
 
-    // Get user details for top users
     const userIds = topUsers.map((item) => item.user_id);
     const users = await prisma.user.findMany({
       where: {
@@ -254,9 +243,7 @@ export const getLogStats = async (req, res) => {
   }
 };
 
-/**
- * Get available log action types
- */
+
 export const getLogActions = async (req, res) => {
   try {
     return res.status(200).json({
@@ -273,9 +260,6 @@ export const getLogActions = async (req, res) => {
   }
 };
 
-/**
- * Export logs to JSON
- */
 export const exportLogs = async (req, res) => {
   try {
     const { startDate, endDate, userId, action, entityType } = req.query;
@@ -371,12 +355,7 @@ export const exportLogs = async (req, res) => {
   }
 };
 
-/**
- * Delete old logs (cleanup)
- * Only accessible by admin
- * Query params:
- * - daysToKeep: Number of days of logs to keep (default 90)
- */
+
 export const cleanupLogs = async (req, res) => {
   try {
     const { daysToKeep = 90 } = req.query;
