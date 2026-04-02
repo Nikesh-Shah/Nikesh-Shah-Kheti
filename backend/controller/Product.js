@@ -15,7 +15,6 @@ export const createProduct = async (req, res) => {
   try {
     const { farmer_id, category_id, name, description, quantity, unit, price, harvest_date, status = 'AVAILABLE' } = req.body;
     
-    // Validate required fields
     if (!farmer_id || isNaN(Number(farmer_id))) {
       return res.status(400).json({ 
         error: 'Invalid farmer_id', 
@@ -32,19 +31,14 @@ export const createProduct = async (req, res) => {
     
     let image_url = null;
 
-    // Upload images to Cloudinary if provided
     if (req.files && req.files.length > 0) {
-      // Get thumbnail index from request, default to 0 (first image)
       const thumbnailIndex = parseInt(req.body.thumbnail_index || 0);
       
-      // Use the specified thumbnail image
       const thumbnailFile = req.files[thumbnailIndex] || req.files[0];
       
-      // Convert buffer to base64
       const b64 = Buffer.from(thumbnailFile.buffer).toString('base64');
       const dataURI = `data:${thumbnailFile.mimetype};base64,${b64}`;
 
-      // Upload to Cloudinary
       const uploadResult = await cloudinary.uploader.upload(dataURI, {
         folder: 'kheti/products',
         resource_type: 'auto',
@@ -64,11 +58,10 @@ export const createProduct = async (req, res) => {
         unit,
         price: Number(price),
         harvest_date: harvest_date ? new Date(harvest_date) : new Date(),
-        status: status || 'AVAILABLE', // Default to AVAILABLE
+        status: status || 'AVAILABLE', 
       },
     });
     
-    // Log product creation
     const { ipAddress } = getRequestMetadata(req);
     await logCRUD(Number(farmer_id), LogActions.PRODUCT_CREATE, 'Product', product.product_id, `Created product: ${name}`);
     
@@ -93,7 +86,6 @@ export const getAllProducts = async (req, res) => {
       },
     });
     
-    // Calculate average rating for each product
     const productsWithRating = products.map(product => {
       const { reviews, ...productData } = product;
       const averageRating = reviews.length > 0
@@ -130,7 +122,6 @@ export const getProductById = async (req, res) => {
     });
     if (!product) return res.status(404).json({ error: MSG_PRODUCT_NOT_FOUND  });
     
-    // Calculate average rating
     const { reviews, ...productData } = product;
     const averageRating = reviews.length > 0
       ? reviews.reduce((acc, review) => acc + review.rating, 0) / reviews.length
@@ -156,10 +147,8 @@ export const updateProduct = async (req, res) => {
     let image_url = undefined;
 
     if (req.files && req.files.length > 0) {
-      // Get thumbnail index from request, default to 0 (first image)
       const thumbnailIndex = parseInt(req.body.thumbnail_index || 0);
       
-      // Use the specified thumbnail image
       const thumbnailFile = req.files[thumbnailIndex] || req.files[0];
       
       const b64 = Buffer.from(thumbnailFile.buffer).toString('base64');
@@ -188,7 +177,6 @@ export const updateProduct = async (req, res) => {
       },
     });
     
-    // Log product update
     const { ipAddress } = getRequestMetadata(req);
     await logCRUD(req.userId, LogActions.PRODUCT_UPDATE, 'Product', Number(id), `Updated product: ${product.name}`);
     
@@ -205,7 +193,6 @@ export const deleteProduct = async (req, res) => {
     
     await prisma.product.delete({ where: { product_id: Number(id) } });
     
-    // Log product deletion
     const { ipAddress } = getRequestMetadata(req);
     await logCRUD(req.userId, LogActions.PRODUCT_DELETE, 'Product', Number(id), `Deleted product: ${product?.name || 'Unknown'}`);
     
