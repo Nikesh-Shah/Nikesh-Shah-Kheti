@@ -1,6 +1,5 @@
 import prisma from '../config/prismaClient.js';
 
-// Get user's wishlist
 export const getWishlist = async (req, res) => {
   try {
     const { userId } = req.params;
@@ -45,12 +44,10 @@ export const getWishlist = async (req, res) => {
   }
 };
 
-// Add product to wishlist
 export const addToWishlist = async (req, res) => {
   try {
     const { userId, productId } = req.body;
 
-    // Check if product exists
     const product = await prisma.product.findUnique({
       where: { product_id: parseInt(productId) },
     });
@@ -62,7 +59,6 @@ export const addToWishlist = async (req, res) => {
       });
     }
 
-    // Check if already in wishlist
     const existingItem = await prisma.wishlist.findUnique({
       where: {
         user_id_product_id: {
@@ -79,7 +75,6 @@ export const addToWishlist = async (req, res) => {
       });
     }
 
-    // Add to wishlist
     const wishlistItem = await prisma.wishlist.create({
       data: {
         user_id: parseInt(userId),
@@ -116,7 +111,6 @@ export const addToWishlist = async (req, res) => {
   }
 };
 
-// Remove product from wishlist
 export const removeFromWishlist = async (req, res) => {
   try {
     const { id } = req.params;
@@ -150,7 +144,6 @@ export const removeFromWishlist = async (req, res) => {
   }
 };
 
-// Check if product is in wishlist
 export const checkWishlist = async (req, res) => {
   try {
     const { userId, productId } = req.query;
@@ -181,7 +174,6 @@ export const checkWishlist = async (req, res) => {
   }
 };
 
-// Clear entire wishlist
 export const clearWishlist = async (req, res) => {
   try {
     const { userId } = req.params;
