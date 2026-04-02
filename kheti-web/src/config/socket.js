@@ -7,7 +7,7 @@ export const initializeSocket = (token) => {
     return socket;
   }
 
-  socket = io(import.meta.env.VITE_API_URL || "http://localhost:5000", {
+  socket = io(import.meta.env.VITE_API_URL , {
     auth: {
       token: token,
     },
@@ -31,7 +31,7 @@ export const initializeSocket = (token) => {
 
 export const getSocket = () => {
   if (!socket) {
-    return null; // Return null instead of logging warning
+    return null; 
   }
   return socket;
 };
