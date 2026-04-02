@@ -3,7 +3,7 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 const returnApi = createApi({
   reducerPath: "returnApi",
   baseQuery: fetchBaseQuery({
-    baseUrl: import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api",
+    baseUrl: import.meta.env.VITE_API_BASE_URL ,
     prepareHeaders: (headers) => {
       const token = localStorage.getItem("token");
       if (token) {
@@ -14,7 +14,6 @@ const returnApi = createApi({
   }),
   tagTypes: ["Return"],
   endpoints: (builder) => ({
-    // Create return request
     createReturn: builder.mutation({
       query: ({ orderId, userId, reason, description, refundAmount }) => ({
         url: "/returns",
@@ -24,25 +23,21 @@ const returnApi = createApi({
       invalidatesTags: ["Return"],
     }),
 
-    // Get all returns (admin)
     getAllReturns: builder.query({
       query: () => "/returns",
       providesTags: ["Return"],
     }),
 
-    // Get returns by user ID
     getReturnsByUserId: builder.query({
       query: (userId) => `/returns/user/${userId}`,
       providesTags: ["Return"],
     }),
 
-    // Get return by ID
     getReturnById: builder.query({
       query: (returnId) => `/returns/${returnId}`,
       providesTags: (result, error, returnId) => [{ type: "Return", id: returnId }],
     }),
 
-    // Update return status (admin)
     updateReturnStatus: builder.mutation({
       query: ({ returnId, status, refundAmount }) => ({
         url: `/returns/${returnId}`,
@@ -55,7 +50,6 @@ const returnApi = createApi({
       ],
     }),
 
-    // Cancel return request (user)
     cancelReturn: builder.mutation({
       query: (returnId) => ({
         url: `/returns/${returnId}`,

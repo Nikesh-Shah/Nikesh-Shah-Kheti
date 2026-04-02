@@ -47,7 +47,6 @@ export const paymentApi = createApi({
       invalidatesTags: ['Payment'],
     }),
 
-    // eSewa: Initiate payment
     initiateEsewaPayment: builder.mutation({
       query: (data) => ({
         url: '/payments/esewa/initiate',
@@ -56,7 +55,6 @@ export const paymentApi = createApi({
       }),
     }),
 
-    // eSewa: Check payment status
     checkEsewaStatus: builder.query({
       query: (transactionUuid) => `/payments/esewa/status/${transactionUuid}`,
     }),

@@ -29,7 +29,7 @@ export const productApi = createApi({
       query: ({ id, data }) => ({
         url: `/products/${id}`,
         method: 'PUT',
-        body: data, // data should be a FormData instance
+        body: data, 
       }),
       invalidatesTags: (result, error, { id }) => [{ type: 'Product', id }, 'Product'],
     }),

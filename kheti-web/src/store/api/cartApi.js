@@ -47,7 +47,6 @@ export const cartApi = createApi({
       invalidatesTags: ['Cart'],
     }),
 
-    // Cart Item operations
     addItemToCart: builder.mutation({
       query: ({ cart_id, product_id, quantity }) => ({
         url: '/cart/items',

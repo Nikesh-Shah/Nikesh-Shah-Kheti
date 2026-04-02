@@ -6,7 +6,6 @@ export const logApi = createApi({
   baseQuery,
   tagTypes: ['Logs', 'LogStats'],
   endpoints: (builder) => ({
-    // Get logs with filters and pagination
     getLogs: builder.query({
       query: ({ page = 1, limit = 50, userId, action, entityType, startDate, endDate, search } = {}) => {
         const params = new URLSearchParams();
@@ -23,19 +22,16 @@ export const logApi = createApi({
       providesTags: ['Logs'],
     }),
 
-    // Get log statistics
     getLogStats: builder.query({
       query: () => '/logs/stats',
       providesTags: ['LogStats'],
     }),
 
-    // Get available log action types
     getLogActions: builder.query({
       query: () => '/logs/actions',
       providesTags: ['LogStats'],
     }),
 
-    // Export logs
     exportLogs: builder.mutation({
       query: (filters) => {
         const params = new URLSearchParams();
@@ -51,7 +47,6 @@ export const logApi = createApi({
       },
     }),
 
-    // Cleanup old logs
     cleanupLogs: builder.mutation({
       query: (daysOld = 90) => ({
         url: `/logs/cleanup?daysOld=${daysOld}`,

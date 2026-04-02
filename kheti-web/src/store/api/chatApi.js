@@ -3,7 +3,7 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 const chatApi = createApi({
   reducerPath: "chatApi",
   baseQuery: fetchBaseQuery({
-    baseUrl: import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api",
+    baseUrl: import.meta.env.VITE_API_BASE_URL ,
     prepareHeaders: (headers) => {
       const token = localStorage.getItem("token");
       if (token) {
@@ -23,13 +23,11 @@ const chatApi = createApi({
       invalidatesTags: ["Chat"],
     }),
 
-    // Get user's chats
     getUserChats: builder.query({
       query: (userId) => `/chat/user/${userId}`,
       providesTags: ["Chat"],
     }),
 
-    // Get chat messages (initial load only, Socket.IO handles real-time)
     getChatMessages: builder.query({
       query: ({ chatId, limit = 50, before }) => {
         const params = new URLSearchParams();
@@ -43,7 +41,6 @@ const chatApi = createApi({
       ],
     }),
 
-    // Send message
     sendMessage: builder.mutation({
       query: ({ chatId, senderId, text, encryptedText }) => ({
         url: "/chat/message",
@@ -56,7 +53,6 @@ const chatApi = createApi({
       ],
     }),
 
-    // Mark messages as read
     markMessagesAsRead: builder.mutation({
       query: ({ chatId, userId }) => ({
         url: "/chat/read",
@@ -69,7 +65,6 @@ const chatApi = createApi({
       ],
     }),
 
-    // Delete chat
     deleteChat: builder.mutation({
       query: ({ chatId, userId }) => ({
         url: `/chat/${chatId}`,
@@ -79,7 +74,6 @@ const chatApi = createApi({
       invalidatesTags: ["Chat"],
     }),
 
-    // Get unread message count
     getUnreadMessageCount: builder.query({
       query: (userId) => `/chat/unread/${userId}`,
       providesTags: ["Message", "Chat"],

@@ -16,7 +16,6 @@ export const weatherApi = createApi({
         return `/weather/current?${params.toString()}`;
       },
       providesTags: ['Weather'],
-      // Cache weather data for 10 minutes (600 seconds)
       keepUnusedDataFor: 600,
     }),
 

@@ -6,7 +6,6 @@ export const mlApi = createApi({
   baseQuery,
   tagTypes: ['Prediction', 'MLHealth'],
   endpoints: (builder) => ({
-    // Farmer endpoint
     getCropPrediction: builder.mutation({
       query: (data) => ({
         url: '/ml/predict',
@@ -16,13 +15,11 @@ export const mlApi = createApi({
       invalidatesTags: ['Prediction'],
     }),
 
-    // Health check
     getMLHealth: builder.query({
       query: () => '/ml/health',
       providesTags: ['MLHealth'],
     }),
 
-    // Admin endpoints for predictions CRUD
     getAllPredictions: builder.query({
       query: () => '/ml/predictions',
       providesTags: ['Prediction'],
@@ -108,13 +105,7 @@ export const mlApi = createApi({
       }),
     }),
 
-    deletePrediction: builder.mutation({
-      query: (id) => ({
-        url: `/ml/my-predictions/${id}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: ['Prediction'],
-    }),
+
   }),
 });
 

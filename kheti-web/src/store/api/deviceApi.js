@@ -29,7 +29,7 @@ export const deviceApi = createApi({
       query: (farmerId) => `/devices/farmer/${farmerId}`,
       providesTags: (result, error, farmerId) => [
         { type: 'Device', id: `farmer-${farmerId}` },
-        'Device', // Add general Device tag so all device queries refetch
+        'Device', 
       ],
     }),
 
@@ -47,7 +47,7 @@ export const deviceApi = createApi({
       invalidatesTags: (result, error, { id }) => [
         { type: 'Device', id }, 
         'Device',
-        'Farm', // Invalidate farms to refresh device assignments in FarmCard
+        'Farm', 
       ],
     }),
 

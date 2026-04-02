@@ -47,7 +47,6 @@ export const orderApi = createApi({
       invalidatesTags: ['Order'],
     }),
 
-    // Cancel order
     cancelOrder: builder.mutation({
       query: (id) => ({
         url: `/orders/${id}/cancel`,

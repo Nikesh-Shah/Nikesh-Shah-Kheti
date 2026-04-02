@@ -7,7 +7,6 @@ const reviewApi = createApi({
   baseQuery,
   tagTypes: ["Review"],
   endpoints: (builder) => ({
-    // Create review
     createReview: builder.mutation({
       query: ({ userId, productId, orderId, rating, comment }) => ({
         url: "/reviews",
@@ -21,25 +20,21 @@ const reviewApi = createApi({
       },
     }),
 
-    // Get all reviews
     getAllReviews: builder.query({
       query: () => "/reviews",
       providesTags: ["Review"],
     }),
 
-    // Get reviews by product ID
     getReviewsByProductId: builder.query({
       query: (productId) => `/reviews/product/${productId}`,
       providesTags: (result, error, productId) => [{ type: "Review", id: `product-${productId}` }, "Review"],
     }),
 
-    // Get reviews by user ID
     getReviewsByUserId: builder.query({
       query: (userId) => `/reviews/user/${userId}`,
       providesTags: (result, error, userId) => [{ type: "Review", id: `user-${userId}` }, "Review"],
     }),
 
-    // Update review
     updateReview: builder.mutation({
       query: ({ reviewId, rating, comment }) => ({
         url: `/reviews/${reviewId}`,
@@ -53,7 +48,6 @@ const reviewApi = createApi({
       },
     }),
 
-    // Delete review
     deleteReview: builder.mutation({
       query: (reviewId) => ({
         url: `/reviews/${reviewId}`,
