@@ -14,15 +14,13 @@ import {
 
 const router = express.Router();
 
-// Cart routes
 router.post('/', createCart);
 router.get('/', getAllCarts);
-router.get('/user/:user_id', getCartByUserId); // Must come before /:id
+router.get('/user/:user_id', getCartByUserId); 
 router.get('/:id', getCartById);
 router.put('/:id', updateCart);
 router.delete('/:id', deleteCart);
 
-// Cart item routes
 router.post('/items', addItemToCart);
 router.put('/items/:id', updateCartItem);
 router.delete('/items/:id', removeItemFromCart);
