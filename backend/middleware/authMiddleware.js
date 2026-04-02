@@ -10,7 +10,7 @@ export const authenticate=(req,res,next)=>{
     try{
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         req.user = decoded;
-        req.userId = decoded.userId; // Add userId for easier access
+        req.userId = decoded.userId; 
         next();
     } catch (err) {
         return res.status(401).json({ error: MSG_UNAUTHORIZED });
