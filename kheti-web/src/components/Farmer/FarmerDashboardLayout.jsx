@@ -9,7 +9,6 @@ const FarmerDashboardLayout = ({ children }) => {
       <div className="flex min-h-screen w-full">
         <FarmerSidebar />
         <SidebarInset className="flex-1">
-          {/* Top Bar */}
           <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border bg-background/95 backdrop-blur px-4 lg:px-6">
             <SidebarTrigger className="p-2  rounded-lg hover:bg-primary">
               <Menu className="h-5 w-5" />
@@ -20,7 +19,6 @@ const FarmerDashboardLayout = ({ children }) => {
             <NotificationPopover />
           </header>
 
-          {/* Page Content */}
           <main className="p-4 lg:p-6">
             {children}
           </main>

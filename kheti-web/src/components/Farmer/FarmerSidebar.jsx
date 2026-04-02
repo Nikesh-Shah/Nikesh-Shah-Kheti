@@ -66,18 +66,18 @@ const FarmerSidebar = () => {
   const isActive = (path) => location.pathname === path;
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // Unread message count
   const { data: unreadData, refetch: refetchUnread } = useGetUnreadMessageCountQuery(
     user?.user_id,
     { skip: !user?.user_id, pollingInterval: 30000 }
   );
   const unreadCount = unreadData?.data?.count ?? 0;
 
-  // Pending orders count (orders containing this farmer's items with PENDING status)
   const { data: ordersData, refetch: refetchOrders } = useGetAllOrdersQuery(undefined, {
     skip: !user?.farmer?.farmer_id,
     pollingInterval: 60000,
   });
+  
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const pendingOrderCount = useMemo(() => {
     if (!ordersData || !user?.farmer?.farmer_id) return 0;
     return ordersData.filter(
@@ -87,7 +87,6 @@ const FarmerSidebar = () => {
     ).length;
   }, [ordersData, user?.farmer?.farmer_id]);
 
-  // Refetch on incoming socket message
   useEffect(() => {
     const s = getSocket();
     if (!s) return;
@@ -109,7 +108,6 @@ const FarmerSidebar = () => {
       await logoutMutation().unwrap();
     } catch (error) {
       console.error('Logout error:', error);
-      // Continue with client-side logout even if API call fails
     }
     dispatch(logout());
     toast.success("Logged out successfully!", { id: "logout" });
@@ -121,7 +119,6 @@ const FarmerSidebar = () => {
   }                                           
   return (
     <Sidebar collapsible="icon" className="border-r border-border">
-      {/* Header */}
       <SidebarHeader className="border-b border-border">
         <div className="flex h-14 items-center gap-2 px-4">
           <div className="flex h-14 w-auto items-center justify-center ">
@@ -137,7 +134,6 @@ const FarmerSidebar = () => {
         </div>
       </SidebarHeader>
 
-      {/* Navigation */}
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
@@ -184,7 +180,6 @@ const FarmerSidebar = () => {
         </SidebarGroup>
       </SidebarContent>
 
-      {/* User Section */}
       <SidebarFooter className="border-t border-border">
         <div className="p-4">
           {!isCollapsed && (

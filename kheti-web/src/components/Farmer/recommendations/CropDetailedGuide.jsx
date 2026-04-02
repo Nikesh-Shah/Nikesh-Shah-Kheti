@@ -50,20 +50,16 @@ function getIconForActivity(icon) {
 }
 
 
-// Props: crop, open, onOpenChange
 const CropDetailedGuide = ({ crop, open, onOpenChange }) => {
   
-  // Fetch detailed guide from API
   const { data: guideData, isLoading: isGenerating, error } = useGetDetailedCropGuideQuery(crop, {
     skip: !crop || !open,
   });
 
   const guide = guideData?.data;
 
-  // Track completion state
   const [completedTasks, setCompletedTasks] = useState({});
 
-  // Load saved progress from localStorage
   useEffect(() => {
     if (crop && open) {
       const saved = localStorage.getItem(`crop-progress-${crop}`);
@@ -82,7 +78,6 @@ const CropDetailedGuide = ({ crop, open, onOpenChange }) => {
     }
   }, [crop, open]);
 
-  // Save progress to localStorage
   const toggleTask = (taskId) => {
     const newCompleted = {
       ...completedTasks,
@@ -92,13 +87,11 @@ const CropDetailedGuide = ({ crop, open, onOpenChange }) => {
     localStorage.setItem(`crop-progress-${crop}`, JSON.stringify(newCompleted));
   };
 
-  // Calculate completion percentage
   const calculateProgress = () => {
     if (!guide) return 0;
     
     const allTasks = [];
     
-    // Add stage tasks
     if (guide.stages) {
       guide.stages.forEach((stage, stageIndex) => {
         if (stage.tasks) {
@@ -109,14 +102,12 @@ const CropDetailedGuide = ({ crop, open, onOpenChange }) => {
       });
     }
     
-    // Add care schedule tasks
     if (guide.careSchedule) {
       guide.careSchedule.forEach((_, index) => {
         allTasks.push(`care-${index}`);
       });
     }
 
-    // Add harvest signs
     if (guide.harvest?.signs) {
       guide.harvest.signs.forEach((_, index) => {
         allTasks.push(`harvest-${index}`);
@@ -185,7 +176,6 @@ const CropDetailedGuide = ({ crop, open, onOpenChange }) => {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="!max-w-[900px] !w-[900px] max-h-[90vh] p-0 overflow-hidden rounded-lg" style={{width: '900px', maxWidth: '90vw'}}>
         <div className="print:bg-white">
-          {/* Header with Progress */}
           <div className="sticky top-0 z-10 bg-background border-b px-6 py-4 print:border-0 rounded-t-lg">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
