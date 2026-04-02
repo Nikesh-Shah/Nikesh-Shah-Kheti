@@ -1,9 +1,5 @@
 import prisma from '../config/prismaClient.js';
 
-/**
- * Get all notifications for the authenticated user
- * GET /api/notifications
- */
 export const getUserNotifications = async (req, res) => {
   try {
     const userId = req.userId;
@@ -11,7 +7,7 @@ export const getUserNotifications = async (req, res) => {
     const notifications = await prisma.notification.findMany({
       where: { user_id: userId },
       orderBy: { created_at: 'desc' },
-      take: 50, // Limit to last 50 notifications
+      take: 50, 
     });
 
     res.status(200).json({ data: notifications });
@@ -20,10 +16,7 @@ export const getUserNotifications = async (req, res) => {
   }
 };
 
-/**
- * Get unread notification count for the authenticated user
- * GET /api/notifications/unread-count
- */
+
 export const getUnreadCount = async (req, res) => {
   try {
     const userId = req.userId;
@@ -38,10 +31,7 @@ export const getUnreadCount = async (req, res) => {
   }
 };
 
-/**
- * Mark a single notification as read
- * PATCH /api/notifications/:id/read
- */
+
 export const markAsRead = async (req, res) => {
   try {
     const userId = req.userId;
@@ -70,10 +60,7 @@ export const markAsRead = async (req, res) => {
   }
 };
 
-/**
- * Mark all notifications as read for the authenticated user
- * PATCH /api/notifications/read-all
- */
+
 export const markAllAsRead = async (req, res) => {
   try {
     const userId = req.userId;
@@ -89,10 +76,7 @@ export const markAllAsRead = async (req, res) => {
   }
 };
 
-/**
- * Delete a single notification
- * DELETE /api/notifications/:id
- */
+
 export const deleteNotification = async (req, res) => {
   try {
     const userId = req.userId;
@@ -120,10 +104,7 @@ export const deleteNotification = async (req, res) => {
   }
 };
 
-/**
- * Clear all notifications for the authenticated user
- * DELETE /api/notifications/clear-all
- */
+
 export const clearAllNotifications = async (req, res) => {
   try {
     const userId = req.userId;
