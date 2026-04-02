@@ -46,7 +46,6 @@ export const createOrderFromCart = async (user_id, delivery_address) => {
     },
   });
 
-  // Clear the cart
   await prisma.cartItem.deleteMany({
     where: { cart_id: cart.cart_id },
   });
