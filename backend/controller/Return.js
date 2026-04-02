@@ -1,15 +1,10 @@
 import prisma from '../config/prismaClient.js';
 
-/**
- * Create a return request
- * POST /api/returns
- */
 export const createReturn = async (req, res) => {
   try {
     const { order_id, reason, description } = req.body;
     const user_id = req.userId;
 
-    // Check if order exists and belongs to user
     const order = await prisma.order.findUnique({
       where: { order_id: Number(order_id) },
     });
@@ -22,12 +17,10 @@ export const createReturn = async (req, res) => {
       return res.status(403).json({ error: 'This order does not belong to you' });
     }
 
-    // Check if order is delivered
     if (order.status !== 'DELIVERED') {
       return res.status(400).json({ error: 'Can only return delivered orders' });
     }
 
-    // Check if return already exists for this order
     const existingReturn = await prisma.return.findFirst({
       where: {
         order_id: Number(order_id),
@@ -55,10 +48,7 @@ export const createReturn = async (req, res) => {
   }
 };
 
-/**
- * Get all returns (Admin only)
- * GET /api/returns
- */
+
 export const getAllReturns = async (req, res) => {
   try {
     const returns = await prisma.return.findMany({
@@ -79,10 +69,7 @@ export const getAllReturns = async (req, res) => {
   }
 };
 
-/**
- * Get returns by user ID
- * GET /api/returns/user/:userId
- */
+
 export const getReturnsByUserId = async (req, res) => {
   try {
     const { userId } = req.params;
@@ -98,10 +85,7 @@ export const getReturnsByUserId = async (req, res) => {
   }
 };
 
-/**
- * Get return by ID
- * GET /api/returns/:id
- */
+
 export const getReturnById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -126,10 +110,6 @@ export const getReturnById = async (req, res) => {
   }
 };
 
-/**
- * Update return status (Admin only)
- * PUT /api/returns/:id
- */
 export const updateReturnStatus = async (req, res) => {
   try {
     const { id } = req.params;
@@ -167,10 +147,7 @@ export const updateReturnStatus = async (req, res) => {
   }
 };
 
-/**
- * Cancel return request (User can cancel their own pending requests)
- * DELETE /api/returns/:id
- */
+
 export const cancelReturn = async (req, res) => {
   try {
     const { id } = req.params;
