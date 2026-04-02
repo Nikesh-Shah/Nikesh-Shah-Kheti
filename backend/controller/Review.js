@@ -1,20 +1,15 @@
 import prisma from '../config/prismaClient.js';
 
-/**
- * Create a review
- * POST /api/reviews
- */
+
 export const createReview = async (req, res) => {
   try {
     const { product_id, order_id, rating, comment } = req.body;
     const user_id = req.userId;
 
-    // Validate rating
     if (rating < 1 || rating > 5) {
       return res.status(400).json({ error: 'Rating must be between 1 and 5' });
     }
 
-    // Check if user already reviewed this product
     const existingReview = await prisma.review.findUnique({
       where: {
         user_id_product_id_order_id: {
@@ -54,10 +49,7 @@ export const createReview = async (req, res) => {
   }
 };
 
-/**
- * Get all reviews
- * GET /api/reviews
- */
+
 export const getAllReviews = async (req, res) => {
   try {
     const reviews = await prisma.review.findMany({
@@ -80,10 +72,7 @@ export const getAllReviews = async (req, res) => {
   }
 };
 
-/**
- * Get reviews by product ID
- * GET /api/reviews/product/:productId
- */
+
 export const getReviewsByProductId = async (req, res) => {
   try {
     const { productId } = req.params;
@@ -107,10 +96,7 @@ export const getReviewsByProductId = async (req, res) => {
   }
 };
 
-/**
- * Get reviews by user ID
- * GET /api/reviews/user/:userId
- */
+
 export const getReviewsByUserId = async (req, res) => {
   try {
     const { userId } = req.params;
@@ -129,17 +115,13 @@ export const getReviewsByUserId = async (req, res) => {
   }
 };
 
-/**
- * Update a review
- * PUT /api/reviews/:id
- */
+
 export const updateReview = async (req, res) => {
   try {
     const { id } = req.params;
     const { rating, comment } = req.body;
     const user_id = req.userId;
 
-    // Check if review exists and belongs to user
     const existingReview = await prisma.review.findUnique({
       where: { review_id: Number(id) },
     });
@@ -175,16 +157,12 @@ export const updateReview = async (req, res) => {
   }
 };
 
-/**
- * Delete a review
- * DELETE /api/reviews/:id
- */
+
 export const deleteReview = async (req, res) => {
   try {
     const { id } = req.params;
     const user_id = req.userId;
 
-    // Check if review exists and belongs to user
     const existingReview = await prisma.review.findUnique({
       where: { review_id: Number(id) },
     });
