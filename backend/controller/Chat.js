@@ -2,12 +2,10 @@ import prisma from '../config/prismaClient.js';
 import { emitMessageToChat } from '../config/socket.js';
 import { notifyNewMessage } from '../services/notificationService.js';
 
-// Get or create chat between buyer and farmer
 export const getOrCreateChat = async (req, res) => {
   try {
     const { buyerId, farmerId } = req.body;
 
-    // Check if chat already exists
     let chat = await prisma.chat.findFirst({
       where: {
         buyer_id: parseInt(buyerId),
@@ -47,7 +45,6 @@ export const getOrCreateChat = async (req, res) => {
       },
     });
 
-    // Create new chat if doesn't exist
     if (!chat) {
       chat = await prisma.chat.create({
         data: {
@@ -98,7 +95,6 @@ export const getOrCreateChat = async (req, res) => {
   }
 };
 
-// Get chat messages
 export const getChatMessages = async (req, res) => {
   try {
     const { chatId } = req.params;
@@ -158,17 +154,15 @@ export const getChatMessages = async (req, res) => {
   }
 };
 
-// Send message (encrypted on client side)
 export const sendMessage = async (req, res) => {
   try {
     const { chatId, senderId, text, encryptedText } = req.body;
 
-    // Create message in database (store encrypted text)
     const message = await prisma.message.create({
       data: {
         chat_id: parseInt(chatId),
         sender_id: parseInt(senderId),
-        text: encryptedText || text, // Use encrypted text if provided
+        text: encryptedText || text, 
         status: 'sent',
       },
       include: {
@@ -194,7 +188,6 @@ export const sendMessage = async (req, res) => {
       },
     });
 
-    // Get chat to determine sender/recipient roles
     const chat = await prisma.chat.findUnique({
       where: { chat_id: parseInt(chatId) },
       include: {
@@ -204,37 +197,31 @@ export const sendMessage = async (req, res) => {
       }
     });
 
-    // Restore chat visibility if it was deleted by the recipient
-    // If buyer sends message, restore for farmer; if farmer sends, restore for buyer
     const updateData = { last_message_at: new Date() };
     if (chat.buyer_id === parseInt(senderId) && chat.deleted_by_farmer) {
-      updateData.deleted_by_farmer = false; // Restore for farmer
+      updateData.deleted_by_farmer = false; 
     } else if (chat.farmer.user_id === parseInt(senderId) && chat.deleted_by_buyer) {
-      updateData.deleted_by_buyer = false; // Restore for buyer
+      updateData.deleted_by_buyer = false; 
     }
 
-    // Update chat's last_message_at and restore visibility if needed
     await prisma.chat.update({
       where: { chat_id: parseInt(chatId) },
       data: updateData,
     });
 
-    // Get recipient's user_id (buyer_id is already user_id, but farmer_id needs to be converted)
     const recipientUserId = chat.buyer_id === parseInt(senderId) 
-      ? chat.farmer.user_id  // Get user_id from farmer
-      : chat.buyer_id;        // buyer_id is already user_id
+      ? chat.farmer.user_id  
+      : chat.buyer_id;       
 
     const senderName = message.sender.farmer 
       ? `${message.sender.farmer.first_name} ${message.sender.farmer.last_name}`
       : `${message.sender.buyer.first_name} ${message.sender.buyer.last_name}`;
 
-    // Send real-time notification
     await notifyNewMessage(recipientUserId, parseInt(senderId), senderName, parseInt(chatId));
 
-    // Emit message to chat room via socket
     emitMessageToChat(chatId, {
       ...message,
-      encryptedText, // Send encrypted text to clients
+      encryptedText, 
     });
 
     res.status(201).json({
@@ -252,7 +239,6 @@ export const sendMessage = async (req, res) => {
   }
 };
 
-// Get user's chats
 export const getUserChats = async (req, res) => {
   try {
     const { userId } = req.params;
@@ -266,7 +252,7 @@ export const getUserChats = async (req, res) => {
       chats = await prisma.chat.findMany({
         where: { 
           buyer_id: parseInt(userId),
-          deleted_by_buyer: false // Filter out chats deleted by buyer
+          deleted_by_buyer: false 
         },
         include: {
           farmer: {
@@ -293,7 +279,7 @@ export const getUserChats = async (req, res) => {
       chats = await prisma.chat.findMany({
         where: { 
           farmer_id: farmer.farmer_id,
-          deleted_by_farmer: false // Filter out chats deleted by farmer
+          deleted_by_farmer: false 
         },
         include: {
           buyer: {
@@ -333,7 +319,6 @@ export const getUserChats = async (req, res) => {
   }
 };
 
-// Mark messages as read
 export const markMessagesAsRead = async (req, res) => {
   try {
     const { chatId, userId } = req.body;
@@ -363,12 +348,10 @@ export const markMessagesAsRead = async (req, res) => {
   }
 };
 
-// Get unread message count for user
 export const getUnreadMessageCount = async (req, res) => {
   try {
     const { userId } = req.params;
 
-    // Get user's role to query appropriate chats
     const user = await prisma.user.findUnique({
       where: { user_id: parseInt(userId) },
       select: { role: true, farmer: { select: { farmer_id: true } } },
@@ -396,7 +379,6 @@ export const getUnreadMessageCount = async (req, res) => {
       chatIds = chats.map(chat => chat.chat_id);
     }
 
-    // Count unread messages in those chats (where sender is not the current user)
     const unreadCount = await prisma.message.count({
       where: {
         chat_id: { in: chatIds },
@@ -419,13 +401,11 @@ export const getUnreadMessageCount = async (req, res) => {
   }
 };
 
-// Delete chat
 export const deleteChat = async (req, res) => {
   try {
     const { chatId } = req.params;
     const { userId } = req.body;
 
-    // Verify the user is part of this chat
     const chat = await prisma.chat.findUnique({
       where: { chat_id: parseInt(chatId) },
     });
@@ -437,7 +417,6 @@ export const deleteChat = async (req, res) => {
       });
     }
 
-    // Check if user is either the buyer or farmer in this chat
     const user = await prisma.user.findUnique({
       where: { user_id: parseInt(userId) },
       include: { farmer: true },
@@ -453,7 +432,6 @@ export const deleteChat = async (req, res) => {
       });
     }
 
-    // Soft delete: Mark as deleted for this user
     const updateData = isBuyer 
       ? { deleted_by_buyer: true } 
       : { deleted_by_farmer: true };
@@ -463,7 +441,6 @@ export const deleteChat = async (req, res) => {
       data: updateData,
     });
 
-    // If both users have deleted it, permanently delete
     if (updatedChat.deleted_by_buyer && updatedChat.deleted_by_farmer) {
       await prisma.message.deleteMany({
         where: { chat_id: parseInt(chatId) },
