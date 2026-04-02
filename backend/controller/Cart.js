@@ -96,7 +96,6 @@ export const deleteCart = async (req, res) => {
   }
 };
 
-// Cart Item Management
 export const addItemToCart = async (req, res) => {
   try {
     const { cart_id, product_id, quantity } = req.body;
