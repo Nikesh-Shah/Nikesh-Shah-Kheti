@@ -2,7 +2,6 @@ import prisma from '../config/prismaClient.js';
 import cloudinary from '../config/cloudinary.js';
 import { logCRUD, LogActions, getRequestMetadata } from '../services/loggingService.js';
 
-// Get all users (Admin only)
 export const getAllUsers = async (req, res) => {
   try {
     const users = await prisma.user.findMany({
@@ -15,7 +14,6 @@ export const getAllUsers = async (req, res) => {
       },
     });
 
-    // Transform data to a flatter structure for easier frontend consumption
     const transformedUsers = users.map(user => {
       const profile = user.farmer || user.buyer;
       return {
@@ -47,7 +45,6 @@ export const getAllUsers = async (req, res) => {
   }
 };
 
-// Get user by ID
 export const getUserById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -96,13 +93,11 @@ export const getUserById = async (req, res) => {
   }
 };
 
-// Update user
 export const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
     const updateData = req.body;
 
-    // Remove fields that shouldn't be updated directly
     delete updateData.password;
     delete updateData.googleId;
 
@@ -124,7 +119,6 @@ export const updateUser = async (req, res) => {
       },
     });
 
-    // Log user update
     const { ipAddress } = getRequestMetadata(req);
     await logCRUD(req.userId, LogActions.USER_UPDATE, 'User', user.user_id, `Updated user: ${user.email}`);
 
@@ -143,7 +137,6 @@ export const updateUser = async (req, res) => {
   }
 };
 
-// Delete user
 export const deleteUser = async (req, res) => {
   try {
     const { id } = req.params;
@@ -153,7 +146,6 @@ export const deleteUser = async (req, res) => {
       where: { user_id: Number(id) },
     });
 
-    // Log user deletion
     const { ipAddress } = getRequestMetadata(req);
     await logCRUD(req.userId, LogActions.USER_DELETE, 'User', Number(id), `Deleted user: ${user?.email || 'Unknown'}`);
 
@@ -184,13 +176,11 @@ export const getFarmerByUserId = async (req, res) => {
   }
 };
 
-// Update farmer profile
 export const updateFarmer = async (req, res) => {
   try {
     const { farmerId } = req.params;
     const { first_name, last_name, phone, province, district, municipality } = req.body;
 
-    // Check if farmer exists
     const existingFarmer = await prisma.farmer.findUnique({
       where: { farmer_id: Number(farmerId) },
     });
@@ -204,14 +194,11 @@ export const updateFarmer = async (req, res) => {
 
     let profile_image_url = existingFarmer.profile_image;
 
-    // Upload profile image to Cloudinary if provided
     if (req.file) {
       try {
-        // Convert buffer to base64
         const b64 = Buffer.from(req.file.buffer).toString('base64');
         const dataURI = `data:${req.file.mimetype};base64,${b64}`;
 
-        // Upload to Cloudinary
         const uploadResult = await cloudinary.uploader.upload(dataURI, {
           folder: 'kheti/profiles',
           resource_type: 'auto',
@@ -228,7 +215,6 @@ export const updateFarmer = async (req, res) => {
       }
     }
 
-    // Update farmer profile
     const updatedFarmer = await prisma.farmer.update({
       where: { farmer_id: Number(farmerId) },
       data: {
@@ -242,7 +228,6 @@ export const updateFarmer = async (req, res) => {
       },
     });
 
-    // Log farmer profile update
     const { ipAddress, userAgent } = getRequestMetadata(req);
     await logCRUD(
       req.userId,
