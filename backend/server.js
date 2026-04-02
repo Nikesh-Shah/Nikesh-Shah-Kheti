@@ -32,14 +32,11 @@ const app = express();
 const server = createServer(app);
 const PORT = process.env.PORT;
 
-// Initialize Socket.IO
 initializeSocket(server);
 
-// CORS configuration
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  origin: process.env.FRONTEND_URL ,
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
