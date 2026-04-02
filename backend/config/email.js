@@ -16,7 +16,6 @@ export const createTransporter = () => {
   });
 };
 
-// Email sender details
 export const emailConfig = {
   from: {
     name: process.env.EMAIL_FROM_NAME ,
@@ -24,7 +23,6 @@ export const emailConfig = {
   },
 };
 
-// Verify email configuration
 export const verifyEmailConfig = async () => {
   try {
     const transporter = createTransporter();
