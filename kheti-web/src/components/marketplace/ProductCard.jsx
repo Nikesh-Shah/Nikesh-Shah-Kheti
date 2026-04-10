@@ -276,14 +276,14 @@ const ProductCard = ({ product, index }) => {
   return (
     <>
     <Card
-      className="group relative overflow-hidden border-0 shadow-kheti-sm hover:shadow-kheti-lg transition-all duration-500 animate-fade-in bg-card"
+      className="group relative w-full max-w-[85%] mx-auto overflow-hidden border-0 shadow-kheti-sm hover:shadow-kheti-lg transition-all duration-500 animate-fade-in bg-card"
       style={{ animationDelay: `${index * 80}ms` }}
     >
       <div className="absolute inset-0 bg-gradient-to-t from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
       
       <Link to={`/product/${product.product_id}`}>
         <div className="relative overflow-hidden">
-          <div className="aspect-square bg-gradient-to-br from-secondary via-secondary/80 to-accent/20 flex items-center justify-center relative overflow-hidden">
+          <div className="aspect-[4/3] bg-gradient-to-br from-secondary via-secondary/80 to-accent/20 flex items-center justify-center relative overflow-hidden">
             {product.image_url ? (
               <img 
                 src={product.image_url} 
@@ -321,7 +321,7 @@ const ProductCard = ({ product, index }) => {
         </div>
       </Link>
 
-      <CardContent className="p-4 space-y-2">
+      <CardContent className="p-3 space-y-1.5">
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <MapPin className="h-3 w-3" />
           <span>
@@ -386,7 +386,7 @@ const ProductCard = ({ product, index }) => {
         </div>
       </CardContent>
 
-      <CardFooter className="p-4 pt-0 flex gap-2">
+      <CardFooter className="p-3 pt-0 flex gap-2">
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
