@@ -89,7 +89,7 @@ export default function FarmerProducts() {
     if (!isVendor) {
       return categories.filter((category) => ["FARMER", "BOTH", undefined].includes(category.audience));
     }
-    return categories.filter((category) => ["VENDOR", "BOTH", undefined].includes(category.audience));
+    return categories.filter((category) => category.audience === "VENDOR");
   }, [categories, isVendor]);
 
  
@@ -317,11 +317,11 @@ export default function FarmerProducts() {
                 Add Product
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[500px]">
+            <DialogContent className="sm:max-w-[500px] max-h-[85vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Add New Product</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleSubmit} className="grid gap-4 py-4">
+              <form onSubmit={handleSubmit} className="grid gap-4 py-4 pr-1">
                 <div className="grid gap-2">
                   <Label htmlFor="productName">Product Name</Label>
                   <Input 
@@ -552,11 +552,11 @@ export default function FarmerProducts() {
             setIsEditOpen(open);
             if (!open) resetForm();
           }}>
-            <DialogContent className="sm:max-w-[500px]">
+            <DialogContent className="sm:max-w-[500px] max-h-[85vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Edit Product</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleSubmit} className="grid gap-4 py-4">
+              <form onSubmit={handleSubmit} className="grid gap-4 py-4 pr-1">
                 <div className="grid gap-2">
                   <Label htmlFor="editProductName">Product Name</Label>
                   <Input 
