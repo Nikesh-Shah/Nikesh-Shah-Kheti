@@ -47,6 +47,13 @@ import { useGetUserNotificationsQuery } from "@/store/api/notificationApi";
 const FarmerDashboard = () => {
   const { user } = useSelector((state) => state.auth);
   const socket = getSocket();
+
+  const getDeviceId = (device) => device?.device_id ?? device?.id;
+  const getDeviceName = (device) => device?.device_name ?? device?.name ?? 'Unknown Device';
+  const getReadingDeviceId = (reading) => reading?.device_id ?? reading?.deviceId;
+  const getReadingTime = (reading) => reading?.timestamp ?? reading?.createdAt;
+  const getPhValue = (reading) => reading?.ph ?? reading?.pH;
+  const getMoistureValue = (reading) => reading?.soilMoisture ?? reading?.rainfall ?? 0;
   
   // State for real-time socket notifications only
   const [socketNotifications, setSocketNotifications] = useState([]);
@@ -88,7 +95,7 @@ const FarmerDashboard = () => {
   );
 
   const allSensorReadings = useMemo(() => 
-    sensorReadingsData?.data || [],
+    sensorReadingsData || [],
     [sensorReadingsData]
   );
 
@@ -99,7 +106,7 @@ const FarmerDashboard = () => {
 
   // Combine API notifications with socket notifications
   const notifications = useMemo(() => {
-    const apiNotifications = notificationsData?.notifications || [];
+    const apiNotifications = notificationsData?.data || [];
     return [...socketNotifications, ...apiNotifications].slice(0, 10);
   }, [notificationsData, socketNotifications]);
 
@@ -179,11 +186,11 @@ const FarmerDashboard = () => {
     const totalEarnings = totalRevenue;
     
     const criticalAlerts = allSensorReadings.filter(r => {
-      const deviceId = r.deviceId;
-      const isMyDevice = myDevices.some(d => d.id === deviceId);
+      const deviceId = getReadingDeviceId(r);
+      const isMyDevice = myDevices.some((d) => getDeviceId(d) === deviceId);
       return isMyDevice && (
-        (r.soilMoisture && r.soilMoisture < 40) ||
-        (r.pH && (r.pH < 5.5 || r.pH > 7.5))
+        (getMoistureValue(r) && getMoistureValue(r) < 40) ||
+        (getPhValue(r) && (getPhValue(r) < 5.5 || getPhValue(r) > 7.5))
       );
     }).length;
 
@@ -200,21 +207,21 @@ const FarmerDashboard = () => {
   const sensorData = useMemo(() => {
     if (!allSensorReadings.length || !myDevices.length) return [];
     
-    const myDeviceIds = myDevices.map(d => d.id);
+    const myDeviceIds = myDevices.map((d) => getDeviceId(d));
     const myReadings = allSensorReadings
-      .filter(r => myDeviceIds.includes(r.deviceId))
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .filter((r) => myDeviceIds.includes(getReadingDeviceId(r)))
+      .sort((a, b) => new Date(getReadingTime(b)) - new Date(getReadingTime(a)))
       .slice(0, 6)
       .reverse();
 
     return myReadings.map(r => {
-      const time = new Date(r.createdAt).toLocaleTimeString('en-US', { 
+      const time = new Date(getReadingTime(r)).toLocaleTimeString('en-US', {
         hour: 'numeric', 
         hour12: true 
       });
       return {
         time,
-        moisture: r.soilMoisture || 0,
+        moisture: getMoistureValue(r),
         temperature: r.temperature || 0,
         humidity: r.humidity || 0,
       };
@@ -256,7 +263,8 @@ const FarmerDashboard = () => {
     
     // Add real-time notifications first
     notifications.forEach(notif => {
-      const timeDiff = new Date().getTime() - new Date(notif.createdAt).getTime();
+      const notificationTime = notif.createdAt || notif.created_at;
+      const timeDiff = new Date().getTime() - new Date(notificationTime).getTime();
       const minutesAgo = Math.floor(timeDiff / (1000 * 60));
       const hoursAgo = Math.floor(minutesAgo / 60);
       const timeStr = minutesAgo < 1 ? 'Just now' : 
@@ -272,36 +280,38 @@ const FarmerDashboard = () => {
     
     // Add sensor-based alerts if no notifications
     if (alertsList.length === 0) {
-      const myDeviceIds = myDevices.map(d => d.id);
+      const myDeviceIds = myDevices.map((d) => getDeviceId(d));
       const recentReadings = allSensorReadings
-        .filter(r => myDeviceIds.includes(r.deviceId))
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .filter((r) => myDeviceIds.includes(getReadingDeviceId(r)))
+        .sort((a, b) => new Date(getReadingTime(b)) - new Date(getReadingTime(a)))
         .slice(0, 10);
 
       const currentTime = new Date().getTime();
       
       recentReadings.forEach(reading => {
-        const device = myDevices.find(d => d.id === reading.deviceId);
-        const deviceName = device?.name || 'Unknown Device';
-        const timeDiff = currentTime - new Date(reading.createdAt).getTime();
+        const device = myDevices.find((d) => getDeviceId(d) === getReadingDeviceId(reading));
+        const deviceName = getDeviceName(device);
+        const timeDiff = currentTime - new Date(getReadingTime(reading)).getTime();
         const hoursAgo = Math.floor(timeDiff / (1000 * 60 * 60));
         const timeStr = hoursAgo < 1 ? 'Just now' : `${hoursAgo} hours ago`;
+        const moisture = getMoistureValue(reading);
+        const ph = getPhValue(reading);
 
-        if (reading.soilMoisture && reading.soilMoisture < 40) {
+        if (moisture && moisture < 40) {
           alertsList.push({
             type: 'warning',
-            message: `Low soil moisture (${reading.soilMoisture}%) in ${deviceName}`,
+            message: `Low moisture/rainfall (${moisture}%) in ${deviceName}`,
             time: timeStr,
           });
         }
-        if (reading.pH && (reading.pH < 5.5 || reading.pH > 7.5)) {
+        if (ph && (ph < 5.5 || ph > 7.5)) {
           alertsList.push({
             type: 'warning',
-            message: `pH level ${reading.pH < 5.5 ? 'below' : 'above'} optimal in ${deviceName}`,
+            message: `pH level ${ph < 5.5 ? 'below' : 'above'} optimal in ${deviceName}`,
             time: timeStr,
           });
         }
-        if (reading.temperature && reading.soilMoisture && reading.soilMoisture > 60 && reading.temperature > 20 && reading.temperature < 30) {
+        if (reading.temperature && moisture && moisture > 60 && reading.temperature > 20 && reading.temperature < 30) {
           alertsList.push({
             type: 'success',
             message: `Optimal conditions in ${deviceName}`,
@@ -338,10 +348,10 @@ const FarmerDashboard = () => {
   const latestReading = useMemo(() => {
     if (!allSensorReadings.length || !myDevices.length) return null;
     
-    const myDeviceIds = myDevices.map(d => d.id);
+    const myDeviceIds = myDevices.map((d) => getDeviceId(d));
     const myReadings = allSensorReadings
-      .filter(r => myDeviceIds.includes(r.deviceId))
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      .filter((r) => myDeviceIds.includes(getReadingDeviceId(r)))
+      .sort((a, b) => new Date(getReadingTime(b)) - new Date(getReadingTime(a)));
     
     return myReadings[0] || null;
   }, [allSensorReadings, myDevices]);
@@ -635,9 +645,9 @@ const FarmerDashboard = () => {
           {[
             { 
               label: "Soil Moisture", 
-              value: latestReading?.soilMoisture ? `${latestReading.soilMoisture}%` : "N/A", 
+              value: latestReading ? `${getMoistureValue(latestReading)}%` : "N/A",
               icon: Droplets, 
-              status: latestReading?.soilMoisture ? (latestReading.soilMoisture >= 40 ? "optimal" : "low") : "optimal" 
+              status: latestReading ? (getMoistureValue(latestReading) >= 40 ? "optimal" : "low") : "optimal"
             },
             { 
               label: "Temperature", 
@@ -653,9 +663,9 @@ const FarmerDashboard = () => {
             },
             { 
               label: "Soil pH", 
-              value: latestReading?.pH ? latestReading.pH.toFixed(1) : "N/A", 
+              value: latestReading && getPhValue(latestReading) !== undefined ? Number(getPhValue(latestReading)).toFixed(1) : "N/A",
               icon: Activity, 
-              status: latestReading?.pH ? (latestReading.pH >= 5.5 && latestReading.pH <= 7.5 ? "optimal" : "low") : "optimal" 
+              status: latestReading && getPhValue(latestReading) !== undefined ? (getPhValue(latestReading) >= 5.5 && getPhValue(latestReading) <= 7.5 ? "optimal" : "low") : "optimal"
             },
           ].map((reading, index) => {
             const Icon = reading.icon;
