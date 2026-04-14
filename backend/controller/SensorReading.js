@@ -9,6 +9,30 @@ import {
   MSG_FAILED_TO_DELETE_SENSOR_READING
 } from '../constants/message.constants.js';
 
+const ALERT_COOLDOWN_MS = 5 * 60 * 1000;
+const lastAlertTimestamps = new Map();
+
+const isPlaceholderReading = ({ nitrogen, phosphorus, potassium, temperature, humidity, ph, rainfall }) => {
+  const values = [nitrogen, phosphorus, potassium, temperature, humidity, ph, rainfall];
+  return values.every((value) => value === 0 || value === null || value === undefined);
+};
+
+const filterAlertsWithCooldown = (alerts, deviceId) => {
+  const now = Date.now();
+
+  return alerts.filter((alert) => {
+    const key = `${deviceId}:${alert.field}:${alert.type}`;
+    const lastSentAt = lastAlertTimestamps.get(key);
+
+    if (lastSentAt && now - lastSentAt < ALERT_COOLDOWN_MS) {
+      return false;
+    }
+
+    lastAlertTimestamps.set(key, now);
+    return true;
+  });
+};
+
 const checkCriticalConditions = (sensorReading) => {
   const alerts = [];
   const { temperature, humidity, ph, nitrogen, phosphorus, potassium, device } = sensorReading;
@@ -166,7 +190,10 @@ export const createSensorReading = async (req, res) => {
       });
     });
 
-    const alerts = checkCriticalConditions(sensorReading);
+    const shouldGenerateAlerts = !isPlaceholderReading(sensorReading);
+    const alerts = shouldGenerateAlerts
+      ? filterAlertsWithCooldown(checkCriticalConditions(sensorReading), parsedDeviceId)
+      : [];
     
     if (alerts.length > 0) {
       const io = getIO();
