@@ -112,38 +112,58 @@ const checkCriticalConditions = (sensorReading) => {
 export const createSensorReading = async (req, res) => {
   try {
     const { device_id, timestamp, nitrogen, phosphorus, potassium, temperature, humidity, ph, rainfall } = req.body;
-    
-    const currentAssignment = await prisma.deviceAssignment.findFirst({
-      where: {
-        device_id: Number(device_id),
-        removed_at: null,
-      },
-    });
+    const parsedDeviceId = Number(device_id);
 
-    const sensorReading = await prisma.sensorReading.create({
-      data: {
-        device_id: Number(device_id),
-        field_id: currentAssignment?.field_id || null,
-        timestamp: new Date(timestamp),
-        nitrogen,
-        phosphorus,
-        potassium,
-        temperature,
-        humidity,
-        ph,
-        rainfall,
-      },
-      include: { 
-        device: {
-          include: {
-            farmer: {
-              include: {
-                user: true
-              }
-            }
-          }
-        }
-      },
+    if (!Number.isInteger(parsedDeviceId) || parsedDeviceId <= 0) {
+      return res.status(400).json({ error: 'Invalid device_id' });
+    }
+
+    const parsedTimestamp = timestamp ? new Date(timestamp) : new Date();
+    if (Number.isNaN(parsedTimestamp.getTime())) {
+      return res.status(400).json({ error: 'Invalid timestamp' });
+    }
+
+    const sensorReading = await prisma.$transaction(async (tx) => {
+      const currentAssignment = await tx.deviceAssignment.findFirst({
+        where: {
+          device_id: parsedDeviceId,
+          removed_at: null,
+        },
+      });
+
+      await tx.device.update({
+        where: { device_id: parsedDeviceId },
+        data: {
+          status: 'ONLINE',
+          last_seen: new Date(),
+        },
+      });
+
+      return tx.sensorReading.create({
+        data: {
+          device_id: parsedDeviceId,
+          field_id: currentAssignment?.field_id || null,
+          timestamp: parsedTimestamp,
+          nitrogen,
+          phosphorus,
+          potassium,
+          temperature,
+          humidity,
+          ph,
+          rainfall,
+        },
+        include: {
+          device: {
+            include: {
+              farmer: {
+                include: {
+                  user: true,
+                },
+              },
+            },
+          },
+        },
+      });
     });
 
     const alerts = checkCriticalConditions(sensorReading);
@@ -155,7 +175,7 @@ export const createSensorReading = async (req, res) => {
       alerts.forEach(alert => {
         io.to(`user:${farmerId}`).emit('sensor:alert', {
           ...alert,
-          deviceId: device_id,
+          deviceId: parsedDeviceId,
           timestamp: new Date(),
           readingId: sensorReading.reading_id,
         });
@@ -166,7 +186,7 @@ export const createSensorReading = async (req, res) => {
           message: alert.message,
           createdAt: new Date(),
           data: {
-            deviceId: device_id,
+            deviceId: parsedDeviceId,
             field: alert.field,
             value: alert.value,
           }
@@ -178,6 +198,9 @@ export const createSensorReading = async (req, res) => {
 
     res.status(201).json(sensorReading);
   } catch (err) {
+    if (err.code === 'P2025') {
+      return res.status(404).json({ error: 'Device not found' });
+    }
     res.status(500).json({ error: MSG_FAILED_TO_CREATE_SENSOR_READING, details: err.message });
   }
 };
