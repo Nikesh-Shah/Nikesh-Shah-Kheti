@@ -1,4 +1,3 @@
-
 import './App.css'
 import { BrowserRouter as Router } from 'react-router-dom';
 import React, { useEffect } from 'react'
@@ -24,7 +23,7 @@ function App() {
 
   return (
     <>
-      <Toaster position="top-right" richColors closeButton />
+      <Toaster position="top-right" richColors closeButton visibleToasts={1} />
       <Router>
         <AppRoutes />
       </Router>
