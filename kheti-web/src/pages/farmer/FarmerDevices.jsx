@@ -76,7 +76,9 @@ export default function FarmerDevices() {
   const farms = useMemo(() => farmsData || [], [farmsData]);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(() =>
+    Boolean(location.state?.openAddDialog)
+  );
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [selectedDevice, setSelectedDevice] = useState(null);
@@ -89,7 +91,6 @@ export default function FarmerDevices() {
   // Check if we should auto-open the add dialog
   useEffect(() => {
     if (location.state?.openAddDialog) {
-      setIsAddDialogOpen(true);
       // Clear the state to prevent reopening on re-render
       window.history.replaceState({}, document.title);
     }
@@ -196,23 +197,14 @@ export default function FarmerDevices() {
     }
   };
 
+  const handleConnectDeviceInternet = () => {
+    window.open("http://192.168.4.1/", "_blank", "noopener,noreferrer");
+  };
+
   const openAssignDialog = (device) => {
     setSelectedDevice(device);
     setSelectedFarmId(device.assigned_farm_id?.toString() || "");
     setIsAssignDialogOpen(true);
-  };
-
-  const getStatusIcon = (status) => {
-    switch (status) {
-      case "ONLINE":
-        return <Wifi className="h-4 w-4 text-primary" />;
-      case "OFFLINE":
-        return <WifiOff className="h-4 w-4 text-muted-foreground" />;
-      case "WARNING":
-        return <AlertTriangle className="h-4 w-4 text-destructive" />;
-      default:
-        return <Wifi className="h-4 w-4" />;
-    }
   };
 
   const getStatusBadge = (status) => {
@@ -281,10 +273,16 @@ export default function FarmerDevices() {
               Manage your IoT devices and assign them to farms
             </p>
           </div>
-          <Button onClick={() => setIsAddDialogOpen(true)} disabled={creating}>
-            <Plus className="mr-2 h-4 w-4" />
-            Add Device
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={handleConnectDeviceInternet}>
+              <Wifi className="mr-2 h-4 w-4" />
+              Connect Device to Internet
+            </Button>
+            <Button onClick={() => setIsAddDialogOpen(true)} disabled={creating}>
+              <Plus className="mr-2 h-4 w-4" />
+              Add Device
+            </Button>
+          </div>
         </div>
 
         {/* Stats Cards */}
