@@ -19,6 +19,8 @@ import {
   useClearAllNotificationsMutation,
 } from "@/store/api/notificationApi";
 
+const LIVE_NOTIFICATION_TOAST_ID = "live-notification-toast";
+
 const NotificationPopover = () => {
   const { user } = useSelector((state) => state.auth);
   const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
@@ -44,6 +46,7 @@ const NotificationPopover = () => {
 
     const handleNotification = (notification) => {
       toast.info(notification.title, {
+        id: LIVE_NOTIFICATION_TOAST_ID,
         description: notification.message,
       });
       refetch();
