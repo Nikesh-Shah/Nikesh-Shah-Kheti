@@ -75,7 +75,7 @@ jest.unstable_mockModule('../services/notificationService.js', () => ({
 jest.unstable_mockModule('../config/cloudinary.js', () => ({
   default: { uploader: { upload: jest.fn() } },
 }));
-jest.unstable_mockModule('../generated/prisma/enums.ts', () => ({
+jest.unstable_mockModule('../generated/prisma/enums.js', () => ({
   UserRole: { BUYER: 'BUYER', FARMER: 'FARMER', VENDOR: 'VENDOR', ADMIN: 'ADMIN' },
 }));
 
