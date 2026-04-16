@@ -51,9 +51,10 @@ const FarmerDashboard = () => {
   const getDeviceId = (device) => device?.device_id ?? device?.id;
   const getDeviceName = (device) => device?.device_name ?? device?.name ?? 'Unknown Device';
   const getReadingDeviceId = (reading) => reading?.device_id ?? reading?.deviceId;
-  const getReadingTime = (reading) => reading?.timestamp ?? reading?.createdAt;
+  // Prefer server receive time to keep dashboard updates in sync with live POSTs.
+  const getReadingTime = (reading) => reading?.received_at ?? reading?.receivedAt ?? reading?.timestamp ?? reading?.createdAt;
   const getPhValue = (reading) => reading?.ph ?? reading?.pH;
-  const getMoistureValue = (reading) => reading?.soilMoisture ?? reading?.rainfall ?? 0;
+  const getMoistureValue = (reading) => reading?.moisture ?? reading?.soilMoisture ?? reading?.rainfall ?? 0;
   
   // State for real-time socket notifications only
   const [socketNotifications, setSocketNotifications] = useState([]);
@@ -63,8 +64,15 @@ const FarmerDashboard = () => {
   const { data: ordersData, isLoading: ordersLoading } = useGetAllOrdersQuery();
   const { data: devicesData, isLoading: devicesLoading } = useGetDevicesByFarmerIdQuery(user?.farmer?.farmer_id, {
     skip: !user?.farmer?.farmer_id,
+    pollingInterval: 10000,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
   });
-  const { data: sensorReadingsData, isLoading: sensorLoading } = useGetAllSensorReadingsQuery();
+  const { data: sensorReadingsData, isLoading: sensorLoading } = useGetAllSensorReadingsQuery(undefined, {
+    pollingInterval: 5000,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
   const { data: predictionsData, isLoading: predictionsLoading } = useGetPredictionsByFarmerQuery();
   const { data: notificationsData, isLoading: notificationsLoading } = useGetUserNotificationsQuery(user?.id, {
     skip: !user?.id,
