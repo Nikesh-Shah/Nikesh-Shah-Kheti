@@ -10,7 +10,7 @@ import { logAuth, LogActions, getRequestMetadata } from '../services/loggingServ
 import { notifyAdminsVendorRegistered } from '../services/notificationService.js';
 import cloudinary from '../config/cloudinary.js';
 import dotenv from 'dotenv';
-import { UserRole } from '../generated/prisma/enums.ts';
+import { UserRole } from '../generated/prisma/enums.js';
 dotenv.config();
 import {
   MSG_USER_CREATED,
