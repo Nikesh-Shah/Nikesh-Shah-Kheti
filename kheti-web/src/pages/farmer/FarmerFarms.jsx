@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import FarmerDashboardLayout from "@/components/Farmer/FarmerDashboardLayout";
 import { Button } from "@/components/ui/button";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,9 +32,12 @@ export default function FarmerFarms() {
   const { user } = useSelector((state) => state.auth);
   
   // Fetch farms and devices
-  const { data: farmsData, isLoading } = useGetFarmsByFarmerIdQuery(
+  const { data: farmsData, isLoading, refetch: refetchFarms } = useGetFarmsByFarmerIdQuery(
     user?.farmer?.farmer_id,
-    { skip: !user?.farmer?.farmer_id }
+    {
+      skip: !user?.farmer?.farmer_id,
+      refetchOnMountOrArgChange: true,
+    }
   );
   
   const { data: devicesData, isLoading: devicesLoading } = useGetDevicesByFarmerIdQuery(
@@ -48,9 +51,10 @@ export default function FarmerFarms() {
   const [deleteFarm, { isLoading: deleting }] = useDeleteFarmMutation();
   const [updateDevice, { isLoading: updatingDevice }] = useUpdateDeviceMutation();
 
+  const location = useLocation();
+  const navigate = useNavigate();
   const farms = useMemo(() => farmsData || [], [farmsData]);
   const devices = useMemo(() => devicesData || [], [devicesData]);
-  const location = useLocation();
 
   // Farm dialogs
   const [isFarmFormOpen, setIsFarmFormOpen] = useState(false);
@@ -64,10 +68,18 @@ export default function FarmerFarms() {
       setCurrentFarm(location.state.farmData);
       setIsEditingFarm(false);
       setIsFarmFormOpen(true);
-      // Clear the state so it doesn't reopen on refresh
-      window.history.replaceState({}, document.title);
+      // Clear state so dialog doesn't re-open on refresh/navigation.
+      navigate(location.pathname, { replace: true, state: null });
     }
-  }, [location.state]);
+  }, [location.pathname, location.state, navigate]);
+
+  // Ensure latest farms are fetched when landing here from Apply to Farm action.
+  useEffect(() => {
+    if (location.state?.refreshFarms) {
+      refetchFarms();
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, navigate, refetchFarms]);
 
   // Farm handlers
   const handleAddFarm = async () => {
