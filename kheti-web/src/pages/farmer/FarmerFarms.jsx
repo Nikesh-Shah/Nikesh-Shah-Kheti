@@ -13,8 +13,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Plus, Loader2 } from "lucide-react";
-import { FarmCard } from "@/components/farmer/farms/FarmCard";
-import { FarmForm } from "@/components/farmer/farms/FarmForm";
+import { FarmCard } from "@/components/Farmer/farms/FarmCard";
+import { FarmForm } from "@/components/Farmer/farms/FarmForm";
 import { useSelector } from "react-redux";
 import { toast } from "sonner";
 import {
