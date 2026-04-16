@@ -29,7 +29,7 @@ import {
   ArrowLeft,
   Trash2,
 } from "lucide-react";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
 import { 
@@ -69,6 +69,7 @@ export default function FarmerRecommendations() {
   const [selectedCropForGuide, setSelectedCropForGuide] = useState("");
   const [deleteDialog, setDeleteDialog] = useState(false);
   const [predictionToDelete, setPredictionToDelete] = useState(null);
+  const [lastAppliedInfo, setLastAppliedInfo] = useState(null);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -91,7 +92,7 @@ export default function FarmerRecommendations() {
     skip: !user?.farmer?.farmer_id,
   });
   const [getCropPrediction, { isLoading: isPredicting }] = useGetCropPredictionMutation();
-  const { data: farmsData } = useGetFarmsByFarmerIdQuery(user?.farmer?.farmer_id, {
+  const { data: farmsData, refetch: refetchFarms } = useGetFarmsByFarmerIdQuery(user?.farmer?.farmer_id, {
     skip: !user?.farmer?.farmer_id,
   });
   const [updateFarm, { isLoading: isUpdatingFarm }] = useUpdateFarmMutation();
@@ -99,10 +100,21 @@ export default function FarmerRecommendations() {
   const [cropTips, setCropTips] = useState({});
   const [deletePrediction, { isLoading: isDeleting }] = useDeletePredictionMutation();
 
+  const districtMonthlyRainfall = districtRainfallData?.data?.rainfall;
+  const districtRainfallMonth = districtRainfallData?.data?.month;
+  const districtRainfallDistrict = districtRainfallData?.data?.district;
+
+  const getReadingTime = (reading) =>
+    reading?.received_at ?? reading?.receivedAt ?? reading?.timestamp ?? reading?.createdAt ?? reading?.created_at;
+
+  const getReadingPh = (reading) => reading?.ph ?? reading?.pH;
+  const getReadingMoisture = (reading) => reading?.moisture ?? reading?.soilMoisture ?? reading?.rainfall;
+  const getReadingEc = (reading) => reading?.ec ?? reading?.EC;
+
   const isRainfallAutoFilled = useMemo(() => {
     const hasDistrictMonthlyRainfall = districtRainfallData?.data?.rainfall !== undefined && districtRainfallData?.data?.rainfall !== null;
-    return Boolean(selectedDeviceId || hasDistrictMonthlyRainfall);
-  }, [selectedDeviceId, districtRainfallData]);
+    return Boolean(hasDistrictMonthlyRainfall);
+  }, [districtRainfallData]);
 
   const myDevices = useMemo(() => 
     devicesData || [],
@@ -110,9 +122,19 @@ export default function FarmerRecommendations() {
   );
 
   const allSensorReadings = useMemo(() => 
-    sensorReadingsData?.data || [],
+    Array.isArray(sensorReadingsData) ? sensorReadingsData : (sensorReadingsData?.data || []),
     [sensorReadingsData]
   );
+
+  const latestSelectedDeviceReading = useMemo(() => {
+    if (!selectedDeviceId || allSensorReadings.length === 0) return null;
+
+    const deviceReadings = allSensorReadings
+      .filter((r) => (r.device_id ?? r.deviceId) === parseInt(selectedDeviceId))
+      .sort((a, b) => new Date(getReadingTime(b)) - new Date(getReadingTime(a)));
+
+    return deviceReadings[0] || null;
+  }, [selectedDeviceId, allSensorReadings]);
 
   const myPredictions = useMemo(() => 
     predictionsData?.data?.predictions || [],
@@ -126,38 +148,31 @@ export default function FarmerRecommendations() {
 
   // Auto-fill form when device is selected
   useEffect(() => {
-    if (selectedDeviceId && allSensorReadings.length > 0) {
-      const deviceReadings = allSensorReadings
-        .filter(r => r.device_id === parseInt(selectedDeviceId))
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-      
-      if (deviceReadings.length > 0) {
-        const latest = deviceReadings[0];
-        setFormData({
-          nitrogen: latest.nitrogen?.toString() || "",
-          phosphorus: latest.phosphorus?.toString() || "",
-          potassium: latest.potassium?.toString() || "",
-          pH: latest.pH?.toString() || "",
-          temperature: latest.temperature?.toString() || "",
-          humidity: latest.humidity?.toString() || "",
-          rainfall: latest.rainfall?.toString() || "",
-        });
-      }
-    }
-  }, [selectedDeviceId, allSensorReadings]);
+    if (!latestSelectedDeviceReading) return;
+
+    setFormData((prev) => ({
+      nitrogen: latestSelectedDeviceReading.nitrogen?.toString() || "",
+      phosphorus: latestSelectedDeviceReading.phosphorus?.toString() || "",
+      potassium: latestSelectedDeviceReading.potassium?.toString() || "",
+      pH: getReadingPh(latestSelectedDeviceReading)?.toString() || "",
+      temperature: latestSelectedDeviceReading.temperature?.toString() || "",
+      humidity: latestSelectedDeviceReading.humidity?.toString() || "",
+      rainfall: prev.rainfall,
+    }));
+  }, [latestSelectedDeviceReading]);
 
   // Auto-fill rainfall using current month and farmer district data.
   useEffect(() => {
     const monthlyRainfall = districtRainfallData?.data?.rainfall;
-    if (monthlyRainfall === undefined || monthlyRainfall === null || selectedDeviceId) {
+    if (monthlyRainfall === undefined || monthlyRainfall === null) {
       return;
     }
 
     setFormData((prev) => ({
       ...prev,
-      rainfall: prev.rainfall ? prev.rainfall : monthlyRainfall.toString(),
+      rainfall: monthlyRainfall.toString(),
     }));
-  }, [districtRainfallData, selectedDeviceId]);
+  }, [districtRainfallData]);
 
   // Auto-show results if historical predictions exist
   useEffect(() => {
@@ -259,10 +274,26 @@ export default function FarmerRecommendations() {
         },
       }).unwrap();
 
+      await refetchFarms();
+
+      setLastAppliedInfo({
+        farmId: farm.farm_id,
+        farmName: farm.name,
+        crop: cropToApply,
+      });
+
       toast.success(`${cropToApply} has been applied to ${farm.name}!`);
       setApplyToFarmDialog(false);
       setSelectedFarmId("");
       setCropToApply("");
+
+      // Navigate to farms so user can immediately verify updated crop assignment.
+      navigate("/farmer/farms", {
+        state: {
+          refreshFarms: true,
+          updatedFarmId: farm.farm_id,
+        },
+      });
     } catch (error) {
       console.error('Failed to update farm:', error);
       toast.error(error?.data?.error || 'Failed to update farm');
@@ -331,7 +362,7 @@ export default function FarmerRecommendations() {
   };
 
   // Fetch crop tips from Gemini API - now only for fallback if tips not stored
-  const fetchCropTips = async (cropName) => {
+  const fetchCropTips = useCallback(async (cropName) => {
     if (!cropName) return [];
     
     // Check if we already have tips for this crop
@@ -355,7 +386,12 @@ export default function FarmerRecommendations() {
       setCropTips(prev => ({ ...prev, [cropName]: fallbackTips }));
       return fallbackTips;
     }
-  };
+  }, [cropTips, getCropGrowingTips]);
+
+  const recommendationCropKeys = useMemo(
+    () => topRecommendations.map((r) => r.crop).join(','),
+    [topRecommendations]
+  );
 
   // Load tips for all recommendations (both new and historical)
   useEffect(() => {
@@ -370,7 +406,7 @@ export default function FarmerRecommendations() {
     if (topRecommendations.length > 0) {
       loadTips();
     }
-  }, [topRecommendations.map(r => r.crop).join(',')]);
+  }, [recommendationCropKeys, topRecommendations, cropTips, fetchCropTips]);
 
   if (devicesLoading || predictionsLoading) {
     return (
@@ -451,6 +487,30 @@ export default function FarmerRecommendations() {
                     Data is automatically populated from your IoT sensors. You can
                     modify values if needed.
                   </p>
+                </div>
+              )}
+
+              {selectedDeviceId && latestSelectedDeviceReading && (
+                <div className="p-3 border border-border rounded-lg bg-card space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium">Latest Sensor Snapshot</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <p>Nitrogen: <span className="text-foreground font-medium">{Number(latestSelectedDeviceReading.nitrogen ?? 0).toFixed(2)}</span></p>
+                    <p>Phosphorus: <span className="text-foreground font-medium">{Number(latestSelectedDeviceReading.phosphorus ?? 0).toFixed(2)}</span></p>
+                    <p>Potassium: <span className="text-foreground font-medium">{Number(latestSelectedDeviceReading.potassium ?? 0).toFixed(2)}</span></p>
+                    <p>Temperature: <span className="text-foreground font-medium">{Number(latestSelectedDeviceReading.temperature ?? 0).toFixed(2)}</span></p>
+                    <p>Humidity: <span className="text-foreground font-medium">{Number(latestSelectedDeviceReading.humidity ?? 0).toFixed(2)}</span></p>
+                    <p>pH: <span className="text-foreground font-medium">{Number(getReadingPh(latestSelectedDeviceReading) ?? 0).toFixed(2)}</span></p>
+                    <p>Rainfall (Sensor): <span className="text-foreground font-medium">{Number(latestSelectedDeviceReading.rainfall ?? 0).toFixed(2)}</span></p>
+                    <p>Moisture: <span className="text-foreground font-medium">{Number(getReadingMoisture(latestSelectedDeviceReading) ?? 0).toFixed(2)}</span></p>
+                    <p>
+                      Rainfall (District{districtRainfallMonth ? ` - ${districtRainfallMonth}` : ''}):
+                      <span className="text-foreground font-medium"> {districtMonthlyRainfall !== undefined && districtMonthlyRainfall !== null ? Number(districtMonthlyRainfall).toFixed(2) : 'N/A'}</span>
+                      {districtRainfallDistrict ? <span className="text-[10px] text-muted-foreground"> ({districtRainfallDistrict})</span> : null}
+                    </p>
+                    <p className="col-span-2">EC: <span className="text-foreground font-medium">{getReadingEc(latestSelectedDeviceReading) !== undefined && getReadingEc(latestSelectedDeviceReading) !== null ? Number(getReadingEc(latestSelectedDeviceReading)).toFixed(2) : 'N/A'}</span></p>
+                  </div>
                 </div>
               )}
 
@@ -547,7 +607,7 @@ export default function FarmerRecommendations() {
                 />
                 {isRainfallAutoFilled && (
                   <p className="text-xs text-muted-foreground">
-                    Rainfall is auto-filled based on your district/month or selected device and cannot be edited manually.
+                    Rainfall is auto-filled from your district/month data and cannot be edited manually.
                   </p>
                 )}
               </div>
@@ -599,7 +659,7 @@ export default function FarmerRecommendations() {
                       </button>
                     )}
                     <CardContent className="pt-6">
-                      <div className="flex items-start justify-between mb-4">
+                        <div className="flex items-start justify-between mb-4">
                         <div className="flex items-center gap-3">
                           <div className="p-3 rounded-lg bg-primary/10">
                             <Leaf className="h-6 w-6 text-primary" />
@@ -611,6 +671,11 @@ export default function FarmerRecommendations() {
                             <p className="text-sm text-muted-foreground">
                               Best for {rec.season}
                             </p>
+                              {lastAppliedInfo && (lastAppliedInfo.crop || '').toLowerCase() === (rec.crop || '').toLowerCase() && (
+                                <Badge variant="secondary" className="mt-2 text-xs">
+                                  Applied to {lastAppliedInfo.farmName}
+                                </Badge>
+                              )}
                           </div>
                         </div>
                         <Badge
