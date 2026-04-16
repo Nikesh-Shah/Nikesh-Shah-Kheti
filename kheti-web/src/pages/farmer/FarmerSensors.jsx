@@ -38,6 +38,7 @@ import { useState, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useGetDevicesByFarmerIdQuery } from "@/store/api/deviceApi";
 import { useGetAllSensorReadingsQuery } from "@/store/api/sensorReadingApi";
+import { useGetMyDistrictRainfallQuery } from "@/store/api/mlApi";
 import { toast } from "sonner";
 
 const DEFAULT_THRESHOLDS = {
@@ -90,7 +91,7 @@ export default function FarmerSensors() {
   // Prefer server receive time so live charts work even if device sends old/invalid timestamp.
   const getReadingTime = (reading) => reading?.received_at ?? reading?.receivedAt ?? reading?.timestamp ?? reading?.createdAt;
   const getPhValue = (reading) => reading?.ph ?? reading?.pH;
-  const getMoistureValue = (reading) => reading?.soilMoisture ?? reading?.rainfall ?? 0;
+  const getMoistureValue = (reading) => reading?.moisture ?? reading?.soilMoisture ?? reading?.rainfall ?? 0;
   const isPlaceholderReading = (reading) => {
     const values = [
       reading?.nitrogen,
@@ -149,9 +150,15 @@ export default function FarmerSensors() {
     refetchOnFocus: true,
     refetchOnReconnect: true,
   });
+  const { data: districtRainfallData } = useGetMyDistrictRainfallQuery(undefined, {
+    skip: !user?.farmer?.farmer_id,
+  });
 
   const myDevices = useMemo(() => devicesData || [], [devicesData]);
   const allSensorReadings = useMemo(() => sensorReadingsData || [], [sensorReadingsData]);
+  const districtMonthlyRainfall = districtRainfallData?.data?.rainfall;
+  const districtRainfallMonth = districtRainfallData?.data?.month;
+  const districtRainfallDistrict = districtRainfallData?.data?.district;
 
   // Filter sensor readings by selected device
   const filteredReadings = useMemo(() => {
@@ -539,8 +546,8 @@ export default function FarmerSensors() {
                         <Area
                           type="monotone"
                           dataKey="value"
-                          stroke="hsl(var(--primary))"
-                          fill="hsl(var(--primary) / 0.2)"
+                          stroke="hsl(142, 55%, 28%)"
+                          fill="hsl(142, 55%, 28% / 0.18)"
                           strokeWidth={2}
                         />
                       </AreaChart>
@@ -569,9 +576,9 @@ export default function FarmerSensors() {
                         <Line
                           type="monotone"
                           dataKey="value"
-                          stroke="hsl(var(--primary))"
+                          stroke="hsl(142, 55%, 28%)"
                           strokeWidth={2}
-                          dot={{ fill: "hsl(var(--primary))" }}
+                          dot={{ fill: "hsl(142, 55%, 28%)" }}
                         />
                       </LineChart>
                     </ResponsiveContainer>
@@ -599,8 +606,8 @@ export default function FarmerSensors() {
                         <Area
                           type="monotone"
                           dataKey="value"
-                          stroke="hsl(var(--primary))"
-                          fill="hsl(var(--primary) / 0.2)"
+                          stroke="hsl(142, 55%, 28%)"
+                          fill="hsl(142, 55%, 28% / 0.18)"
                           strokeWidth={2}
                         />
                       </AreaChart>
@@ -629,9 +636,9 @@ export default function FarmerSensors() {
                         <Line
                           type="monotone"
                           dataKey="value"
-                          stroke="hsl(var(--primary))"
+                          stroke="hsl(142, 55%, 28%)"
                           strokeWidth={2}
-                          dot={{ fill: "hsl(var(--primary))" }}
+                          dot={{ fill: "hsl(142, 55%, 28%)" }}
                         />
                       </LineChart>
                     </ResponsiveContainer>
@@ -704,6 +711,23 @@ export default function FarmerSensors() {
                   <div className="rounded-md border border-border p-3 text-sm">Humidity: <span className="font-semibold">{formatReading(latestLiveReading.reading.humidity, " %")}</span></div>
                   <div className="rounded-md border border-border p-3 text-sm">pH: <span className="font-semibold">{formatReading(latestLiveReading.reading.ph)}</span></div>
                   <div className="rounded-md border border-border p-3 text-sm md:col-span-2 lg:col-span-3">Rainfall: <span className="font-semibold">{formatReading(latestLiveReading.reading.rainfall)}</span></div>
+                  <div className="rounded-md border border-border p-3 text-sm md:col-span-2 lg:col-span-3">
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                      <span>
+                        Rainfall (District{districtRainfallMonth ? ` - ${districtRainfallMonth}` : ""}):
+                      </span>
+                      <span className="font-semibold">
+                        {districtMonthlyRainfall !== undefined && districtMonthlyRainfall !== null
+                          ? formatReading(districtMonthlyRainfall)
+                          : "N/A"}
+                      </span>
+                      {districtRainfallDistrict ? (
+                        <span className="text-xs text-muted-foreground">
+                          ({districtRainfallDistrict})
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
                 </div>
               </div>
             ) : (
@@ -719,23 +743,30 @@ export default function FarmerSensors() {
               <Settings className="h-5 w-5" />
               Alert Thresholds
             </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Set lower and upper limits for each metric. Values outside this range are marked as warning.
+            </p>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 md:grid-cols-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium">Moisture (%)</label>
+                <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground px-1">
+                  <span>Min</span>
+                  <span>Max</span>
+                </div>
                 <div className="flex gap-2">
                   <input
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
-                    placeholder="Min: 30"
+                    placeholder="Min"
                     value={thresholds.moisture.min}
                     onChange={(e) => updateThreshold("moisture", "min", e.target.value)}
                   />
                   <input
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
-                    placeholder="Max: 70"
+                    placeholder="Max"
                     value={thresholds.moisture.max}
                     onChange={(e) => updateThreshold("moisture", "max", e.target.value)}
                   />
@@ -743,18 +774,22 @@ export default function FarmerSensors() {
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Temperature (°C)</label>
+                <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground px-1">
+                  <span>Min</span>
+                  <span>Max</span>
+                </div>
                 <div className="flex gap-2">
                   <input
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
-                    placeholder="Min: 15"
+                    placeholder="Min"
                     value={thresholds.temperature.min}
                     onChange={(e) => updateThreshold("temperature", "min", e.target.value)}
                   />
                   <input
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
-                    placeholder="Max: 35"
+                    placeholder="Max"
                     value={thresholds.temperature.max}
                     onChange={(e) => updateThreshold("temperature", "max", e.target.value)}
                   />
@@ -762,18 +797,22 @@ export default function FarmerSensors() {
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Humidity (%)</label>
+                <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground px-1">
+                  <span>Min</span>
+                  <span>Max</span>
+                </div>
                 <div className="flex gap-2">
                   <input
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
-                    placeholder="Min: 40"
+                    placeholder="Min"
                     value={thresholds.humidity.min}
                     onChange={(e) => updateThreshold("humidity", "min", e.target.value)}
                   />
                   <input
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
-                    placeholder="Max: 80"
+                    placeholder="Max"
                     value={thresholds.humidity.max}
                     onChange={(e) => updateThreshold("humidity", "max", e.target.value)}
                   />
@@ -781,11 +820,15 @@ export default function FarmerSensors() {
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">pH Level</label>
+                <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground px-1">
+                  <span>Min</span>
+                  <span>Max</span>
+                </div>
                 <div className="flex gap-2">
                   <input
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
-                    placeholder="Min: 5.5"
+                    placeholder="Min"
                     value={thresholds.ph.min}
                     onChange={(e) => updateThreshold("ph", "min", e.target.value)}
                     step={0.1}
@@ -793,7 +836,7 @@ export default function FarmerSensors() {
                   <input
                     type="number"
                     className="w-full px-3 py-2 border rounded-md text-sm"
-                    placeholder="Max: 7.5"
+                    placeholder="Max"
                     value={thresholds.ph.max}
                     onChange={(e) => updateThreshold("ph", "max", e.target.value)}
                     step={0.1}
