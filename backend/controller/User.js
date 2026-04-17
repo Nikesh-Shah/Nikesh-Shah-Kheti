@@ -160,12 +160,29 @@ export const deleteUser = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const user = await prisma.user.findUnique({ where: { user_id: Number(id) } });
+    const userId = Number(id);
+    const user = await prisma.user.findUnique({ where: { user_id: userId } });
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
+
+    const orderCount = await prisma.order.count({
+      where: { user_id: userId },
+    });
+    if (orderCount > 0) {
+      return res.status(409).json({
+        success: false,
+        message: 'User has existing orders and cannot be deleted.',
+      });
+    }
     await prisma.user.delete({
-      where: { user_id: Number(id) },
+      where: { user_id: userId },
     });
 
-    await logCRUD(req.userId, LogActions.USER_DELETE, 'User', Number(id), `Deleted user: ${user?.email || 'Unknown'}`);
+    await logCRUD(req.userId, LogActions.USER_DELETE, 'User', userId, `Deleted user: ${user?.email || 'Unknown'}`);
 
     res.status(200).json({
       success: true,
