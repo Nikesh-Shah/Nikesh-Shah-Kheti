@@ -28,10 +28,7 @@ jobs:
       - name: npm install, build, and test (backend)
         working-directory: backend
         run: |
-          npm ci
-          npx prisma generate
-          npm run build --if-present
-          npm run test --if-present
+          npm run deploy:prep
 
       - name: Verify Prisma client output
         working-directory: backend
