@@ -15,7 +15,7 @@ const Footer = () => {
       <div className="container mx-auto px-4 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12">
           <div className="space-y-4">
-            <Link to="/" className="flex items-center gap-3 group">
+            <Link to="/" className="flex items-center gap-3 group cursor-pointer">
               <div className="flex h-12 w-auto items-center justify-center   transition-transform group-hover:scale-110">
                 <img src="/khetiwight.png" alt="Kheti" className="h-10 w-auto object-contain" />
               </div>
@@ -29,19 +29,19 @@ const Footer = () => {
             <div className="flex gap-4 pt-2">
               <a
                 href="#"
-                className="h-10 w-10 rounded-full bg-primary-foreground/10 flex items-center justify-center hover:bg-primary-foreground/20 transition-colors"
+                className="h-10 w-10 rounded-full bg-primary-foreground/10 flex items-center justify-center hover:bg-primary-foreground/20 transition-colors cursor-pointer"
               >
                 <Facebook className="h-5 w-5" />
               </a>
               <a
                 href="#"
-                className="h-10 w-10 rounded-full bg-primary-foreground/10 flex items-center justify-center hover:bg-primary-foreground/20 transition-colors"
+                className="h-10 w-10 rounded-full bg-primary-foreground/10 flex items-center justify-center hover:bg-primary-foreground/20 transition-colors cursor-pointer"
               >
                 <Twitter className="h-5 w-5" />
               </a>
               <a
                 href="#"
-                className="h-10 w-10 rounded-full bg-primary-foreground/10 flex items-center justify-center hover:bg-primary-foreground/20 transition-colors"
+                className="h-10 w-10 rounded-full bg-primary-foreground/10 flex items-center justify-center hover:bg-primary-foreground/20 transition-colors cursor-pointer"
               >
                 <Instagram className="h-5 w-5" />
               </a>
@@ -54,7 +54,7 @@ const Footer = () => {
               <li>
                 <Link
                   to="/marketplace"
-                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors"
+                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors cursor-pointer"
                 >
                   Marketplace
                 </Link>
@@ -62,7 +62,7 @@ const Footer = () => {
               <li>
                 <Link
                   to="/login"
-                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors"
+                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors cursor-pointer"
                 >
                   Farmer Dashboard
                 </Link>
@@ -70,7 +70,7 @@ const Footer = () => {
               <li>
                 <Link
                   to="/register"
-                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors"
+                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors cursor-pointer"
                 >
                   Join as Farmer
                 </Link>
@@ -78,7 +78,7 @@ const Footer = () => {
               <li>
                 <Link
                   to="/register"
-                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors"
+                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors cursor-pointer"
                 >
                   Join as Buyer
                 </Link>
@@ -92,7 +92,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors"
+                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors cursor-pointer"
                 >
                   Farming Tips
                 </a>
@@ -100,7 +100,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors"
+                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors cursor-pointer"
                 >
                   Weather Updates
                 </a>
@@ -108,7 +108,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors"
+                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors cursor-pointer"
                 >
                   Market Prices
                 </a>
@@ -116,7 +116,7 @@ const Footer = () => {
               <li>
                 <a
                   href="#"
-                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors"
+                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors cursor-pointer"
                 >
                   Help Center
                 </a>
@@ -153,13 +153,13 @@ const Footer = () => {
             <div className="flex gap-6 text-sm">
               <a
                 href="#"
-                className="text-primary-foreground/70 hover:text-primary-foreground transition-colors"
+                className="text-primary-foreground/70 hover:text-primary-foreground transition-colors cursor-pointer"
               >
                 Privacy Policy
               </a>
               <a
                 href="#"
-                className="text-primary-foreground/70 hover:text-primary-foreground transition-colors"
+                className="text-primary-foreground/70 hover:text-primary-foreground transition-colors cursor-pointer"
               >
                 Terms of Service
               </a>
