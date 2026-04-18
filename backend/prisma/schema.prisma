@@ -316,6 +316,7 @@ model Product {
   name         String
   description  String?
   image_url    String?  
+  image_urls   String[] @default([])
   quantity     Float
   unit         String
   price        Float
