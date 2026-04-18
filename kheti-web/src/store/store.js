@@ -19,6 +19,7 @@ import returnApi from './api/returnApi';
 import reviewApi from './api/reviewApi';
 import wishlistApi from './api/wishlistApi';
 import { logApi } from './api/logApi';
+import { bannerApi } from './api/bannerApi';
 import authReducer from './slices/authSlice';
 
 export const store = configureStore({
@@ -43,6 +44,7 @@ export const store = configureStore({
     [reviewApi.reducerPath]: reviewApi.reducer,
     [wishlistApi.reducerPath]: wishlistApi.reducer,
     [logApi.reducerPath]: logApi.reducer,
+    [bannerApi.reducerPath]: bannerApi.reducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware()
@@ -65,6 +67,7 @@ export const store = configureStore({
       .concat(reviewApi.middleware)
       .concat(wishlistApi.middleware)
       .concat(logApi.middleware)
+      .concat(bannerApi.middleware)
 });
 
 setupListeners(store.dispatch);
