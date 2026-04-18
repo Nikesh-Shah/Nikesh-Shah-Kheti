@@ -105,10 +105,10 @@ const Header = () => {
         {!isAuthenticated && (
           <div className="hidden md:flex items-center gap-3">
             <Link to="/login">
-              <Button variant="ghost">Log in</Button>
+              <Button variant="ghost" className="cursor-pointer">Log in</Button>
             </Link>
             <Link to="/register">
-              <Button variant="default">Get Started</Button>
+              <Button variant="default" className="cursor-pointer">Get Started</Button>
             </Link>
           </div>
         )}
@@ -118,16 +118,16 @@ const Header = () => {
             {user?.role === 'BUYER' && (
               <Link 
                 to="/buyer/chat" 
-                className={`relative p-2 rounded-lg transition-colors hover:bg-secondary active:bg-secondary/80 ${
+                className={`relative p-2 rounded-lg transition-colors hover:bg-secondary active:bg-secondary/80 cursor-pointer ${
                   location.pathname === '/buyer/chat' ? 'bg-primary/10 text-primary' : ''
                 }`}
               >
                 <MessageCircle className="h-5 w-5" />
               </Link>
             )}
-            <NotificationPopover />
-            {user?.role === 'BUYER' && <CartPopover />}
-            <UserMenuPopover onLogout={handleLogout} isLoggingOut={isLoggingOut} />
+            <div className="cursor-pointer [&_button]:cursor-pointer [&_*]:cursor-pointer"><NotificationPopover /></div>
+            {user?.role === 'BUYER' && <div className="cursor-pointer [&_button]:cursor-pointer [&_*]:cursor-pointer"><CartPopover /></div>}
+            <div className="cursor-pointer [&_button]:cursor-pointer [&_*]:cursor-pointer"><UserMenuPopover onLogout={handleLogout} isLoggingOut={isLoggingOut} /></div>
           </div>
         )}
 
@@ -137,7 +137,7 @@ const Header = () => {
               {user?.role === 'BUYER' && (
                 <Link 
                   to="/buyer/chat" 
-                  className={`relative p-2 rounded-lg transition-colors hover:bg-secondary active:bg-secondary/80 ${
+                  className={`relative p-2 rounded-lg transition-colors hover:bg-secondary active:bg-secondary/80 cursor-pointer ${
                     location.pathname === '/buyer/chat' ? 'bg-primary/10 text-primary' : ''
                   }`}
                 >
@@ -149,13 +149,13 @@ const Header = () => {
                   )}
                 </Link>
               )}
-              <NotificationPopover />
-              {user?.role === 'BUYER' && <CartPopover />}
-              <UserMenuPopover onLogout={handleLogout} isLoggingOut={isLoggingOut} />
+              <div className="cursor-pointer [&_button]:cursor-pointer [&_*]:cursor-pointer"><NotificationPopover /></div>
+              {user?.role === 'BUYER' && <div className="cursor-pointer [&_button]:cursor-pointer [&_*]:cursor-pointer"><CartPopover /></div>}
+              <div className="cursor-pointer [&_button]:cursor-pointer [&_*]:cursor-pointer"><UserMenuPopover onLogout={handleLogout} isLoggingOut={isLoggingOut} /></div>
             </>
           )}
           <button
-            className="p-2 rounded-lg hover:bg-secondary"
+            className="p-2 rounded-lg hover:bg-secondary cursor-pointer"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           >
             {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -184,12 +184,12 @@ const Header = () => {
             {!isAuthenticated && (
               <div className="flex flex-col gap-2 pt-4 border-t border-border">
                 <Link to="/login" onClick={() => setMobileMenuOpen(false)}>
-                  <Button variant="ghost" className="w-full">
+                  <Button variant="ghost" className="w-full cursor-pointer">
                     Log in
                   </Button>
                 </Link>
                 <Link to="/register" onClick={() => setMobileMenuOpen(false)}>
-                  <Button variant="default" className="w-full">
+                  <Button variant="default" className="w-full cursor-pointer">
                     Get Started
                   </Button>
                 </Link>
