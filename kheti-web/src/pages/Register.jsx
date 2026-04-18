@@ -341,7 +341,7 @@ const Register = () => {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                       disabled={isLoading}
                     >
                       {showPassword ? (
@@ -372,7 +372,7 @@ const Register = () => {
                     <button
                       type="button"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                       disabled={isLoading}
                     >
                       {showConfirmPassword ? (
@@ -391,7 +391,7 @@ const Register = () => {
                     <button
                       type="button"
                       onClick={() => setRole("BUYER")}
-                      className={`py-2.5 px-4 rounded-lg border-2 transition-all font-medium ${
+                      className={`py-2.5 px-4 rounded-lg border-2 transition-all font-medium cursor-pointer ${
                         role === "BUYER"
                           ? "border-primary bg-primary text-white"
                           : "border-border hover:border-primary/50"
@@ -402,7 +402,7 @@ const Register = () => {
                     <button
                       type="button"
                       onClick={() => setRole("FARMER")}
-                      className={`py-2.5 px-4 rounded-lg border-2 transition-all font-medium ${
+                      className={`py-2.5 px-4 rounded-lg border-2 transition-all font-medium cursor-pointer ${
                         role === "FARMER"
                           ? "border-primary bg-primary text-white"
                           : "border-border hover:border-primary/50"
@@ -413,7 +413,7 @@ const Register = () => {
                     <button
                       type="button"
                       onClick={() => setRole("VENDOR")}
-                      className={`py-2.5 px-4 rounded-lg border-2 transition-all font-medium ${
+                      className={`py-2.5 px-4 rounded-lg border-2 transition-all font-medium cursor-pointer ${
                         role === "VENDOR"
                           ? "border-primary bg-primary text-white"
                           : "border-border hover:border-primary/50"
@@ -426,7 +426,7 @@ const Register = () => {
 
                 <Button 
                   type="submit" 
-                  className="w-full h-11 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium" 
+                  className="w-full h-11 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium cursor-pointer" 
                   size="lg"
                 >
                   Continue
@@ -504,7 +504,7 @@ const Register = () => {
                   <Button
                     type="button"
                     variant="outline"
-                    className="w-full h-11 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 font-medium"
+                    className="w-full h-11 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 font-medium cursor-pointer"
                     size="lg"
                     onClick={() => setStep(1)}
                     disabled={isLoading}
@@ -513,7 +513,7 @@ const Register = () => {
                   </Button>
                   <Button 
                     type="submit" 
-                    className="w-full h-11 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium" 
+                    className="w-full h-11 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium cursor-pointer" 
                     size="lg" 
                     disabled={isLoading}
                   >
@@ -616,7 +616,7 @@ const Register = () => {
                         }}
                         disabled={isLoading}
                       >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger className="w-full cursor-pointer">
                           <SelectValue placeholder="Select Province" />
                         </SelectTrigger>
                         <SelectContent className="max-h-[250px] overflow-y-auto">
@@ -643,7 +643,7 @@ const Register = () => {
                         }}
                         disabled={isLoading || !selectedProvinceId}
                       >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger className="w-full cursor-pointer">
                           <SelectValue placeholder={!selectedProvinceId ? 'Please select province first' : 'Select District'} />
                         </SelectTrigger>
                         <SelectContent className="max-h-[300px]" position="popper" align="start" sideOffset={4}>
@@ -685,7 +685,7 @@ const Register = () => {
                         }}
                         disabled={isLoading || !selectedDistrictId}
                       >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger className="w-full cursor-pointer">
                           <SelectValue placeholder={!selectedDistrictId ? 'Please select district first' : 'Select Municipality'} />
                         </SelectTrigger>
                         <SelectContent className="max-h-[300px]" position="popper" align="start" sideOffset={4}>
@@ -721,7 +721,7 @@ const Register = () => {
                   <Button
                     type="button"
                     variant="outline"
-                    className="w-full h-11 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 font-medium"
+                    className="w-full h-11 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 font-medium cursor-pointer"
                     size="lg"
                     onClick={() => setStep(1)}
                     disabled={isLoading}
@@ -730,7 +730,7 @@ const Register = () => {
                   </Button>
                   <Button 
                     type="submit" 
-                    className="w-full h-11 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium" 
+                    className="w-full h-11 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 font-medium cursor-pointer" 
                     size="lg" 
                     disabled={isLoading}
                   >
@@ -764,7 +764,7 @@ const Register = () => {
             <Button
               type="button"
               variant="outline"
-              className="w-full hover:bg-primary group"
+              className="w-full hover:bg-primary group cursor-pointer"
               size="lg"
               onClick={() => {
                 window.location.href = `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'}/auth/google?role=${role}`;
@@ -800,7 +800,7 @@ const Register = () => {
               Already have an account?{" "}
               <Link
                 to="/login"
-                className="font-medium text-primary hover:underline"
+                className="font-medium text-primary hover:underline cursor-pointer"
               >
                 Sign in
               </Link>
