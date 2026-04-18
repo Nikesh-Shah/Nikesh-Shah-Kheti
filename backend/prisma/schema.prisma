@@ -250,6 +250,25 @@ model Crop {
   products      Product[]
 }
 
+model Banner {
+  banner_id       Int      @id @default(autoincrement())
+  title           String
+  subtitle        String?
+  background_color String?
+  text_color      String?
+  image_url       String?
+  cta_text        String?
+  cta_link        String?
+  cta_bg_color    String?
+  cta_text_color  String?
+  is_active       Boolean  @default(true)
+  start_at        DateTime?
+  end_at          DateTime?
+  sort_order      Int      @default(0)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+}
+
 model Device {
   device_id          Int          @id @default(autoincrement())
   farmer_id          Int
