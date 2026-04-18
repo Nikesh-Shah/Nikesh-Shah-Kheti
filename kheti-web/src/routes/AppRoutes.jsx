@@ -33,6 +33,7 @@ import AdminDevices from '../pages/admin/AdminDevices';
 import AdminEarnings from '../pages/admin/AdminEarnings';
 import AdminLogs from '../pages/admin/AdminLogs';
 import AdminCategories from '../pages/admin/AdminCategories';
+import AdminBanners from '../pages/admin/AdminBanners';
 
 import BuyerProfile from '../pages/buyer/BuyerProfile';
 import BuyerOrders from '../pages/buyer/BuyerOrders';
@@ -89,6 +90,7 @@ function AppRoutes() {
       <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminUsers /></ProtectedRoute>} />
       <Route path="/admin/devices" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminDevices /></ProtectedRoute>} />
       <Route path="/admin/categories" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminCategories /></ProtectedRoute>} />
+      <Route path="/admin/banners" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminBanners /></ProtectedRoute>} />
       <Route path="/admin/logs" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminLogs /></ProtectedRoute>} />
       <Route path="/admin/earnings" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminEarnings /></ProtectedRoute>} />
 
