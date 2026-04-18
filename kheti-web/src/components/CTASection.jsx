@@ -31,28 +31,28 @@ const CTASection = ({
           {description}
         </p>
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
-          <Link to="/register">
+          <Link to="/register" className="cursor-pointer">
             <Button
               size="xl"
-              className={
+              className={`cursor-pointer ${
                 isPrimary
                   ? "bg-primary text-primary-foreground hover:bg-primary/90"
                   : ""
-              }
+              }`}
             >
               Create Free Account
               <ArrowRight className="h-5 w-5" />
             </Button>
           </Link>
-          <Link to="/marketplace">
+          <Link to="/marketplace" className="cursor-pointer">
             <Button
               variant="outline"
               size="xl"
-              className={
+              className={`cursor-pointer ${
                 isPrimary
                   ? "border-2 border-primary text-foreground hover:bg-primary hover:text-primary-foreground hover:border-primary"
                   : "border-primary text-primary hover:bg-primary hover:text-primary-foreground"
-              }
+              }`}
             >
               Explore Marketplace
             </Button>
