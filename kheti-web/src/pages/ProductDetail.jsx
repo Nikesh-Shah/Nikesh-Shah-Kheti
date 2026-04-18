@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -25,7 +24,7 @@ import {
   AlertCircle,
   Package,
 } from "lucide-react";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { toast } from "sonner";
@@ -58,6 +57,18 @@ export default function ProductDetail() {
   }, [wishlist, id]);
 
   const isWishlisted = !!wishlistItem;
+  const productImages = useMemo(() => {
+    if (!product) return [];
+
+    if (Array.isArray(product.image_urls) && product.image_urls.length > 0) {
+      return product.image_urls.filter(Boolean);
+    }
+
+    return product.image_url ? [product.image_url] : [];
+  }, [product]);
+  const currentImageIndex = productImages.length > 0
+    ? Math.min(selectedImage, productImages.length - 1)
+    : 0;
 
   // Calculate discount and averages
   const averageRating = useMemo(() => {
@@ -193,9 +204,9 @@ export default function ProductDetail() {
             <div className="lg:col-span-4 space-y-3">
               {/* Main Image */}
               <div className="aspect-square bg-gradient-to-br from-secondary via-secondary/80 to-accent/20 rounded-lg flex items-center justify-center relative border border-border overflow-hidden">
-                {product.image_url ? (
+                {productImages.length > 0 ? (
                   <img
-                    src={product.image_url}
+                    src={productImages[currentImageIndex]}
                     alt={product.name}
                     className="w-full h-full object-cover"
                   />
@@ -206,6 +217,27 @@ export default function ProductDetail() {
                   </div>
                 )}
               </div>
+
+              {productImages.length > 1 && (
+                <div className="grid grid-cols-5 gap-2">
+                  {productImages.map((imageUrl, index) => (
+                    <button
+                      key={`${imageUrl}-${index}`}
+                      type="button"
+                      onClick={() => setSelectedImage(index)}
+                      className={`aspect-square overflow-hidden rounded-md border-2 transition-colors ${
+                        currentImageIndex === index ? "border-primary" : "border-border hover:border-primary/50"
+                      }`}
+                    >
+                      <img
+                        src={imageUrl}
+                        alt={`${product.name} ${index + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Center Column - Product Info */}
