@@ -2,6 +2,7 @@ import { Menu } from "lucide-react";
 import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import FarmerSidebar from "./FarmerSidebar";
 import NotificationPopover from "@/components/NotificationPopover";
+import FarmerWeatherBadge from "@/components/Farmer/FarmerWeatherBadge";
 
 const FarmerDashboardLayout = ({ children }) => {
   return (
@@ -15,7 +16,7 @@ const FarmerDashboardLayout = ({ children }) => {
             </SidebarTrigger>
             
             <div className="flex-1" />
-            
+            <FarmerWeatherBadge />
             <NotificationPopover />
           </header>
 
