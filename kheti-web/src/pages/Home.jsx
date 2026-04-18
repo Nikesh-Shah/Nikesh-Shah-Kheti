@@ -11,6 +11,7 @@ import SocialProofSection from '@/components/SocialProoofSection'
 import AIExplanationSection from '@/components/AIExplanationSection'
 import BenefitsSection from '@/components/BenefitsSection'
 import WeatherSection from '@/components/WeatherSection'
+import BuyerHome from './BuyerHome'
 
 const Home = () => {
   const navigate = useNavigate()
@@ -29,6 +30,10 @@ const Home = () => {
       // Buyers are allowed to stay on Home page
     }
   }, [isAuthenticated, user, navigate])
+
+  if (isAuthenticated && user?.role === 'BUYER') {
+    return <BuyerHome />
+  }
 
   // Show home page only for non-authenticated users
   return (
