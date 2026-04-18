@@ -15,6 +15,7 @@ import {
   Heart,
   Share2,
   ChevronRight,
+  ChevronLeft,
   RotateCcw,
   Store,
   Clock,
@@ -24,7 +25,7 @@ import {
   AlertCircle,
   Package,
 } from "lucide-react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { toast } from "sonner";
@@ -69,6 +70,29 @@ export default function ProductDetail() {
   const currentImageIndex = productImages.length > 0
     ? Math.min(selectedImage, productImages.length - 1)
     : 0;
+
+  useEffect(() => {
+    if (!product?.product_id) return;
+    const key = "recentProducts";
+    let stored = [];
+    try {
+      stored = JSON.parse(localStorage.getItem(key) || "[]");
+    } catch {
+      stored = [];
+    }
+    const next = [product.product_id, ...stored.filter((id) => id !== product.product_id)];
+    localStorage.setItem(key, JSON.stringify(next.slice(0, 12)));
+  }, [product?.product_id]);
+
+  const handleNextImage = () => {
+    if (productImages.length <= 1) return;
+    setSelectedImage((prev) => (prev + 1) % productImages.length);
+  };
+
+  const handlePrevImage = () => {
+    if (productImages.length <= 1) return;
+    setSelectedImage((prev) => (prev - 1 + productImages.length) % productImages.length);
+  };
 
   // Calculate discount and averages
   const averageRating = useMemo(() => {
@@ -216,26 +240,48 @@ export default function ProductDetail() {
                     <p>No image available</p>
                   </div>
                 )}
+                {productImages.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handlePrevImage}
+                      className="absolute left-2 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-white/80 text-foreground shadow hover:bg-white"
+                      aria-label="Previous image"
+                    >
+                      <ChevronLeft className="h-5 w-5 mx-auto" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNextImage}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-white/80 text-foreground shadow hover:bg-white"
+                      aria-label="Next image"
+                    >
+                      <ChevronRight className="h-5 w-5 mx-auto" />
+                    </button>
+                  </>
+                )}
               </div>
 
               {productImages.length > 1 && (
-                <div className="grid grid-cols-5 gap-2">
-                  {productImages.map((imageUrl, index) => (
-                    <button
-                      key={`${imageUrl}-${index}`}
-                      type="button"
-                      onClick={() => setSelectedImage(index)}
-                      className={`aspect-square overflow-hidden rounded-md border-2 transition-colors ${
-                        currentImageIndex === index ? "border-primary" : "border-border hover:border-primary/50"
-                      }`}
-                    >
-                      <img
-                        src={imageUrl}
-                        alt={`${product.name} ${index + 1}`}
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-                  ))}
+                <div className="relative">
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                    {productImages.map((imageUrl, index) => (
+                      <button
+                        key={`${imageUrl}-${index}`}
+                        type="button"
+                        onClick={() => setSelectedImage(index)}
+                        className={`h-16 w-16 flex-shrink-0 overflow-hidden rounded-md border-2 transition-colors ${
+                          currentImageIndex === index ? "border-primary" : "border-border hover:border-primary/50"
+                        }`}
+                      >
+                        <img
+                          src={imageUrl}
+                          alt={`${product.name} ${index + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -439,7 +485,7 @@ export default function ProductDetail() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="text-primary border-primary hover:bg-primary/5"
+                    className="text-primary border-primary hover:bg-primary hover:text-primary-foreground"
                     onClick={handleChatWithSeller}
                   >
                     <MessageSquare className="h-4 w-4 mr-1" />
