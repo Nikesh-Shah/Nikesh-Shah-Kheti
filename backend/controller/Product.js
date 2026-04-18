@@ -31,8 +31,17 @@ const mapVendorAsFarmer = (vendor) => {
 
 const mapProductForResponse = (product) => {
   const sellerAsFarmer = product.farmer || mapVendorAsFarmer(product.vendor);
+  const normalizedImageUrls = Array.isArray(product.image_urls)
+    ? product.image_urls.filter(Boolean)
+    : [];
+  const fallbackImageUrls = normalizedImageUrls.length > 0
+    ? normalizedImageUrls
+    : (product.image_url ? [product.image_url] : []);
+
   return {
     ...product,
+    image_url: product.image_url || fallbackImageUrls[0] || null,
+    image_urls: fallbackImageUrls,
     farmer_id: product.farmer_id ?? product.vendor_id ?? null,
     farmer: sellerAsFarmer,
   };
@@ -158,20 +167,27 @@ export const createProduct = async (req, res) => {
     }
 
     let image_url = null;
+    let image_urls = [];
 
     if (req.files && req.files.length > 0) {
       const thumbnailIndex = parseInt(req.body.thumbnail_index || 0, 10);
-      const thumbnailFile = req.files[thumbnailIndex] || req.files[0];
+      try {
+        for (const file of req.files) {
+          const b64 = Buffer.from(file.buffer).toString('base64');
+          const dataURI = `data:${file.mimetype};base64,${b64}`;
 
-      const b64 = Buffer.from(thumbnailFile.buffer).toString('base64');
-      const dataURI = `data:${thumbnailFile.mimetype};base64,${b64}`;
+          const uploadResult = await cloudinary.uploader.upload(dataURI, {
+            folder: 'kheti/products',
+            resource_type: 'auto',
+          });
 
-      const uploadResult = await cloudinary.uploader.upload(dataURI, {
-        folder: 'kheti/products',
-        resource_type: 'auto',
-      });
+          image_urls.push(uploadResult.secure_url);
+        }
 
-      image_url = uploadResult.secure_url;
+        image_url = image_urls[thumbnailIndex] || image_urls[0] || null;
+      } catch (uploadError) {
+        console.error('Product image upload failed, saving product without image:', uploadError);
+      }
     }
 
     const product = await prisma.product.create({
@@ -181,6 +197,7 @@ export const createProduct = async (req, res) => {
         name,
         description,
         image_url,
+        image_urls,
         quantity: Number(quantity),
         unit,
         price: Number(price),
@@ -343,20 +360,30 @@ export const updateProduct = async (req, res) => {
     }
 
     let image_url = undefined;
+    let image_urls = undefined;
 
     if (req.files && req.files.length > 0) {
       const thumbnailIndex = parseInt(req.body.thumbnail_index || 0, 10);
-      const thumbnailFile = req.files[thumbnailIndex] || req.files[0];
+      try {
+        const uploadedImageUrls = [];
 
-      const b64 = Buffer.from(thumbnailFile.buffer).toString('base64');
-      const dataURI = `data:${thumbnailFile.mimetype};base64,${b64}`;
+        for (const file of req.files) {
+          const b64 = Buffer.from(file.buffer).toString('base64');
+          const dataURI = `data:${file.mimetype};base64,${b64}`;
 
-      const uploadResult = await cloudinary.uploader.upload(dataURI, {
-        folder: 'kheti/products',
-        resource_type: 'auto',
-      });
+          const uploadResult = await cloudinary.uploader.upload(dataURI, {
+            folder: 'kheti/products',
+            resource_type: 'auto',
+          });
 
-      image_url = uploadResult.secure_url;
+          uploadedImageUrls.push(uploadResult.secure_url);
+        }
+
+        image_urls = uploadedImageUrls;
+        image_url = uploadedImageUrls[thumbnailIndex] || uploadedImageUrls[0] || null;
+      } catch (uploadError) {
+        console.error('Product image upload failed during update, keeping existing image:', uploadError);
+      }
     }
 
     const product = await prisma.product.update({
@@ -366,6 +393,7 @@ export const updateProduct = async (req, res) => {
         ...(name !== undefined ? { name } : {}),
         ...(description !== undefined ? { description } : {}),
         ...(image_url !== undefined ? { image_url } : {}),
+        ...(image_urls !== undefined ? { image_urls } : {}),
         ...(quantity !== undefined ? { quantity: Number(quantity) } : {}),
         ...(unit !== undefined ? { unit } : {}),
         ...(price !== undefined ? { price: Number(price) } : {}),
