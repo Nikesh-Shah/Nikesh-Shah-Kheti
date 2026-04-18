@@ -7,6 +7,7 @@ const WeatherSection = () => {
   const [locationParams, setLocationParams] = useState(null);
   const [locationError, setLocationError] = useState(null);
   const [isGettingLocation, setIsGettingLocation] = useState(true);
+  const [cityName, setCityName] = useState(null);
   const hasRequestedLocation = useRef(false);
 
   useEffect(() => {
@@ -86,6 +87,39 @@ const WeatherSection = () => {
     locationParams || {},
     { skip: !locationParams } 
   );
+
+  useEffect(() => {
+    if (!locationParams) return;
+    const { lat, lon } = locationParams;
+    const controller = new AbortController();
+
+    const fetchCityName = async () => {
+      try {
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`,
+          {
+            headers: {
+              "Accept": "application/json",
+            },
+            signal: controller.signal,
+          }
+        );
+        if (!response.ok) return;
+        const data = await response.json();
+        const address = data?.address || {};
+        const nextCity = address.city || address.town || address.village || address.county || address.state;
+        setCityName(nextCity || null);
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setCityName(null);
+        }
+      }
+    };
+
+    fetchCityName();
+
+    return () => controller.abort();
+  }, [locationParams]);
 
   if (isGettingLocation || isLoading) {
     return (
@@ -168,7 +202,7 @@ const WeatherSection = () => {
               <div className="flex-1">
                 <div className="flex items-center gap-2 text-muted-foreground mb-4">
                   <MapPin className="h-4 w-4 text-primary" />
-                  <span className="font-medium">{currentWeather?.location || 'Loading...'}</span>
+                  <span className="font-medium">{cityName || 'Location detected'}</span>
                 </div>
                 
                 <div className="flex items-start gap-4 mb-6">
