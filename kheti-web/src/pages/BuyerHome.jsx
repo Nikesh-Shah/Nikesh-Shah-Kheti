@@ -22,6 +22,7 @@ const BuyerHome = () => {
 
   const { data: products = [], isLoading: productsLoading } = useGetAllProductsQuery();
   const { data: categoriesData = [], isLoading: categoriesLoading } = useGetAllCategoriesQuery();
+  // eslint-disable-next-line no-unused-vars
   const { data: orders = [], isLoading: ordersLoading } = useGetOrdersByUserIdQuery(userId, { skip: !userId });
 
   const categories = useMemo(() => {
@@ -75,6 +76,7 @@ const BuyerHome = () => {
     return ids.map((id) => productById.get(id)).filter(Boolean).slice(0, 8);
   }, [products]);
 
+  // eslint-disable-next-line no-unused-vars
   const orderSummary = useMemo(() => {
     if (!Array.isArray(orders)) {
       return { total: 0, pending: 0, shipped: 0, delivered: 0 };
