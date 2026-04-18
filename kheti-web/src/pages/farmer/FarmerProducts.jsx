@@ -219,7 +219,8 @@ export default function FarmerProducts() {
       resetForm();
     } catch (error) {
       console.error('Failed to save product:', error);
-      alert(error?.data?.message || 'Failed to save product');
+      const backendMessage = error?.data?.details || error?.data?.error || error?.data?.message;
+      alert(backendMessage || 'Failed to save product');
     }
   };
 
@@ -243,8 +244,12 @@ export default function FarmerProducts() {
     });
     
     // Load existing images if available
-    if (product.image_url) {
-      setImagePreviews([product.image_url]);
+    const existingImageUrls = Array.isArray(product.image_urls) && product.image_urls.length > 0
+      ? product.image_urls
+      : (product.image_url ? [product.image_url] : []);
+
+    if (existingImageUrls.length > 0) {
+      setImagePreviews(existingImageUrls);
       setImageFiles([]);
       setThumbnailIndex(0);
     }
