@@ -31,6 +31,7 @@ import { Plus, Edit, Trash2, Eye, Package, Loader2, Upload } from "lucide-react"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useState, useMemo } from "react";
 import { useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import { 
   useGetAllProductsQuery, 
   useCreateProductMutation, 
@@ -42,6 +43,7 @@ import { useGetFarmerByUserIdQuery } from "@/store/api/userApi";
 
 export default function FarmerProducts() {
   const { user } = useSelector((state) => state.auth);
+  const navigate = useNavigate();
   const isVendor = user?.role === "VENDOR";
   const { data: farmerData, isLoading: farmerLoading } = useGetFarmerByUserIdQuery(user?.id);
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -271,6 +273,10 @@ export default function FarmerProducts() {
     } catch (error) {
       console.error('Failed to delete product:', error);
     }
+  };
+
+  const handleViewProduct = (productId) => {
+    navigate(`/product/${productId}`);
   };
 
   const getStatusColor = (status) => {
@@ -885,6 +891,13 @@ export default function FarmerProducts() {
                       <TableCell>{product.views || 0}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleViewProduct(product.product_id)}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
                           <Button 
                             variant="ghost" 
                             size="icon"
