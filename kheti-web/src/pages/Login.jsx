@@ -126,7 +126,7 @@ useEffect(() => {
                   <Label htmlFor="password">Password</Label>
                   <Link
                     to="/forgot-password"
-                    className="text-sm text-primary hover:underline"
+                    className="text-sm text-primary hover:underline cursor-pointer"
                   >
                     Forgot password?
                   </Link>
@@ -146,7 +146,7 @@ useEffect(() => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                     disabled={isLoading}
                   >
                     {showPassword ? (
@@ -157,7 +157,7 @@ useEffect(() => {
                   </button>
                 </div>
               </div>
-              <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
+              <Button type="submit" className="w-full cursor-pointer" size="lg" disabled={isLoading}>
                 {isLoading ? 'Signing In...' : 'Sign In'}
                 <ArrowRight className="h-4 w-4 ml-2" />
               </Button>
@@ -174,7 +174,7 @@ useEffect(() => {
               <Button
                 type="button"
                 variant="outline"
-                className="w-full hover:bg-primary group"
+                className="w-full hover:bg-primary group cursor-pointer"
                 size="lg"
                 onClick={() => {
                   window.location.href = `${import.meta.env.VITE_API_URL}/api/auth/google`;
@@ -206,7 +206,7 @@ useEffect(() => {
               Don&apos;t have an account?{" "}
               <Link
                 to="/register"
-                className="font-medium text-primary hover:underline"
+                className="font-medium text-primary hover:underline cursor-pointer"
               >
                 Create one
               </Link>
