@@ -53,6 +53,12 @@ export default function FarmerProducts() {
   const [imagePreviews, setImagePreviews] = useState([]);
   const [thumbnailIndex, setThumbnailIndex] = useState(0);
 
+  const revokeBlobPreview = (previewUrl) => {
+    if (typeof previewUrl === "string" && previewUrl.startsWith("blob:")) {
+      URL.revokeObjectURL(previewUrl);
+    }
+  };
+
   // Form state
   const [formData, setFormData] = useState({
     name: "",
@@ -108,25 +114,19 @@ export default function FarmerProducts() {
   }, [myProducts]);
 
   const handleImageChange = (e) => {
-    const files = Array.from(e.target.files);
-    if (files.length > 0) {
-      setImageFiles(prevFiles => [...prevFiles, ...files]);
-      
-      const newPreviews = [];
-      files.forEach(file => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          newPreviews.push(reader.result);
-          if (newPreviews.length === files.length) {
-            setImagePreviews(prevPreviews => [...prevPreviews, ...newPreviews]);
-          }
-        };
-        reader.readAsDataURL(file);
-      });
-    }
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    setImageFiles((prevFiles) => [...prevFiles, ...files]);
+    const newPreviews = files.map((file) => URL.createObjectURL(file));
+    setImagePreviews((prevPreviews) => [...prevPreviews, ...newPreviews]);
+
+    // Allows selecting the same file(s) again from the picker.
+    e.target.value = "";
   };
 
   const handleRemoveImage = (index) => {
+    revokeBlobPreview(imagePreviews[index]);
     setImageFiles(prevFiles => prevFiles.filter((_, i) => i !== index));
     setImagePreviews(prevPreviews => prevPreviews.filter((_, i) => i !== index));
     if (thumbnailIndex === index) {
@@ -141,6 +141,7 @@ export default function FarmerProducts() {
   };
 
   const resetForm = () => {
+    imagePreviews.forEach(revokeBlobPreview);
     setFormData({
       name: "",
       categoryId: "",
@@ -223,6 +224,7 @@ export default function FarmerProducts() {
   };
 
   const handleEdit = (product) => {
+    imagePreviews.forEach(revokeBlobPreview);
     setSelectedProduct(product);
     setFormData({
       name: product.name,
