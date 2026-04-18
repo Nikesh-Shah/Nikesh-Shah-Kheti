@@ -132,7 +132,7 @@ const BuyerFlashDealsSection = ({ products }) => {
               className="flex gap-4 pb-4 transition-transform duration-700 ease-in-out"
               style={{ transform: `translateX(-${activeIndex * slideStep}px)` }}
             >
-              {deals.map((product, index) => (
+              {deals.map((product) => (
                 <Link
                   key={product.product_id}
                   to={`/product/${product.product_id}`}
