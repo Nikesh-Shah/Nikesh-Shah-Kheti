@@ -94,7 +94,6 @@ const FarmerSidebar = () => {
     pollingInterval: 60000,
   });
   
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const pendingOrderCount = useMemo(() => {
     if (!ordersData || !sellerId) return 0;
     return ordersData.filter(
