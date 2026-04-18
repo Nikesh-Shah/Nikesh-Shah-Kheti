@@ -11,6 +11,31 @@ import {
   MSG_FAILED_TO_DELETE_PRODUCT,
 } from '../constants/message.constants.js';
 
+const cloudinaryTimeoutMs = Number(process.env.CLOUDINARY_TIMEOUT_MS) || 120000;
+const uploadToCloudinaryWithRetry = async (dataURI, options, maxRetries = 2) => {
+  let attempt = 0;
+  while (true) {
+    try {
+      return await cloudinary.uploader.upload(dataURI, {
+        ...options,
+        timeout: cloudinaryTimeoutMs,
+      });
+    } catch (error) {
+      const isTimeout = error?.name === 'TimeoutError'
+        || error?.http_code === 499
+        || String(error?.message || '').toLowerCase().includes('timeout');
+
+      if (!isTimeout || attempt >= maxRetries) {
+        throw error;
+      }
+
+      const backoffMs = 500 * Math.pow(2, attempt);
+      await new Promise((resolve) => setTimeout(resolve, backoffMs));
+      attempt += 1;
+    }
+  }
+};
+
 const mapVendorAsFarmer = (vendor) => {
   if (!vendor) return null;
   return {
@@ -77,6 +102,26 @@ const canUseCategoryForRole = (categoryAudience, role) => {
   return true;
 };
 
+const readProductImageUrls = async (productId) => {
+  const rows = await prisma.$queryRaw`
+    SELECT "image_urls"
+    FROM "Product"
+    WHERE "product_id" = ${Number(productId)}
+    LIMIT 1
+  `;
+
+  const imageUrls = rows?.[0]?.image_urls;
+  return Array.isArray(imageUrls) ? imageUrls.filter(Boolean) : [];
+};
+
+const writeProductImageUrls = async (productId, imageUrls) => {
+  await prisma.$executeRaw`
+    UPDATE "Product"
+    SET "image_urls" = ${imageUrls}
+    WHERE "product_id" = ${Number(productId)}
+  `;
+};
+
 export const createProduct = async (req, res) => {
   try {
     const {
@@ -89,7 +134,7 @@ export const createProduct = async (req, res) => {
       unit,
       price,
       harvest_date,
-      status = 'AVAILABLE',
+      status,
       product_type,
       brand,
       model,
@@ -166,6 +211,12 @@ export const createProduct = async (req, res) => {
       return res.status(400).json({ error: 'Invalid product_type value' });
     }
 
+    const normalizedStatus = status ? String(status).toUpperCase() : 'AVAILABLE';
+    const validProductStatuses = ['ACTIVE', 'AVAILABLE', 'PENDING', 'SOLD_OUT', 'HARVESTING'];
+    if (!validProductStatuses.includes(normalizedStatus)) {
+      return res.status(400).json({ error: 'Invalid status value' });
+    }
+
     let image_url = null;
     let image_urls = [];
 
@@ -176,7 +227,7 @@ export const createProduct = async (req, res) => {
           const b64 = Buffer.from(file.buffer).toString('base64');
           const dataURI = `data:${file.mimetype};base64,${b64}`;
 
-          const uploadResult = await cloudinary.uploader.upload(dataURI, {
+          const uploadResult = await uploadToCloudinaryWithRetry(dataURI, {
             folder: 'kheti/products',
             resource_type: 'auto',
           });
@@ -197,7 +248,6 @@ export const createProduct = async (req, res) => {
         name,
         description,
         image_url,
-        image_urls,
         quantity: Number(quantity),
         unit,
         price: Number(price),
@@ -208,7 +258,7 @@ export const createProduct = async (req, res) => {
         application: application || null,
         expiry_date: expiry_date ? new Date(expiry_date) : null,
         harvest_date: harvest_date ? new Date(harvest_date) : new Date(),
-        status: status || 'AVAILABLE',
+        status: normalizedStatus,
       },
       include: {
         farmer: true,
@@ -217,9 +267,21 @@ export const createProduct = async (req, res) => {
       },
     });
 
+    if (image_urls.length > 0) {
+      try {
+        await writeProductImageUrls(product.product_id, image_urls);
+      } catch (imageUrlsWriteError) {
+        console.error('Failed to persist image_urls, product kept with image_url fallback:', imageUrlsWriteError);
+      }
+    }
+
+    const persistedImageUrls = image_urls.length > 0
+      ? image_urls
+      : await readProductImageUrls(product.product_id);
+
     await logCRUD(req.userId, LogActions.PRODUCT_CREATE, 'Product', product.product_id, `Created product: ${name}`);
 
-    res.status(201).json(mapProductForResponse(product));
+    res.status(201).json(mapProductForResponse({ ...product, image_urls: persistedImageUrls }));
   } catch (err) {
     console.error('Create product error:', err);
     res.status(500).json({ error: MSG_FAILED_TO_CREATE_PRODUCT, details: err.message });
@@ -241,18 +303,19 @@ export const getAllProducts = async (req, res) => {
       },
     });
 
-    const productsWithRating = products.map((product) => {
+    const productsWithRating = await Promise.all(products.map(async (product) => {
       const { reviews, ...productData } = product;
       const averageRating = reviews.length > 0
         ? reviews.reduce((acc, review) => acc + review.rating, 0) / reviews.length
         : 0;
+      const persistedImageUrls = await readProductImageUrls(product.product_id);
 
       return {
-        ...mapProductForResponse(productData),
+        ...mapProductForResponse({ ...productData, image_urls: persistedImageUrls }),
         rating: Number(averageRating.toFixed(1)),
         reviewCount: reviews.length,
       };
-    });
+    }));
 
     res.status(200).json(productsWithRating);
   } catch (err) {
@@ -283,9 +346,10 @@ export const getProductById = async (req, res) => {
     const averageRating = reviews.length > 0
       ? reviews.reduce((acc, review) => acc + review.rating, 0) / reviews.length
       : 0;
+    const persistedImageUrls = await readProductImageUrls(product.product_id);
 
     const productWithRating = {
-      ...mapProductForResponse(productData),
+      ...mapProductForResponse({ ...productData, image_urls: persistedImageUrls }),
       rating: Number(averageRating.toFixed(1)),
       reviewCount: reviews.length,
     };
@@ -371,7 +435,7 @@ export const updateProduct = async (req, res) => {
           const b64 = Buffer.from(file.buffer).toString('base64');
           const dataURI = `data:${file.mimetype};base64,${b64}`;
 
-          const uploadResult = await cloudinary.uploader.upload(dataURI, {
+          const uploadResult = await uploadToCloudinaryWithRetry(dataURI, {
             folder: 'kheti/products',
             resource_type: 'auto',
           });
@@ -393,7 +457,6 @@ export const updateProduct = async (req, res) => {
         ...(name !== undefined ? { name } : {}),
         ...(description !== undefined ? { description } : {}),
         ...(image_url !== undefined ? { image_url } : {}),
-        ...(image_urls !== undefined ? { image_urls } : {}),
         ...(quantity !== undefined ? { quantity: Number(quantity) } : {}),
         ...(unit !== undefined ? { unit } : {}),
         ...(price !== undefined ? { price: Number(price) } : {}),
@@ -413,9 +476,21 @@ export const updateProduct = async (req, res) => {
       },
     });
 
+    if (image_urls !== undefined) {
+      try {
+        await writeProductImageUrls(product.product_id, image_urls);
+      } catch (imageUrlsWriteError) {
+        console.error('Failed to update image_urls, product kept with image_url fallback:', imageUrlsWriteError);
+      }
+    }
+
+    const persistedImageUrls = image_urls !== undefined
+      ? image_urls
+      : await readProductImageUrls(product.product_id);
+
     await logCRUD(req.userId, LogActions.PRODUCT_UPDATE, 'Product', Number(id), `Updated product: ${product.name}`);
 
-    res.status(200).json(mapProductForResponse(product));
+    res.status(200).json(mapProductForResponse({ ...product, image_urls: persistedImageUrls }));
   } catch (err) {
     res.status(500).json({ error: MSG_FAILED_TO_UPDATE_PRODUCT, details: err.message });
   }
