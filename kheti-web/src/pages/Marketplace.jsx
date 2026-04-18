@@ -3,10 +3,11 @@ import { useGetAllProductsQuery } from "@/store/api/productApi";
 import { useGetAllCategoriesQuery } from "@/store/api/categoryApi";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import MarketplaceHero from "@/components/marketplace/MarketplaceHero";
 import CategoryFilter from "@/components/marketplace/CategoryFilter";
 import ProductCard from "@/components/marketplace/ProductCard";
 import { Package, ArrowUpDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -16,9 +17,17 @@ import {
 } from "@/components/ui/select";
 
 const Marketplace = () => {
+  // eslint-disable-next-line no-unused-vars
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [sortBy, setSortBy] = useState("recommended");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [availability, setAvailability] = useState("all");
+  const [sellerType, setSellerType] = useState("all");
+  const [ratingFilter, setRatingFilter] = useState("all");
+  const [productTypeFilter, setProductTypeFilter] = useState("all");
+  const [unitFilter, setUnitFilter] = useState("all");
 
   // Fetch products and categories from API
   const { data: products = [], isLoading: productsLoading, isError: productsError } = useGetAllProductsQuery();
@@ -64,14 +73,45 @@ const Marketplace = () => {
     return [allCategory, ...formattedCategories];
   }, [categoriesData]);
 
+  const uniqueProductTypes = useMemo(() => {
+    if (!Array.isArray(products)) return [];
+    return Array.from(new Set(products.map((product) => product.product_type).filter(Boolean)));
+  }, [products]);
+
+  const uniqueUnits = useMemo(() => {
+    if (!Array.isArray(products)) return [];
+    return Array.from(new Set(products.map((product) => product.unit).filter(Boolean)));
+  }, [products]);
+
 
   // Filter and sort products from API
   const filteredProducts = Array.isArray(products)
-    ? products.filter(
-        (product) =>
-          (selectedCategory === "all" || product.category_id === selectedCategory) &&
-          product.name?.toLowerCase().includes(searchQuery.toLowerCase())
-      )
+    ? products.filter((product) => {
+        const minPriceValue = minPrice ? Number(minPrice) : null;
+        const maxPriceValue = maxPrice ? Number(maxPrice) : null;
+        const matchesCategory = selectedCategory === "all" || product.category_id === selectedCategory;
+        const matchesSearch = product.name?.toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesMinPrice = minPriceValue === null || product.price >= minPriceValue;
+        const matchesMaxPrice = maxPriceValue === null || product.price <= maxPriceValue;
+        const matchesAvailability = availability === "all" || product.status === availability;
+        const currentSellerType = product.vendor_id ? "VENDOR" : "FARMER";
+        const matchesSellerType = sellerType === "all" || currentSellerType === sellerType;
+        const matchesRating = ratingFilter === "all" || (product.rating || 0) >= Number(ratingFilter);
+        const matchesProductType = productTypeFilter === "all" || product.product_type === productTypeFilter;
+        const matchesUnit = unitFilter === "all" || product.unit === unitFilter;
+
+        return (
+          matchesCategory
+          && matchesSearch
+          && matchesMinPrice
+          && matchesMaxPrice
+          && matchesAvailability
+          && matchesSellerType
+          && matchesRating
+          && matchesProductType
+          && matchesUnit
+        );
+      })
     : [];
 
   const sortedProducts = [...filteredProducts].sort((a, b) => {
@@ -94,11 +134,6 @@ const Marketplace = () => {
     <div className="min-h-screen bg-background flex flex-col">
       <Header />
 
-      <MarketplaceHero 
-        searchQuery={searchQuery} 
-        onSearchChange={setSearchQuery} 
-      />
-
       <CategoryFilter
         categories={categories}
         selectedCategory={selectedCategory}
@@ -108,6 +143,107 @@ const Marketplace = () => {
       {/* Products Section */}
       <section className="flex-1 py-10">
         <div className="container mx-auto px-4">
+          {/* Filters */}
+          <div className="flex flex-col gap-4 mb-6">
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  placeholder="Min price"
+                  value={minPrice}
+                  onChange={(e) => setMinPrice(e.target.value)}
+                  className="w-28"
+                />
+                <Input
+                  type="number"
+                  placeholder="Max price"
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(e.target.value)}
+                  className="w-28"
+                />
+              </div>
+
+              <Select value={availability} onValueChange={setAvailability}>
+                <SelectTrigger className="w-40 bg-card">
+                  <SelectValue placeholder="Availability" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All status</SelectItem>
+                  <SelectItem value="AVAILABLE">Available</SelectItem>
+                  <SelectItem value="SOLD_OUT">Sold out</SelectItem>
+                  <SelectItem value="PENDING">Pending</SelectItem>
+                  <SelectItem value="HARVESTING">Harvesting</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={sellerType} onValueChange={setSellerType}>
+                <SelectTrigger className="w-40 bg-card">
+                  <SelectValue placeholder="Seller type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All sellers</SelectItem>
+                  <SelectItem value="FARMER">Farmer</SelectItem>
+                  <SelectItem value="VENDOR">Vendor</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={ratingFilter} onValueChange={setRatingFilter}>
+                <SelectTrigger className="w-32 bg-card">
+                  <SelectValue placeholder="Rating" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All ratings</SelectItem>
+                  <SelectItem value="4">4+ stars</SelectItem>
+                  <SelectItem value="3">3+ stars</SelectItem>
+                  <SelectItem value="2">2+ stars</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={productTypeFilter} onValueChange={setProductTypeFilter}>
+                <SelectTrigger className="w-44 bg-card">
+                  <SelectValue placeholder="Product type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All types</SelectItem>
+                  {uniqueProductTypes.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {type}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={unitFilter} onValueChange={setUnitFilter}>
+                <SelectTrigger className="w-32 bg-card">
+                  <SelectValue placeholder="Unit" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All units</SelectItem>
+                  {uniqueUnits.map((unit) => (
+                    <SelectItem key={unit} value={unit}>
+                      {unit}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setMinPrice("");
+                  setMaxPrice("");
+                  setAvailability("all");
+                  setSellerType("all");
+                  setRatingFilter("all");
+                  setProductTypeFilter("all");
+                  setUnitFilter("all");
+                }}
+              >
+                Clear filters
+              </Button>
+            </div>
+          </div>
+
           {/* Header */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
             <div>
