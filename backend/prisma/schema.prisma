@@ -16,7 +16,9 @@ enum UserRole {
 }
 
 enum ProductStatus {
+  ACTIVE
   AVAILABLE
+  PENDING
   SOLD_OUT
   HARVESTING
 }
