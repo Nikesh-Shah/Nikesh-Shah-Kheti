@@ -31,15 +31,15 @@ const Hero = () => {
             connect directly with buyers.
           </p>
 
-  <div className="flex flex-col sm:flex-row gap-4 animate-fade-in delay-200">
+          <div className="flex flex-col sm:flex-row gap-4 animate-fade-in delay-200">
             <Link to="/register">
-              <Button variant="hero" size="xl" className="w-full sm:w-auto">
+              <Button variant="hero" size="xl" className="w-full sm:w-auto cursor-pointer">
                 Start Free Today
                 <ArrowRight className="h-5 w-5" />
               </Button>
             </Link>
             <Link to="/marketplace">
-              <Button variant="outline" size="xl" className="w-full sm:w-auto border-2 border-white/80 text-white bg-transparent hover:bg-white/10 hover:border-white rounded-full font-semibold">
+              <Button variant="outline" size="xl" className="w-full sm:w-auto border-2 border-white/80 text-white bg-transparent hover:bg-white/10 hover:border-white rounded-full font-semibold cursor-pointer">
                 Explore Marketplace
               </Button>
             </Link>
