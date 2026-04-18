@@ -18,6 +18,7 @@ import FarmerChats from '../pages/farmer/FarmerChats';
 import FarmerFarms from '../pages/farmer/FarmerFarms';
 import FarmerDevices from '../pages/farmer/FarmerDevices';
 import FarmerEarnings from '../pages/farmer/FarmerEarnings';
+import FarmerWeatherAnalytics from '../pages/farmer/FarmerWeatherAnalytics';
 
 import VendorDashboard from '../pages/vendor/VendorDashboard';
 import VendorProfile from '../pages/vendor/VendorProfile';
@@ -77,6 +78,7 @@ function AppRoutes() {
       <Route path="/farmer/chat" element={<ProtectedRoute allowedRoles={['FARMER']}><FarmerChats /></ProtectedRoute>} />
       <Route path="/farmer/farms" element={<ProtectedRoute allowedRoles={['FARMER']}><FarmerFarms /></ProtectedRoute>} />
       <Route path="/farmer/devices" element={<ProtectedRoute allowedRoles={['FARMER']}><FarmerDevices /></ProtectedRoute>} />
+      <Route path="/farmer/weather-analytics" element={<ProtectedRoute allowedRoles={['FARMER']}><FarmerWeatherAnalytics /></ProtectedRoute>} />
 
       <Route path="/vendor/dashboard" element={<ProtectedRoute allowedRoles={['VENDOR']}><VendorDashboard /></ProtectedRoute>} />
       <Route path="/vendor/profile" element={<ProtectedRoute allowedRoles={['VENDOR']}><VendorProfile /></ProtectedRoute>} />
