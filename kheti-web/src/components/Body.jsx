@@ -177,7 +177,7 @@ const Body = () => {
                   value={`item-${index}`}
                   className="bg-card border border-border rounded-xl px-6 data-[state=open]:border-primary/50 transition-colors"
                 >
-                  <AccordionTrigger className="text-left text-foreground hover:text-primary hover:no-underline py-5">
+                  <AccordionTrigger className="text-left text-foreground hover:text-primary hover:no-underline py-5 cursor-pointer">
                     {faq.question}
                   </AccordionTrigger>
                   <AccordionContent className="text-muted-foreground pb-5">
@@ -199,8 +199,8 @@ const Body = () => {
             Join thousands of farmers already using Kheti to grow smarter and sell better.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link to="/register">
-              <Button size="xl" className="bg-primary-foreground text-primary hover:bg-primary-foreground/90">
+            <Link to="/register" className="cursor-pointer">
+              <Button size="xl" className="bg-primary-foreground text-primary hover:bg-primary-foreground/90 cursor-pointer">
                 Create Free Account
                 <ArrowRight className="h-5 w-5" />
               </Button>
