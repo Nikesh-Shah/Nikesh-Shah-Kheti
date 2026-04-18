@@ -18,7 +18,8 @@ import {
   IndianRupee,
   Cpu,
   User,
-  Store
+  Store,
+  CloudSun
 } from "lucide-react";
 import { useGetUnreadMessageCountQuery } from "@/store/api/chatApi";
 import { useGetAllOrdersQuery } from "@/store/api/orderApi";
@@ -56,6 +57,7 @@ const getSellerLinks = (isVendor) => {
     { href: "/farmer/farms", label: "My Farms", icon: MapPin },
     { href: "/farmer/devices", label: "My Devices", icon: Cpu },
     { href: "/farmer/sensors", label: "Sensor Data", icon: Activity },
+    { href: "/farmer/weather-analytics", label: "Weather & Analytics", icon: CloudSun },
     { href: "/farmer/recommendations", label: "AI Recommendations", icon: Lightbulb },
     { href: "/farmer/products", label: "My Products", icon: Package },
     { href: "/farmer/orders", label: "Orders", icon: ShoppingCart },
