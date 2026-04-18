@@ -20,6 +20,7 @@ cloudinary.config({
   cloud_name: cloudName,
   api_key: apiKey,
   api_secret: apiSecret,
+  timeout: Number(process.env.CLOUDINARY_TIMEOUT_MS) || 120000,
 });
 
 export default cloudinary;
