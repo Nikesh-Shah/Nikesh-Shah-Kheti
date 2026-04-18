@@ -13,7 +13,8 @@ import {
   Users,
   FolderTree,
   IndianRupee,
-  Activity
+  Activity,
+  Image
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
@@ -35,6 +36,7 @@ import {
 
 const adminLinks = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/banners", label: "Banners", icon: Image },
   { href: "/admin/categories", label: "Categories", icon: FolderTree },
   { href: "/admin/users", label: "User Management", icon: Users },
   { href: "/admin/devices", label: "Devices", icon: MapPin },
