@@ -10,7 +10,7 @@ import { logAuth, LogActions, getRequestMetadata } from '../services/loggingServ
 import { notifyAdminsVendorRegistered } from '../services/notificationService.js';
 import cloudinary from '../config/cloudinary.js';
 import dotenv from 'dotenv';
-import { Prisma } from '../generated/prisma/index.js';
+import { Prisma, UserRole } from '../generated/prisma/index.js';
 dotenv.config();
 import {
   MSG_USER_CREATED,
@@ -36,7 +36,7 @@ import {
 
 const SELLER_ROLES = ['FARMER', 'VENDOR'];
 
-const getSupportedUserRoles = () => Object.values(Prisma?.UserRole || {});
+const getSupportedUserRoles = () => Object.values(Prisma?.UserRole || UserRole || {});
 
 const isRoleSupportedByClient = (role) => getSupportedUserRoles().includes(role);
 
