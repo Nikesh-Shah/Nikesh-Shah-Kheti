@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, X, MessageCircle } from "lucide-react";
+import { Menu, X, MessageCircle, Search } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { selectCurrentUser, selectIsAuthenticated, logout } from "@/store/slices/authSlice";
@@ -11,10 +11,12 @@ import NotificationPopover from "./NotificationPopover";
 import { useGetUnreadMessageCountQuery } from "@/store/api/chatApi";
 import { getSocket } from "@/config/socket";
 import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
 
 const Header = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -49,6 +51,12 @@ const Header = () => {
     };
   }, [user?.id, refetchUnread]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const query = params.get("q") || "";
+    setSearchQuery(query);
+  }, [location.search]);
+
   const navLinks = [
     { href: "/", label: "Home" },
     { href: "/marketplace", label: "Marketplace" },
@@ -77,6 +85,17 @@ const Header = () => {
     }
   };
 
+  const handleSearchSubmit = (event) => {
+    event.preventDefault();
+    const trimmedQuery = searchQuery.trim();
+    if (trimmedQuery) {
+      navigate(`/marketplace?q=${encodeURIComponent(trimmedQuery)}`);
+    } else {
+      navigate("/marketplace");
+    }
+    setMobileMenuOpen(false);
+  };
+
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
@@ -101,6 +120,22 @@ const Header = () => {
             </Link>
           ))}
         </nav>
+
+        <form onSubmit={handleSearchSubmit} className="hidden md:flex items-center gap-2 w-[320px]">
+          <div className="relative w-full">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="Search products..."
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <Button type="submit" variant="secondary" className="px-3">
+            Search
+          </Button>
+        </form>
 
         {!isAuthenticated && (
           <div className="hidden md:flex items-center gap-3">
@@ -166,6 +201,21 @@ const Header = () => {
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-border bg-background animate-fade-in">
           <nav className="container mx-auto px-4 py-4 flex flex-col gap-2">
+            <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 pb-3 border-b border-border">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  placeholder="Search products..."
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  className="pl-9"
+                />
+              </div>
+              <Button type="submit" variant="secondary">
+                Go
+              </Button>
+            </form>
             {navLinks.map((link) => (
               <Link
                 key={link.href}
