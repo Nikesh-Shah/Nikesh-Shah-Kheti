@@ -236,7 +236,6 @@ export const createSensorReading = async (req, res) => {
         });
       });
 
-      console.log(`🚨 Sent ${alerts.length} alert(s) to farmer ${farmerId}`);
     }
 
     res.status(201).json(sensorReading);
