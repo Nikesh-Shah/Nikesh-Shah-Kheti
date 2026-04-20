@@ -27,6 +27,7 @@ const Register = () => {
   const [step, setStep] = useState(1);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isOAuthLoading, setIsOAuthLoading] = useState(false);
   
   // Step 1 data
   const [email, setEmail] = useState("");
@@ -767,11 +768,12 @@ const Register = () => {
               className="w-full hover:bg-primary group cursor-pointer"
               size="lg"
               onClick={() => {
+                setIsOAuthLoading(true);
                 window.location.href = `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'}/auth/google?role=${role}`;
               }}
-              disabled={isLoading}
+              disabled={isLoading || isOAuthLoading}
             >
-              {isLoading ? (
+              {isOAuthLoading ? (
                 <Loader2 className="h-5 w-5 mr-2 animate-spin" />
               ) : (
                 <svg className="h-5 w-5 mr-2" viewBox="0 0 24 24">
