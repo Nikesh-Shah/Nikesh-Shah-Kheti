@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import locationData from "@/Data/nepal_location.json";
 import { 
@@ -33,13 +34,14 @@ const FarmerProfile = () => {
   const { user } = useSelector((state) => state.auth);
   const isVendor = user?.role === "VENDOR";
   const isVendorVerified = Boolean(user?.vendor?.is_verified ?? user?.farmer?.is_verified);
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const [panImageFile, setPanImageFile] = useState(null);
   const [licenseImageFile, setLicenseImageFile] = useState(null);
   const [panImagePreview, setPanImagePreview] = useState(null);
   const [licenseImagePreview, setLicenseImagePreview] = useState(null);
+  const [editError, setEditError] = useState("");
   const [editData, setEditData] = useState({
     firstName: "",
     lastName: "",
@@ -113,6 +115,9 @@ const FarmerProfile = () => {
 
   const handleInputChange = (field, value) => {
     setEditData(prev => ({ ...prev, [field]: value }));
+    if (editError) {
+      setEditError("");
+    }
   };
   
   const handleProvinceChange = (provinceName) => {
@@ -173,6 +178,15 @@ const FarmerProfile = () => {
       toast.error("Error", {
         description: "Profile not found.",
       });
+      return;
+    }
+
+    if (!editData.firstName || !editData.lastName || !editData.phone) {
+      setEditError("First name, last name, and phone are required.");
+      return;
+    }
+    if (!editData.province || !editData.district) {
+      setEditError("Province and district are required.");
       return;
     }
 
@@ -238,7 +252,7 @@ const FarmerProfile = () => {
         token: localStorage.getItem("token"),
       }));
 
-      setIsEditing(false);
+      setIsEditOpen(false);
       setImageFile(null);
       setImagePreview(null);
       setPanImageFile(null);
@@ -284,7 +298,17 @@ const FarmerProfile = () => {
     setLicenseImageFile(null);
     setPanImagePreview(null);
     setLicenseImagePreview(null);
-    setIsEditing(false);
+    setEditError("");
+    setIsEditOpen(false);
+  };
+
+  const handleDialogChange = (open) => {
+    if (open) {
+      setIsEditOpen(true);
+      setEditError("");
+      return;
+    }
+    handleCancel();
   };
 
   if (isLoading) {
@@ -319,41 +343,10 @@ const FarmerProfile = () => {
               <h1 className="text-2xl font-bold text-foreground">{isVendor ? "Vendor Profile" : "My Profile"}</h1>
               <p className="text-muted-foreground">Manage your personal information</p>
             </div>
-            {!isEditing ? (
-              <Button onClick={() => setIsEditing(true)} className="gap-2">
+            <Button onClick={() => setIsEditOpen(true)} className="gap-2">
               <Edit2 className="h-4 w-4" />
               Edit Profile
             </Button>
-          ) : (
-            <div className="flex gap-2">
-              <Button 
-                variant="outline" 
-                onClick={handleCancel} 
-                className="gap-2"
-                disabled={isUpdating}
-              >
-                <X className="h-4 w-4" />
-                Cancel
-              </Button>
-              <Button 
-                onClick={handleSave} 
-                className="gap-2"
-                disabled={isUpdating}
-              >
-                {isUpdating ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <Save className="h-4 w-4" />
-                    Save Changes
-                  </>
-                )}
-              </Button>
-            </div>
-          )}
         </div>
 
         <div className="grid gap-6 lg:grid-cols-3">
@@ -368,24 +361,6 @@ const FarmerProfile = () => {
                       {profileData.firstName?.charAt(0) || 'F'}{profileData.lastName?.charAt(0) || 'N'}
                     </AvatarFallback>
                   </Avatar>
-                  {isEditing && (
-                    <>
-                      <input
-                        type="file"
-                        id="profile-image-input"
-                        accept="image/*"
-                        onChange={handleImageChange}
-                        className="hidden"
-                      />
-                      <button 
-                        type="button"
-                        onClick={() => document.getElementById('profile-image-input')?.click()}
-                        className="absolute bottom-0 right-0 h-8 w-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md hover:bg-primary/90 transition-colors"
-                      >
-                        <Camera className="h-4 w-4" />
-                      </button>
-                    </>
-                  )}
                 </div>
                 <h2 className="mt-4 text-xl font-semibold text-foreground">
                   {profileData.firstName} {profileData.lastName}
@@ -435,9 +410,8 @@ const FarmerProfile = () => {
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="firstName"
-                      value={isEditing ? editData.firstName : profileData.firstName}
-                      onChange={(e) => handleInputChange("firstName", e.target.value)}
-                      disabled={!isEditing || isUpdating}
+                      value={profileData.firstName}
+                      disabled
                       className="pl-10"
                     />
                   </div>
@@ -448,9 +422,8 @@ const FarmerProfile = () => {
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="lastName"
-                      value={isEditing ? editData.lastName : profileData.lastName}
-                      onChange={(e) => handleInputChange("lastName", e.target.value)}
-                      disabled={!isEditing || isUpdating}
+                      value={profileData.lastName}
+                      disabled
                       className="pl-10"
                     />
                   </div>
@@ -480,9 +453,8 @@ const FarmerProfile = () => {
                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="phone"
-                      value={isEditing ? editData.phone : profileData.phone}
-                      onChange={(e) => handleInputChange("phone", e.target.value)}
-                      disabled={!isEditing || isUpdating}
+                      value={profileData.phone}
+                      disabled
                       className="pl-10"
                       placeholder="Enter phone number"
                     />
@@ -498,85 +470,28 @@ const FarmerProfile = () => {
                 <div className="grid gap-4 sm:grid-cols-3">
                   <div className="space-y-2">
                     <Label htmlFor="province">Province</Label>
-                    {isEditing ? (
-                      <Select
-                        value={editData.province}
-                        onValueChange={handleProvinceChange}
-                        disabled={isUpdating}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select Province" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {locationData.provinceList.map((province) => (
-                            <SelectItem key={province.id} value={province.name}>
-                              {province.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <div className="relative">
-                        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          value={profileData.province}
-                          disabled
-                          className="pl-10"
-                        />
-                      </div>
-                    )}
+                    <div className="relative">
+                      <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        value={profileData.province}
+                        disabled
+                        className="pl-10"
+                      />
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="district">District</Label>
-                    {isEditing ? (
-                      <Select
-                        value={editData.district}
-                        onValueChange={handleDistrictChange}
-                        disabled={!editData.province || isUpdating}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select District" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {filteredDistricts.map((district) => (
-                            <SelectItem key={district.id} value={district.name}>
-                              {district.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <Input
-                        value={profileData.district}
-                        disabled
-                      />
-                    )}
+                    <Input
+                      value={profileData.district}
+                      disabled
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="municipality">Municipality</Label>
-                    {isEditing ? (
-                      <Select
-                        value={editData.municipality}
-                        onValueChange={handleMunicipalityChange}
-                        disabled={!editData.district || isUpdating}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select Municipality" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {filteredMunicipalities.map((municipality) => (
-                            <SelectItem key={municipality.id} value={municipality.name}>
-                              {municipality.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <Input
-                        value={profileData.municipality}
-                        disabled
-                      />
-                    )}
+                    <Input
+                      value={profileData.municipality}
+                      disabled
+                    />
                   </div>
                 </div>
               </div>
@@ -586,32 +501,10 @@ const FarmerProfile = () => {
                   <Separator />
                   <div className="space-y-4">
                     <h3 className="text-sm font-medium text-foreground">Verification Documents</h3>
-                    {!isVendorVerified && (
-                      <p className="text-xs text-muted-foreground">
-                        Upload PAN and license images to complete your vendor verification profile.
-                      </p>
-                    )}
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="space-y-2">
                         <Label htmlFor="panImage">PAN Image</Label>
-                        {isEditing ? (
-                          <Input
-                            id="panImage"
-                            type="file"
-                            accept="image/*"
-                            onChange={handleDocumentChange(setPanImageFile, setPanImagePreview)}
-                            disabled={isUpdating}
-                          />
-                        ) : (
-                          <Input value={profileData.panImage ? "Uploaded" : "Not uploaded"} disabled />
-                        )}
-                        {(panImagePreview || profileData.panImage) && (
-                          <img
-                            src={panImagePreview || profileData.panImage}
-                            alt="PAN document"
-                            className="h-24 w-24 rounded-md border object-cover"
-                          />
-                        )}
+                        <Input value={profileData.panImage ? "Uploaded" : "Not uploaded"} disabled />
                         {profileData.panImage && (
                           <a
                             href={profileData.panImage}
@@ -626,24 +519,7 @@ const FarmerProfile = () => {
 
                       <div className="space-y-2">
                         <Label htmlFor="licenseImage">License Image</Label>
-                        {isEditing ? (
-                          <Input
-                            id="licenseImage"
-                            type="file"
-                            accept="image/*"
-                            onChange={handleDocumentChange(setLicenseImageFile, setLicenseImagePreview)}
-                            disabled={isUpdating}
-                          />
-                        ) : (
-                          <Input value={profileData.licenseImage ? "Uploaded" : "Not uploaded"} disabled />
-                        )}
-                        {(licenseImagePreview || profileData.licenseImage) && (
-                          <img
-                            src={licenseImagePreview || profileData.licenseImage}
-                            alt="License document"
-                            className="h-24 w-24 rounded-md border object-cover"
-                          />
-                        )}
+                        <Input value={profileData.licenseImage ? "Uploaded" : "Not uploaded"} disabled />
                         {profileData.licenseImage && (
                           <a
                             href={profileData.licenseImage}
@@ -665,6 +541,203 @@ const FarmerProfile = () => {
           </Card>
         </div>
       </div>
+      <Dialog open={isEditOpen} onOpenChange={handleDialogChange}>
+        <DialogContent className="max-w-5xl w-full">
+          <DialogHeader>
+            <DialogTitle>{isVendor ? "Edit Vendor Profile" : "Edit Profile"}</DialogTitle>
+            <DialogDescription>
+              Update your personal details and save changes when you are done.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-6">
+            {editError && (
+              <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {editError}
+              </div>
+            )}
+            <div className="space-y-4">
+              <Label>Profile Image</Label>
+              <div className="flex items-center gap-4">
+                <Avatar className="h-16 w-16">
+                  <AvatarImage src={imagePreview || profileData.profileImage} />
+                  <AvatarFallback className="bg-primary/10 text-primary">
+                    {profileData.firstName?.charAt(0) || 'F'}{profileData.lastName?.charAt(0) || 'N'}
+                  </AvatarFallback>
+                </Avatar>
+                <Input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  disabled={isUpdating}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="editFirstName">First Name</Label>
+                <Input
+                  id="editFirstName"
+                  value={editData.firstName}
+                  onChange={(e) => handleInputChange("firstName", e.target.value)}
+                  disabled={isUpdating}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="editLastName">Last Name</Label>
+                <Input
+                  id="editLastName"
+                  value={editData.lastName}
+                  onChange={(e) => handleInputChange("lastName", e.target.value)}
+                  disabled={isUpdating}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="editPhone">Phone Number</Label>
+              <Input
+                id="editPhone"
+                value={editData.phone}
+                onChange={(e) => handleInputChange("phone", e.target.value)}
+                disabled={isUpdating}
+                placeholder="Enter phone number"
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-2">
+                <Label htmlFor="editProvince">Province</Label>
+                <Select
+                  value={editData.province}
+                  onValueChange={handleProvinceChange}
+                  disabled={isUpdating}
+                >
+                  <SelectTrigger className="min-w-0">
+                    <SelectValue placeholder="Select Province" className="truncate" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {locationData.provinceList.map((province) => (
+                      <SelectItem key={province.id} value={province.name}>
+                        {province.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="editDistrict">District</Label>
+                <Select
+                  value={editData.district}
+                  onValueChange={handleDistrictChange}
+                  disabled={!editData.province || isUpdating}
+                >
+                  <SelectTrigger className="min-w-0">
+                    <SelectValue placeholder="Select District" className="truncate" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredDistricts.map((district) => (
+                      <SelectItem key={district.id} value={district.name}>
+                        {district.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="editMunicipality">Municipality</Label>
+                <Select
+                  value={editData.municipality}
+                  onValueChange={handleMunicipalityChange}
+                  disabled={!editData.district || isUpdating}
+                >
+                  <SelectTrigger className="min-w-0">
+                    <SelectValue placeholder="Select Municipality" className="truncate" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredMunicipalities.map((municipality) => (
+                      <SelectItem key={municipality.id} value={municipality.name}>
+                        {municipality.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {isVendor && (
+              <div className="space-y-4">
+                <Separator />
+                <div className="space-y-2">
+                  <h3 className="text-sm font-medium text-foreground">Verification Documents</h3>
+                  {!isVendorVerified && (
+                    <p className="text-xs text-muted-foreground">
+                      Upload PAN and license images to complete your vendor verification profile.
+                    </p>
+                  )}
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="panImage">PAN Image</Label>
+                    <Input
+                      id="panImage"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleDocumentChange(setPanImageFile, setPanImagePreview)}
+                      disabled={isUpdating}
+                    />
+                    {(panImagePreview || profileData.panImage) && (
+                      <img
+                        src={panImagePreview || profileData.panImage}
+                        alt="PAN document"
+                        className="h-24 w-24 rounded-md border object-cover"
+                      />
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="licenseImage">License Image</Label>
+                    <Input
+                      id="licenseImage"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleDocumentChange(setLicenseImageFile, setLicenseImagePreview)}
+                      disabled={isUpdating}
+                    />
+                    {(licenseImagePreview || profileData.licenseImage) && (
+                      <img
+                        src={licenseImagePreview || profileData.licenseImage}
+                        alt="License document"
+                        className="h-24 w-24 rounded-md border object-cover"
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={handleCancel} disabled={isUpdating}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={isUpdating} className="gap-2">
+              {isUpdating ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  Save Changes
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </FarmerDashboardLayout>
   );
 };
