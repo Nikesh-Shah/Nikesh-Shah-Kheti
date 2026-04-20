@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useGetAllProductsQuery } from "@/store/api/productApi";
 import { useGetAllCategoriesQuery } from "@/store/api/categoryApi";
 import Header from "@/components/Header";
@@ -17,8 +18,8 @@ import {
 } from "@/components/ui/select";
 
 const Marketplace = () => {
-  // eslint-disable-next-line no-unused-vars
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchParams] = useSearchParams();
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [sortBy, setSortBy] = useState("recommended");
   const [minPrice, setMinPrice] = useState("");
@@ -29,8 +30,16 @@ const Marketplace = () => {
   const [productTypeFilter, setProductTypeFilter] = useState("all");
   const [unitFilter, setUnitFilter] = useState("all");
 
+  const queryParam = searchParams.get("q") || "";
+
+  useEffect(() => {
+    setSearchQuery(queryParam);
+  }, [queryParam]);
+
   // Fetch products and categories from API
-  const { data: products = [], isLoading: productsLoading, isError: productsError } = useGetAllProductsQuery();
+  const { data: products = [], isLoading: productsLoading, isError: productsError } = useGetAllProductsQuery(
+    queryParam ? { q: queryParam } : undefined
+  );
   const { data: categoriesData = [], isLoading: categoriesLoading, isError: categoriesError } = useGetAllCategoriesQuery();
 
   // Map category names to icons
