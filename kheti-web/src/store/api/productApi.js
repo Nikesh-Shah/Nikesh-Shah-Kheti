@@ -16,7 +16,21 @@ export const productApi = createApi({
     }),
 
     getAllProducts: builder.query({
-      query: () => '/products',
+      query: (params) => {
+        if (!params || Object.keys(params).length === 0) {
+          return '/products';
+        }
+
+        const searchParams = new URLSearchParams();
+        Object.entries(params).forEach(([key, value]) => {
+          if (value !== undefined && value !== null && value !== '') {
+            searchParams.set(key, String(value));
+          }
+        });
+
+        const queryString = searchParams.toString();
+        return queryString ? `/products?${queryString}` : '/products';
+      },
       providesTags: ['Product'],
     }),
 
