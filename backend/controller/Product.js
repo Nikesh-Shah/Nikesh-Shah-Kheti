@@ -290,7 +290,19 @@ export const createProduct = async (req, res) => {
 
 export const getAllProducts = async (req, res) => {
   try {
+    const searchQuery = String(req.query.q || '').trim();
+    const searchFilter = searchQuery
+      ? {
+        OR: [
+          { name: { contains: searchQuery, mode: 'insensitive' } },
+          { description: { contains: searchQuery, mode: 'insensitive' } },
+          { category: { name: { contains: searchQuery, mode: 'insensitive' } } },
+        ],
+      }
+      : undefined;
+
     const products = await prisma.product.findMany({
+      where: searchFilter,
       include: {
         farmer: true,
         vendor: true,
