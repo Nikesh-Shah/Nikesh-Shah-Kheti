@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { User, Mail, Phone, MapPin, Edit, Save, Lock, Eye, EyeOff, Camera } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useSelector, useDispatch } from "react-redux";
@@ -15,7 +16,7 @@ import { toast } from "sonner";
 const BuyerProfile = () => {
   const user = useSelector(selectCurrentUser);
   const dispatch = useDispatch();
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
   const fileInputRef = useRef(null);
   
   // Profile form state
@@ -27,6 +28,7 @@ const BuyerProfile = () => {
   const [district, setDistrict] = useState("");
   const [profileImage, setProfileImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
+  const [editError, setEditError] = useState("");
   
   // Password form state
   const [currentPassword, setCurrentPassword] = useState("");
@@ -68,16 +70,16 @@ const BuyerProfile = () => {
       
       // Show message to save
       toast.info("Click 'Save Changes' to upload your photo");
-      
-      // Enable editing mode if not already
-      if (!isEditing) {
-        setIsEditing(true);
-      }
     }
   };
 
   const handleSaveProfile = async () => {
     try {
+      if (!firstName || !lastName || !phone) {
+        setEditError("First name, last name, and phone are required.");
+        return;
+      }
+
       let result;
       
       // Only use FormData if there's an image to upload
@@ -111,11 +113,23 @@ const BuyerProfile = () => {
       }));
 
       toast.success("Profile updated successfully");
-      setIsEditing(false);
+      setIsEditOpen(false);
       setProfileImage(null);
+      setEditError("");
     } catch (error) {
       toast.error(error?.data?.error || "Failed to update profile");
     }
+  };
+
+  const handleDialogChange = (open) => {
+    if (open) {
+      setIsEditOpen(true);
+      setEditError("");
+      return;
+    }
+    setIsEditOpen(false);
+    setProfileImage(null);
+    setEditError("");
   };
 
   const handleChangePassword = async (e) => {
@@ -203,7 +217,7 @@ const BuyerProfile = () => {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={() => setIsEditOpen(true)}
                   className="mt-2 text-xs text-muted-foreground hover:text-primary"
                 >
                   <Camera className="h-3 w-3 mr-1" />
@@ -248,28 +262,13 @@ const BuyerProfile = () => {
                   Personal Information
                 </CardTitle>
                 <Button
-                  variant={isEditing ? "default" : "outline"}
+                  variant="outline"
                   size="sm"
-                  onClick={() => {
-                    if (isEditing) {
-                      handleSaveProfile();
-                    } else {
-                      setIsEditing(true);
-                    }
-                  }}
+                  onClick={() => setIsEditOpen(true)}
                   disabled={isUpdating}
                 >
-                  {isEditing ? (
-                    <>
-                      <Save className="mr-2 h-4 w-4" />
-                      {isUpdating ? "Saving..." : "Save Changes"}
-                    </>
-                  ) : (
-                    <>
-                      <Edit className="mr-2 h-4 w-4" />
-                      Edit Profile
-                    </>
-                  )}
+                  <Edit className="mr-2 h-4 w-4" />
+                  Edit Profile
                 </Button>
               </div>
             </CardHeader>
@@ -280,8 +279,7 @@ const BuyerProfile = () => {
                   <Input
                     id="firstName"
                     value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    disabled={!isEditing}
+                    disabled
                   />
                 </div>
                 <div className="space-y-2">
@@ -289,8 +287,7 @@ const BuyerProfile = () => {
                   <Input
                     id="lastName"
                     value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    disabled={!isEditing}
+                    disabled
                   />
                 </div>
               </div>
@@ -308,8 +305,7 @@ const BuyerProfile = () => {
                 <Input
                   id="phone"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  disabled={!isEditing}
+                    disabled
                   placeholder="+977 9841234567"
                 />
               </div>
@@ -318,8 +314,7 @@ const BuyerProfile = () => {
                 <Input
                   id="address"
                   value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  disabled={!isEditing}
+                  disabled
                   placeholder="Enter your address"
                 />
               </div>
@@ -329,8 +324,7 @@ const BuyerProfile = () => {
                   <Input
                     id="city"
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    disabled={!isEditing}
+                    disabled
                     placeholder="Kathmandu"
                   />
                 </div>
@@ -339,8 +333,7 @@ const BuyerProfile = () => {
                   <Input
                     id="district"
                     value={district}
-                    onChange={(e) => setDistrict(e.target.value)}
-                    disabled={!isEditing}
+                    disabled
                     placeholder="Kathmandu"
                   />
                 </div>
@@ -348,6 +341,121 @@ const BuyerProfile = () => {
             </CardContent>
           </Card>
         </div>
+
+        <Dialog open={isEditOpen} onOpenChange={handleDialogChange}>
+          <DialogContent className="max-w-4xl w-full">
+            <DialogHeader>
+              <DialogTitle>Edit Profile</DialogTitle>
+              <DialogDescription>Update your personal details and save changes.</DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-6">
+              {editError && (
+                <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {editError}
+                </div>
+              )}
+              <div className="space-y-2">
+                <Label>Profile Image</Label>
+                <div className="flex items-center gap-4">
+                  <Avatar className="h-16 w-16">
+                    <AvatarImage src={imagePreview} alt="Profile" />
+                    <AvatarFallback className="bg-primary/10 text-primary">
+                      {getInitials()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <Input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    disabled={isUpdating}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="editFirstName">First Name</Label>
+                  <Input
+                    id="editFirstName"
+                    value={firstName}
+                    onChange={(e) => {
+                      setFirstName(e.target.value);
+                      if (editError) setEditError("");
+                    }}
+                    disabled={isUpdating}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="editLastName">Last Name</Label>
+                  <Input
+                    id="editLastName"
+                    value={lastName}
+                    onChange={(e) => {
+                      setLastName(e.target.value);
+                      if (editError) setEditError("");
+                    }}
+                    disabled={isUpdating}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="editPhone">Phone Number</Label>
+                <Input
+                  id="editPhone"
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (editError) setEditError("");
+                  }}
+                  disabled={isUpdating}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="editAddress">Delivery Address</Label>
+                <Input
+                  id="editAddress"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  disabled={isUpdating}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="editCity">City</Label>
+                  <Input
+                    id="editCity"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    disabled={isUpdating}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="editDistrict">District</Label>
+                  <Input
+                    id="editDistrict"
+                    value={district}
+                    onChange={(e) => setDistrict(e.target.value)}
+                    disabled={isUpdating}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button variant="outline" onClick={() => setIsEditOpen(false)} disabled={isUpdating}>
+                Cancel
+              </Button>
+              <Button onClick={handleSaveProfile} disabled={isUpdating}>
+                {isUpdating ? "Saving..." : "Save Changes"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Security Settings */}
         <Card>
