@@ -48,11 +48,12 @@ export const orderApi = createApi({
     }),
 
     cancelOrder: builder.mutation({
-      query: (id) => ({
+      query: ({ id, reason }) => ({
         url: `/orders/${id}/cancel`,
         method: 'PUT',
+        body: { reason },
       }),
-      invalidatesTags: (result, error, id) => [{ type: 'Order', id }, 'Order'],
+      invalidatesTags: (result, error, { id }) => [{ type: 'Order', id }, 'Order'],
     }),
   }),
 });
