@@ -385,6 +385,7 @@ model Order {
   status           OrderStatus
   order_date       DateTime @default(now())
   delivery_address String
+  cancel_reason    String?
 
   created_at       DateTime @default(now())
   updated_at       DateTime @updatedAt
