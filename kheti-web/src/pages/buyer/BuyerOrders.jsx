@@ -28,7 +28,6 @@ import { useSelector } from "react-redux";
 import { selectCurrentUser } from "@/store/slices/authSlice";
 import { useGetOrdersByUserIdQuery, useCancelOrderMutation } from "@/store/api/orderApi";
 import { useCreateReviewMutation, useGetReviewsByUserIdQuery } from "@/store/api/reviewApi";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -86,6 +85,7 @@ export default function BuyerOrders() {
   const [cancelOrder, { isLoading: isCancelling }] = useCancelOrderMutation();
 
   const [cancelDialog, setCancelDialog] = useState({ open: false, orderId: null });
+  const [cancelReason, setCancelReason] = useState("");
   const [ratingDialog, setRatingDialog] = useState({
     open: false,
     orderItem: null,
@@ -95,13 +95,20 @@ export default function BuyerOrders() {
   });
 
   const handleCancelOrder = async () => {
+    const trimmedReason = cancelReason.trim();
+    if (!trimmedReason) {
+      toast.error("Please provide a cancellation reason");
+      return;
+    }
+
     try {
-      await cancelOrder(cancelDialog.orderId).unwrap();
+      await cancelOrder({ id: cancelDialog.orderId, reason: trimmedReason }).unwrap();
       toast.success("Order cancelled successfully");
     } catch (error) {
       toast.error(error?.data?.error || "Failed to cancel order");
     } finally {
       setCancelDialog({ open: false, orderId: null });
+      setCancelReason("");
     }
   };
 
@@ -389,7 +396,10 @@ export default function BuyerOrders() {
                               variant="outline"
                               size="sm"
                               className="text-destructive hover:text-destructive"
-                              onClick={() => setCancelDialog({ open: true, orderId: order.order_id })}
+                              onClick={() => {
+                                setCancelReason("");
+                                setCancelDialog({ open: true, orderId: order.order_id });
+                              }}
                               disabled={isCancelling}
                             >
                               <XCircle className="mr-2 h-4 w-4" />
@@ -609,17 +619,56 @@ export default function BuyerOrders() {
         </Dialog>
       </div>
 
-      {/* Cancel Order Confirmation */}
-      <ConfirmDialog
+      {/* Cancel Order Dialog */}
+      <Dialog
         open={cancelDialog.open}
-        onOpenChange={(open) => setCancelDialog({ open, orderId: null })}
-        onConfirm={handleCancelOrder}
-        title="Cancel Order"
-        description={`Are you sure you want to cancel Order #${cancelDialog.orderId}? This action cannot be undone.`}
-        confirmText={isCancelling ? "Cancelling..." : "Cancel Order"}
-        cancelText="Keep Order"
-        variant="destructive"
-      />
+        onOpenChange={(open) => {
+          if (!open) {
+            setCancelDialog({ open: false, orderId: null });
+            setCancelReason("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cancel Order</DialogTitle>
+            <DialogDescription>
+              Please share why you are cancelling Order #{cancelDialog.orderId}. This helps us improve.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium mb-2 block">Cancellation Reason</label>
+              <Textarea
+                placeholder="Enter your reason for cancellation..."
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                rows={4}
+                disabled={isCancelling}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setCancelDialog({ open: false, orderId: null });
+                  setCancelReason("");
+                }}
+                disabled={isCancelling}
+              >
+                Keep Order
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={handleCancelOrder}
+                disabled={isCancelling || cancelReason.trim().length === 0}
+              >
+                {isCancelling ? "Cancelling..." : "Cancel Order"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </BuyerLayout>
   );
 }
