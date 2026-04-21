@@ -312,6 +312,11 @@ export const cancelOrder = async (req, res) => {
   try {
     const { id } = req.params;
     const user_id = req.userId;
+    const { reason } = req.body;
+
+    if (!reason || String(reason).trim().length === 0) {
+      return res.status(400).json({ error: 'Cancellation reason is required' });
+    }
 
     const order = await prisma.order.findUnique({
       where: { order_id: Number(id) },
@@ -342,6 +347,7 @@ export const cancelOrder = async (req, res) => {
       where: { order_id: Number(id) },
       data: {
         status: 'CANCELLED',
+        cancel_reason: String(reason).trim(),
       },
       include: orderInclude,
     });
