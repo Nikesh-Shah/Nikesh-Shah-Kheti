@@ -5,6 +5,7 @@ import Hero from '../components/Hero'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import Body from '@/components/Body'
+import Advertise from '@/components/Advertise'
 import HowItWorks from '@/components/HowItWorks'
 import CTASection from '@/components/CTASection'
 import SocialProofSection from '@/components/SocialProoofSection'
@@ -37,7 +38,7 @@ const Home = () => {
       <Header transparent />
       <main className="home-no-gaps">
         <Hero />
-        <WeatherSection />
+        <Advertise />
         <HowItWorks />
         {/* <CTASection /> */}
         <AIExplanationSection />
