@@ -22,6 +22,8 @@ import farmRoutes from './routes/Farm.js';
 import notificationRoutes from './routes/Notification.js';
 import bannerRoutes from './routes/Banner.js';
 import contactRoutes from './routes/Contact.js';
+import statsRoutes from './routes/Stats.js';
+import aboutRoutes from './routes/About.js';
 import {MSG_SERVER_IS_RUNNING } from './constants/message.constants.js';
 import cookieParser from 'cookie-parser';
 import { initializeSocket } from './config/socket.js';
@@ -69,6 +71,8 @@ app.use('/api/farms', farmRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/banners', bannerRoutes);
 app.use('/api/contact', contactRoutes);
+app.use('/api/stats', statsRoutes);
+app.use('/api/about', aboutRoutes);
 
 server.listen(PORT, () => {
   console.log(`${MSG_SERVER_IS_RUNNING} ${PORT}`);
