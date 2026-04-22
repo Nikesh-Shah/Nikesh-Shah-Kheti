@@ -25,6 +25,11 @@ const reviewApi = createApi({
       providesTags: ["Review"],
     }),
 
+    getTopRatings: builder.query({
+      query: () => "/reviews/top-ratings",
+      providesTags: ["Review"],
+    }),
+
     getReviewsByProductId: builder.query({
       query: (productId) => `/reviews/product/${productId}`,
       providesTags: (result, error, productId) => [{ type: "Review", id: `product-${productId}` }, "Review"],
@@ -65,6 +70,7 @@ const reviewApi = createApi({
 export const {
   useCreateReviewMutation,
   useGetAllReviewsQuery,
+  useGetTopRatingsQuery,
   useGetReviewsByProductIdQuery,
   useGetReviewsByUserIdQuery,
   useUpdateReviewMutation,
