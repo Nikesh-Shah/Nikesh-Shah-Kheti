@@ -40,7 +40,6 @@ const Home = () => {
         <Hero />
         <Advertise />
         <HowItWorks />
-        {/* <CTASection /> */}
         <AIExplanationSection />
         <BenefitsSection />
         <SocialProofSection />
