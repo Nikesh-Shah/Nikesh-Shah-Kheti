@@ -1,15 +1,18 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Leaf } from "lucide-react";
+// eslint-disable-next-line no-unused-vars
 import heroImage from "/hero2.png";
-
+import heroVideo from "/heo-video.mp4";
 const Hero = () => {
   return (
     <section className="relative overflow-hidden min-h-screen">
       <div className="absolute inset-0">
-        <img
-          src={heroImage}
-          alt="Lush green terraced rice fields in Nepal"
+        <video
+          src={heroVideo}
+          autoPlay
+          loop
+          muted
           className="w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-primary/80 via-primary/45 to-primary/30" />
