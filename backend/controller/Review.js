@@ -184,3 +184,29 @@ export const deleteReview = async (req, res) => {
     res.status(500).json({ error: 'Failed to delete review', details: err.message });
   }
 };
+
+export const topRatingsByUser = async (req, res) => {
+  try {
+    const reviews = await prisma.review.findMany({
+      include: {
+        user: {
+          include: {
+            buyer: true,
+            farmer: true,
+          },
+        },
+        product: true,
+      },
+      orderBy: [
+        { rating: 'desc' },
+        { created_at: 'desc' },
+      ],
+      take: 4,
+    });
+    res.status(200).json(reviews);
+  } catch (err) {
+    res
+      .status(500)
+      .json({ error: 'Failed to fetch top ratings', details: err.message });
+  }
+};
