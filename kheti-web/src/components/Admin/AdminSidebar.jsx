@@ -37,6 +37,7 @@ import {
 const adminLinks = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/banners", label: "Banners", icon: Image },
+  { href: "/admin/about-media", label: "About Media", icon: Image },
   { href: "/admin/categories", label: "Categories", icon: FolderTree },
   { href: "/admin/users", label: "User Management", icon: Users },
   { href: "/admin/devices", label: "Devices", icon: MapPin },
