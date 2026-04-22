@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
@@ -19,7 +20,6 @@ import {
   Truck,
   Package,
   Eye,
-  MapPin,
   AlertCircle,
   Star,
   XCircle,
@@ -86,6 +86,12 @@ export default function BuyerOrders() {
 
   const [cancelDialog, setCancelDialog] = useState({ open: false, orderId: null });
   const [cancelReason, setCancelReason] = useState("");
+  const [pageByTab, setPageByTab] = useState({
+    all: 1,
+    processing: 1,
+    shipped: 1,
+    delivered: 1,
+  });
   const [ratingDialog, setRatingDialog] = useState({
     open: false,
     orderItem: null,
@@ -93,6 +99,8 @@ export default function BuyerOrders() {
     rating: 0,
     comment: "",
   });
+
+  const pageSize = 6;
 
   const handleCancelOrder = async () => {
     const trimmedReason = cancelReason.trim();
@@ -163,19 +171,29 @@ export default function BuyerOrders() {
     };
   }, [ordersData]);
 
-  const filterOrders = (status) => {
+  const sortedOrders = useMemo(() => {
     if (!ordersData) return [];
-    if (!status || status === "all") return ordersData;
+    return [...ordersData].sort((a, b) => {
+      const dateA = new Date(a.order_date || a.created_at || 0).getTime();
+      const dateB = new Date(b.order_date || b.created_at || 0).getTime();
+      if (dateB !== dateA) return dateB - dateA;
+      return (b.order_id || 0) - (a.order_id || 0);
+    });
+  }, [ordersData]);
+
+  const filterOrders = (status) => {
+    if (!sortedOrders.length) return [];
+    if (!status || status === "all") return sortedOrders;
     
     switch (status) {
       case "processing":
-        return ordersData.filter(o => ["PENDING", "PROCESSING"].includes(o.status));
+        return sortedOrders.filter(o => ["PENDING", "PROCESSING"].includes(o.status));
       case "shipped":
-        return ordersData.filter(o => ["CONFIRMED", "SHIPPED"].includes(o.status));
+        return sortedOrders.filter(o => ["CONFIRMED", "SHIPPED"].includes(o.status));
       case "delivered":
-        return ordersData.filter(o => o.status === "DELIVERED");
+        return sortedOrders.filter(o => o.status === "DELIVERED");
       default:
-        return ordersData;
+        return sortedOrders;
     }
   };
 
@@ -277,7 +295,13 @@ export default function BuyerOrders() {
             </CardContent>
           </Card>
         ) : (
-          <Tabs defaultValue="all" className="space-y-4">
+          <Tabs
+            defaultValue="all"
+            className="space-y-4"
+            onValueChange={(value) => {
+              setPageByTab((prev) => ({ ...prev, [value]: 1 }));
+            }}
+          >
             <TabsList>
               <TabsTrigger value="all">All Orders</TabsTrigger>
               <TabsTrigger value="processing">Processing</TabsTrigger>
@@ -287,256 +311,234 @@ export default function BuyerOrders() {
 
             {["all", "processing", "shipped", "delivered"].map((tab) => (
               <TabsContent key={tab} value={tab} className="space-y-4">
-                {filterOrders(tab === "all" ? undefined : tab).map((order) => (
-                  <Card key={order.order_id}>
-                    <CardContent className="pt-6">
-                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-3 mb-2">
-                            <h3 className="font-semibold text-lg">
-                              Order #{order.order_id}
-                            </h3>
-                            <Badge
-                              variant={getStatusColor(order.status)}
-                              className="flex items-center gap-1"
-                            >
-                              {getStatusIcon(order.status)}
-                              {order.status}
-                            </Badge>
-                          </div>
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                            <div>
-                              <p className="text-muted-foreground">Order ID</p>
-                              <p className="font-medium">ORD-{order.order_id}</p>
-                            </div>
-                            <div>
-                              <p className="text-muted-foreground">Items</p>
-                              <p className="font-medium">
-                                {order.order_items?.length || 0} item(s)
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-muted-foreground">Total</p>
-                              <p className="font-medium text-primary">
-                                Rs. {order.total_amount?.toLocaleString()}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-muted-foreground">Order Date</p>
-                              <p className="font-medium">{formatDate(order.order_date)}</p>
-                            </div>
-                          </div>
-                          
-                          {/* Order Items List */}
-                          <div className="mt-4 space-y-3">
-                            {order.order_items?.map((item, idx) => (
-                              <div key={idx} className="flex items-center justify-between gap-3 p-3 bg-muted/50 rounded-lg border border-border">
-                                <div className="flex items-center gap-3 flex-1">
-                                  <Package className="h-5 w-5 text-muted-foreground" />
-                                  <div>
-                                    <p className="font-medium text-sm">
-                                      {item.product?.name}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground">
-                                      {item.quantity} {item.product?.unit} × Rs. {item.unit_price} = Rs. {item.line_total}
-                                    </p>
-                                    {item.farmer && (
-                                      <p className="text-xs text-muted-foreground mt-0.5">
-                                        Farmer: {item.farmer.first_name} {item.farmer.last_name}
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
-                                {order.status === "DELIVERED" && !hasReviewed(order.order_id, item.product_id) && (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="shrink-0"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setRatingDialog({
-                                        open: true,
-                                        orderItem: item,
-                                        orderId: order.order_id,
-                                        rating: 0,
-                                        comment: "",
-                                      });
-                                    }}
-                                  >
-                                    <Star className="h-3 w-3 mr-1" />
-                                    Rate
-                                  </Button>
-                                )}
-                                {order.status === "DELIVERED" && hasReviewed(order.order_id, item.product_id) && (
-                                  <Badge variant="secondary" className="text-xs shrink-0">
-                                    <Star className="h-3 w-3 mr-1 text-yellow-400 stroke-2" fill="none" />
-                                    Reviewed
-                                  </Badge>
-                                )}
-                              </div>
-                            ))}
-                          </div>
+                {(() => {
+                  const tabOrders = filterOrders(tab === "all" ? undefined : tab);
+                  const totalPages = Math.max(1, Math.ceil(tabOrders.length / pageSize));
+                  const safePage = Math.min(pageByTab[tab] || 1, totalPages);
+                  const startIndex = (safePage - 1) * pageSize;
+                  const pageOrders = tabOrders.slice(startIndex, startIndex + pageSize);
 
-                          {order.delivery_address && (
-                            <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-                              <MapPin className="h-4 w-4" />
-                              <span>Delivery to: {order.delivery_address}</span>
-                            </div>
-                          )}
-                          
-                          {order.status === "DELIVERED" && order.delivery_date && (
-                            <div className="mt-2 text-sm text-primary">
-                              Delivered on {formatDate(order.delivery_date)}
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex gap-2">
-                          {["PENDING", "PROCESSING"].includes(order.status) && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-destructive hover:text-destructive"
-                              onClick={() => {
-                                setCancelReason("");
-                                setCancelDialog({ open: true, orderId: order.order_id });
-                              }}
-                              disabled={isCancelling}
-                            >
-                              <XCircle className="mr-2 h-4 w-4" />
-                              Cancel
-                            </Button>
-                          )}
-                          <Dialog>
-                            <DialogTrigger asChild>
-                              <Button variant="outline" size="sm">
-                                <Eye className="mr-2 h-4 w-4" />
-                                Details
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-2xl">
-                              <DialogHeader>
-                                <DialogTitle>
-                                  Order Details - ORD-{order.order_id}
-                                </DialogTitle>
-                              </DialogHeader>
-                              <div className="space-y-4">
-                                <div className="grid grid-cols-2 gap-4">
-                                  <div>
-                                    <p className="text-sm text-muted-foreground">Order ID</p>
-                                    <p className="font-medium">ORD-{order.order_id}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm text-muted-foreground">Status</p>
-                                    <Badge variant={getStatusColor(order.status)}>
+                  return (
+                    <Card>
+                      <CardContent className="pt-6">
+                        <div className="rounded-lg border border-border">
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Order ID</TableHead>
+                                <TableHead>Items</TableHead>
+                                <TableHead>Total</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {pageOrders.map((order) => (
+                                <TableRow key={order.order_id}>
+                                  <TableCell className="font-medium">ORD-{order.order_id}</TableCell>
+                                  <TableCell>{order.order_items?.length || 0}</TableCell>
+                                  <TableCell className="font-semibold text-primary">
+                                    Rs. {order.total_amount?.toLocaleString()}
+                                  </TableCell>
+                                  <TableCell>{formatDate(order.order_date)}</TableCell>
+                                  <TableCell>
+                                    <Badge
+                                      variant={getStatusColor(order.status)}
+                                      className="inline-flex items-center gap-1"
+                                    >
+                                      {getStatusIcon(order.status)}
                                       {order.status}
                                     </Badge>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm text-muted-foreground">Order Date</p>
-                                    <p className="font-medium">{formatDate(order.order_date)}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm text-muted-foreground">Total Amount</p>
-                                    <p className="font-medium text-primary">
-                                      Rs. {order.total_amount?.toLocaleString()}
-                                    </p>
-                                  </div>
-                                  <div className="col-span-2">
-                                    <p className="text-sm text-muted-foreground">Delivery Address</p>
-                                    <p className="font-medium">{order.delivery_address || "N/A"}</p>
-                                  </div>
-                                </div>
-
-                                <div>
-                                  <p className="font-semibold mb-3">Order Items</p>
-                                  <div className="space-y-3">
-                                    {order.order_items?.map((item, idx) => (
-                                      <div key={idx} className="flex justify-between items-start gap-4 p-4 bg-muted rounded-lg border border-border">
-                                        <div className="flex-1">
-                                          <div className="flex items-start gap-3">
-                                            <Package className="h-5 w-5 text-muted-foreground mt-0.5" />
-                                            <div>
-                                              <p className="font-medium">{item.product?.name}</p>
-                                              <p className="text-sm text-muted-foreground mt-1">
-                                                {item.quantity} {item.product?.unit} × Rs. {item.unit_price}
-                                              </p>
-                                              {item.farmer && (
-                                                <p className="text-xs text-muted-foreground mt-1">
-                                                  Farmer: {item.farmer.first_name} {item.farmer.last_name}
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    <div className="flex justify-end gap-2">
+                                      {["PENDING", "PROCESSING"].includes(order.status) && (
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          className="text-destructive hover:text-destructive"
+                                          onClick={() => {
+                                            setCancelReason("");
+                                            setCancelDialog({ open: true, orderId: order.order_id });
+                                          }}
+                                          disabled={isCancelling}
+                                        >
+                                          <XCircle className="mr-2 h-4 w-4" />
+                                          Cancel
+                                        </Button>
+                                      )}
+                                      <Dialog>
+                                        <DialogTrigger asChild>
+                                          <Button variant="outline" size="sm">
+                                            <Eye className="mr-2 h-4 w-4" />
+                                            Details
+                                          </Button>
+                                        </DialogTrigger>
+                                        <DialogContent className="max-w-2xl">
+                                          <DialogHeader>
+                                            <DialogTitle>
+                                              Order Details - ORD-{order.order_id}
+                                            </DialogTitle>
+                                          </DialogHeader>
+                                          <div className="space-y-4">
+                                            <div className="grid grid-cols-2 gap-4">
+                                              <div>
+                                                <p className="text-sm text-muted-foreground">Order ID</p>
+                                                <p className="font-medium">ORD-{order.order_id}</p>
+                                              </div>
+                                              <div>
+                                                <p className="text-sm text-muted-foreground">Status</p>
+                                                <Badge variant={getStatusColor(order.status)}>
+                                                  {order.status}
+                                                </Badge>
+                                              </div>
+                                              <div>
+                                                <p className="text-sm text-muted-foreground">Order Date</p>
+                                                <p className="font-medium">{formatDate(order.order_date)}</p>
+                                              </div>
+                                              <div>
+                                                <p className="text-sm text-muted-foreground">Total Amount</p>
+                                                <p className="font-medium text-primary">
+                                                  Rs. {order.total_amount?.toLocaleString()}
                                                 </p>
-                                              )}
+                                              </div>
+                                              <div className="col-span-2">
+                                                <p className="text-sm text-muted-foreground">Delivery Address</p>
+                                                <p className="font-medium">{order.delivery_address || "N/A"}</p>
+                                              </div>
                                             </div>
-                                          </div>
-                                        </div>
-                                        <div className="flex flex-col items-end gap-2">
-                                          <p className="font-semibold text-lg">
-                                            Rs. {item.line_total?.toLocaleString()}
-                                          </p>
-                                          {order.status === "DELIVERED" && !hasReviewed(order.order_id, item.product_id) && (
-                                            <Button
-                                              size="sm"
-                                              variant="outline"
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                setRatingDialog({
-                                                  open: true,
-                                                  orderItem: item,
-                                                  orderId: order.order_id,
-                                                  rating: 0,
-                                                  comment: "",
-                                                });
-                                              }}
-                                            >
-                                              <Star className="h-3 w-3 mr-1" />
-                                              Rate
-                                            </Button>
-                                          )}
-                                          {order.status === "DELIVERED" && hasReviewed(order.order_id, item.product_id) && (
-                                            <Badge variant="secondary">
-                                              <Star className="h-3 w-3 mr-1 text-yellow-400 stroke-2" fill="none" />
-                                              Reviewed
-                                            </Badge>
-                                          )}
-                                        </div>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
 
-                                {order.payment && (
-                                  <div className="border-t pt-4">
-                                    <p className="font-semibold mb-2">Payment Information</p>
-                                    <div className="grid grid-cols-2 gap-2 text-sm">
-                                      <div>
-                                        <p className="text-muted-foreground">Payment Method</p>
-                                        <p className="font-medium">{order.payment.payment_method}</p>
-                                      </div>
-                                      <div>
-                                        <p className="text-muted-foreground">Payment Status</p>
-                                        <Badge variant={order.payment.payment_status === "COMPLETED" ? "default" : "secondary"}>
-                                          {order.payment.payment_status}
-                                        </Badge>
-                                      </div>
+                                            <div>
+                                              <p className="font-semibold mb-3">Order Items</p>
+                                              <div className="space-y-3">
+                                                {order.order_items?.map((item, idx) => (
+                                                  <div key={idx} className="flex justify-between items-start gap-4 p-4 bg-muted rounded-lg border border-border">
+                                                    <div className="flex-1">
+                                                      <div className="flex items-start gap-3">
+                                                        <Package className="h-5 w-5 text-muted-foreground mt-0.5" />
+                                                        <div>
+                                                          <p className="font-medium">{item.product?.name}</p>
+                                                          <p className="text-sm text-muted-foreground mt-1">
+                                                            {item.quantity} {item.product?.unit} × Rs. {item.unit_price}
+                                                          </p>
+                                                          {item.farmer && (
+                                                            <p className="text-xs text-muted-foreground mt-1">
+                                                              Farmer: {item.farmer.first_name} {item.farmer.last_name}
+                                                            </p>
+                                                          )}
+                                                        </div>
+                                                      </div>
+                                                    </div>
+                                                    <div className="flex flex-col items-end gap-2">
+                                                      <p className="font-semibold text-lg">
+                                                        Rs. {item.line_total?.toLocaleString()}
+                                                      </p>
+                                                      {order.status === "DELIVERED" && !hasReviewed(order.order_id, item.product_id) && (
+                                                        <Button
+                                                          size="sm"
+                                                          variant="outline"
+                                                          onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setRatingDialog({
+                                                              open: true,
+                                                              orderItem: item,
+                                                              orderId: order.order_id,
+                                                              rating: 0,
+                                                              comment: "",
+                                                            });
+                                                          }}
+                                                        >
+                                                          <Star className="h-3 w-3 mr-1" />
+                                                          Rate
+                                                        </Button>
+                                                      )}
+                                                      {order.status === "DELIVERED" && hasReviewed(order.order_id, item.product_id) && (
+                                                        <Badge variant="secondary">
+                                                          <Star className="h-3 w-3 mr-1 text-yellow-400 stroke-2" fill="none" />
+                                                          Reviewed
+                                                        </Badge>
+                                                      )}
+                                                    </div>
+                                                  </div>
+                                                ))}
+                                              </div>
+                                            </div>
+
+                                            {order.payment && (
+                                              <div className="border-t pt-4">
+                                                <p className="font-semibold mb-2">Payment Information</p>
+                                                <div className="grid grid-cols-2 gap-2 text-sm">
+                                                  <div>
+                                                    <p className="text-muted-foreground">Payment Method</p>
+                                                    <p className="font-medium">{order.payment.payment_method}</p>
+                                                  </div>
+                                                  <div>
+                                                    <p className="text-muted-foreground">Payment Status</p>
+                                                    <Badge variant={(order.payment.status ?? order.payment.payment_status) === "COMPLETED" ? "default" : "secondary"}>
+                                                      {order.payment.status ?? order.payment.payment_status ?? "PENDING"}
+                                                    </Badge>
+                                                  </div>
+                                                </div>
+                                              </div>
+                                            )}
+                                          </div>
+                                        </DialogContent>
+                                      </Dialog>
                                     </div>
-                                  </div>
-                                )}
-                              </div>
-                            </DialogContent>
-                          </Dialog>
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                              {tabOrders.length === 0 && (
+                                <TableRow>
+                                  <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
+                                    No {tab !== "all" ? tab : ""} orders found
+                                  </TableCell>
+                                </TableRow>
+                              )}
+                            </TableBody>
+                          </Table>
                         </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-                {filterOrders(tab === "all" ? undefined : tab).length === 0 && (
-                  <Card>
-                    <CardContent className="py-12">
-                      <div className="text-center text-muted-foreground">
-                        No {tab !== "all" ? tab : ""} orders found
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
+
+                        {tabOrders.length > 0 && (
+                          <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
+                            <p className="text-sm text-muted-foreground">
+                              Showing {startIndex + 1}-{Math.min(startIndex + pageSize, tabOrders.length)} of {tabOrders.length}
+                            </p>
+                            <div className="flex gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  setPageByTab((prev) => ({
+                                    ...prev,
+                                    [tab]: Math.max(1, safePage - 1),
+                                  }))
+                                }
+                                disabled={safePage === 1}
+                              >
+                                Previous
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  setPageByTab((prev) => ({
+                                    ...prev,
+                                    [tab]: Math.min(totalPages, safePage + 1),
+                                  }))
+                                }
+                                disabled={safePage === totalPages}
+                              >
+                                Next
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })()}
               </TabsContent>
             ))}
           </Tabs>
