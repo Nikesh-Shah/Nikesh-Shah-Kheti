@@ -34,15 +34,17 @@ const Home = () => {
   }
   return (
     <div>
-      <Header />
-      <Hero />
-      <WeatherSection />
-      <HowItWorks />
-      <CTASection />
-      <AIExplanationSection />
-      <BenefitsSection />
-      <SocialProofSection />
-      <Body />
+      <Header transparent />
+      <main className="home-no-gaps">
+        <Hero />
+        <WeatherSection />
+        <HowItWorks />
+        {/* <CTASection /> */}
+        <AIExplanationSection />
+        <BenefitsSection />
+        <SocialProofSection />
+        <Body />
+      </main>
       <Footer />
     </div>
   )

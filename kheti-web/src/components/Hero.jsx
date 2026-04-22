@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Leaf } from "lucide-react";
-import heroImage from "/hero-farm.jpg";
+import heroImage from "/hero2.png";
 
 const Hero = () => {
   return (
-    <section className="relative overflow-hidden">
+    <section className="relative overflow-hidden min-h-screen">
       <div className="absolute inset-0">
         <img
           src={heroImage}
@@ -15,7 +15,7 @@ const Hero = () => {
         <div className="absolute inset-0 bg-gradient-to-r from-primary/80 via-primary/45 to-primary/30" />
       </div>
 
-      <div className="container relative mx-auto px-4 py-24 lg:py-32">
+      <div className="container relative mx-auto px-4 min-h-screen flex items-center py-24 lg:py-32">
         <div className="max-w-2xl">
 
 

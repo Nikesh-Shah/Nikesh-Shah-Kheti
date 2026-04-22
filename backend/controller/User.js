@@ -129,9 +129,9 @@ export const updateUser = async (req, res) => {
     delete updateData.password;
     delete updateData.googleId;
 
-    const user = await prisma.user.update({
-      where: { user_id: Number(id) },
-      data: updateData,
+    const userId = Number(id);
+    const existingUser = await prisma.user.findUnique({
+      where: { user_id: userId },
       include: {
         farmer: true,
         vendor: true,
@@ -139,7 +139,90 @@ export const updateUser = async (req, res) => {
       },
     });
 
-    await logCRUD(req.userId, LogActions.USER_UPDATE, 'User', user.user_id, `Updated user: ${user.email}`);
+    if (!existingUser) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
+
+    const userUpdate = {};
+    if (updateData.email !== undefined) userUpdate.email = updateData.email;
+    if (updateData.role !== undefined) userUpdate.role = updateData.role;
+
+    const profileUpdate = {
+      first_name: updateData.first_name,
+      last_name: updateData.last_name,
+      phone: updateData.phone,
+      province: updateData.province,
+      district: updateData.district,
+      municipality: updateData.municipality,
+      city: updateData.city,
+      address: updateData.address,
+    };
+
+    const hasProfileUpdates = Object.values(profileUpdate).some((value) => value !== undefined);
+
+    if (Object.keys(userUpdate).length > 0) {
+      await prisma.user.update({
+        where: { user_id: userId },
+        data: userUpdate,
+      });
+    }
+
+    if (hasProfileUpdates) {
+      if (existingUser.role === 'FARMER' && existingUser.farmer) {
+        await prisma.farmer.update({
+          where: { farmer_id: existingUser.farmer.farmer_id },
+          data: {
+            first_name: profileUpdate.first_name,
+            last_name: profileUpdate.last_name,
+            phone: profileUpdate.phone,
+            province: profileUpdate.province,
+            district: profileUpdate.district,
+            municipality: profileUpdate.municipality,
+          },
+        });
+      }
+
+      if (existingUser.role === 'VENDOR' && existingUser.vendor) {
+        await prisma.vendor.update({
+          where: { vendor_id: existingUser.vendor.vendor_id },
+          data: {
+            first_name: profileUpdate.first_name,
+            last_name: profileUpdate.last_name,
+            phone: profileUpdate.phone,
+            province: profileUpdate.province,
+            district: profileUpdate.district,
+            municipality: profileUpdate.municipality,
+          },
+        });
+      }
+
+      if (existingUser.role === 'BUYER' && existingUser.buyer) {
+        await prisma.buyer.update({
+          where: { buyer_id: existingUser.buyer.buyer_id },
+          data: {
+            first_name: profileUpdate.first_name,
+            last_name: profileUpdate.last_name,
+            phone: profileUpdate.phone,
+            city: profileUpdate.city,
+            address: profileUpdate.address,
+          },
+        });
+      }
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { user_id: userId },
+      include: {
+        farmer: true,
+        vendor: true,
+        buyer: true,
+      },
+    });
+
+    await logCRUD(req.userId, LogActions.USER_UPDATE, 'User', userId, `Updated user: ${user?.email || existingUser.email}`);
 
     res.status(200).json({
       success: true,
@@ -169,15 +252,6 @@ export const deleteUser = async (req, res) => {
       });
     }
 
-    const orderCount = await prisma.order.count({
-      where: { user_id: userId },
-    });
-    if (orderCount > 0) {
-      return res.status(409).json({
-        success: false,
-        message: 'User has existing orders and cannot be deleted.',
-      });
-    }
     await prisma.user.delete({
       where: { user_id: userId },
     });

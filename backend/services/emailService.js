@@ -247,7 +247,63 @@ Kheti Platform Team
   }
 };
 
+/**
+ * @param {object} payload
+ * @param {string} payload.name
+ * @param {string} payload.email
+ * @param {string} payload.subject
+ * @param {string} payload.message
+ */
+export const sendContactMessage = async ({ name, email, subject, message }) => {
+  try {
+    const transporter = createTransporter();
+    const recipient = process.env.CONTACT_RECEIVER_EMAIL || emailConfig.from.address;
+
+    const textContent = `
+New contact form submission
+
+Name: ${name}
+Email: ${email}
+Subject: ${subject}
+
+Message:
+${message}
+    `;
+
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html>
+      <body style="font-family: Arial, sans-serif; color: #222; line-height: 1.6;">
+        <h2>New contact form submission</h2>
+        <p><strong>Name:</strong> ${name}</p>
+        <p><strong>Email:</strong> ${email}</p>
+        <p><strong>Subject:</strong> ${subject}</p>
+        <p><strong>Message:</strong></p>
+        <p style="white-space: pre-line;">${message}</p>
+      </body>
+      </html>
+    `;
+
+    const mailOptions = {
+      from: `"${emailConfig.from.name}" <${emailConfig.from.address}>`,
+      to: recipient,
+      replyTo: email,
+      subject: `[Contact] ${subject}`,
+      text: textContent,
+      html: htmlContent,
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    console.log('Contact message sent:', info.messageId);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error('Failed to send contact message:', error);
+    throw new Error('Failed to send contact message');
+  }
+};
+
 export default {
   sendPasswordResetEmail,
   sendPasswordResetConfirmation,
+  sendContactMessage,
 };

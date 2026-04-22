@@ -48,9 +48,10 @@ import {
   ShoppingCart,
   User,
   Store,
+  Pencil,
 } from "lucide-react";
 import { useState, useMemo } from "react";
-import { useGetAllUsersQuery, useDeleteUserMutation, useVerifyVendorMutation } from "@/store/api/userApi";
+import { useGetAllUsersQuery, useDeleteUserMutation, useVerifyVendorMutation, useUpdateUserMutation } from "@/store/api/userApi";
 import { useGetAllProductsQuery } from "@/store/api/productApi";
 import { useGetAllOrdersQuery } from "@/store/api/orderApi";
 import { toast } from "sonner";
@@ -63,6 +64,20 @@ export default function AdminUsers() {
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [verifyingUserId, setVerifyingUserId] = useState(null);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [userToEdit, setUserToEdit] = useState(null);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [editForm, setEditForm] = useState({
+    email: "",
+    first_name: "",
+    last_name: "",
+    phone: "",
+    province: "",
+    district: "",
+    municipality: "",
+    city: "",
+    address: "",
+  });
   const [documentPreview, setDocumentPreview] = useState({
     open: false,
     title: "",
@@ -78,6 +93,7 @@ export default function AdminUsers() {
   const { data: ordersData } = useGetAllOrdersQuery();
   const [deleteUser] = useDeleteUserMutation();
   const [verifyVendor] = useVerifyVendorMutation();
+  const [updateUser] = useUpdateUserMutation();
 
   const users = useMemo(() => usersData || [], [usersData]);
   const products = useMemo(() => productsData || [], [productsData]);
@@ -206,6 +222,22 @@ export default function AdminUsers() {
     setDetailDialogOpen(true);
   };
 
+  const openEditDialog = (user) => {
+    setUserToEdit(user);
+    setEditForm({
+      email: user.email || "",
+      first_name: user.raw?.first_name || "",
+      last_name: user.raw?.last_name || "",
+      phone: user.phone || "",
+      province: user.province || "",
+      district: user.district || "",
+      municipality: user.municipality || "",
+      city: user.city || "",
+      address: user.raw?.buyer?.address || "",
+    });
+    setEditDialogOpen(true);
+  };
+
   const handleDeleteUser = async () => {
     if (!userToDelete) return;
     
@@ -234,6 +266,35 @@ export default function AdminUsers() {
       toast.error(error?.data?.message || "Failed to verify vendor");
     } finally {
       setVerifyingUserId(null);
+    }
+  };
+
+  const handleUpdateUser = async () => {
+    if (!userToEdit) return;
+
+    setIsUpdating(true);
+    try {
+      await updateUser({
+        id: userToEdit.id,
+        email: editForm.email,
+        first_name: editForm.first_name,
+        last_name: editForm.last_name,
+        phone: editForm.phone,
+        province: editForm.province,
+        district: editForm.district,
+        municipality: editForm.municipality,
+        city: editForm.city,
+        address: editForm.address,
+      }).unwrap();
+
+      toast.success("User updated successfully");
+      setEditDialogOpen(false);
+      setUserToEdit(null);
+    } catch (error) {
+      console.error("Failed to update user:", error);
+      toast.error(error?.data?.message || "Failed to update user");
+    } finally {
+      setIsUpdating(false);
     }
   };
 
@@ -455,6 +516,10 @@ export default function AdminUsers() {
                                       <DropdownMenuItem onClick={() => openDetailDialog(user)}>
                                         <Eye className="mr-2 h-4 w-4" />
                                         View Details
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem onClick={() => openEditDialog(user)}>
+                                        <Pencil className="mr-2 h-4 w-4" />
+                                        Edit User
                                       </DropdownMenuItem>
                                       {user.role === "vendor" && !user.isVerified && (
                                         <DropdownMenuItem
@@ -700,6 +765,123 @@ export default function AdminUsers() {
                   <Ban className="mr-2 h-4 w-4" />
                   Delete User
                 </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit User Dialog */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Edit User</DialogTitle>
+            <DialogDescription>
+              Update user details. Changes apply to the selected profile.
+            </DialogDescription>
+          </DialogHeader>
+
+          {userToEdit && (
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2 col-span-2">
+                <label className="text-sm font-medium">Email</label>
+                <Input
+                  value={editForm.email}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, email: e.target.value }))}
+                  placeholder="user@example.com"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">First name</label>
+                <Input
+                  value={editForm.first_name}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, first_name: e.target.value }))}
+                  placeholder="First name"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Last name</label>
+                <Input
+                  value={editForm.last_name}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, last_name: e.target.value }))}
+                  placeholder="Last name"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Phone</label>
+                <Input
+                  value={editForm.phone}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, phone: e.target.value }))}
+                  placeholder="Phone"
+                />
+              </div>
+
+              {(userToEdit.role === "farmer" || userToEdit.role === "vendor") && (
+                <>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Province</label>
+                    <Input
+                      value={editForm.province}
+                      onChange={(e) => setEditForm((prev) => ({ ...prev, province: e.target.value }))}
+                      placeholder="Province"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">District</label>
+                    <Input
+                      value={editForm.district}
+                      onChange={(e) => setEditForm((prev) => ({ ...prev, district: e.target.value }))}
+                      placeholder="District"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Municipality</label>
+                    <Input
+                      value={editForm.municipality}
+                      onChange={(e) => setEditForm((prev) => ({ ...prev, municipality: e.target.value }))}
+                      placeholder="Municipality"
+                    />
+                  </div>
+                </>
+              )}
+
+              {userToEdit.role === "buyer" && (
+                <>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">City</label>
+                    <Input
+                      value={editForm.city}
+                      onChange={(e) => setEditForm((prev) => ({ ...prev, city: e.target.value }))}
+                      placeholder="City"
+                    />
+                  </div>
+                  <div className="space-y-2 col-span-2">
+                    <label className="text-sm font-medium">Address</label>
+                    <Input
+                      value={editForm.address}
+                      onChange={(e) => setEditForm((prev) => ({ ...prev, address: e.target.value }))}
+                      placeholder="Address"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)} disabled={isUpdating}>
+              Cancel
+            </Button>
+            <Button onClick={handleUpdateUser} disabled={isUpdating}>
+              {isUpdating ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                "Save Changes"
               )}
             </Button>
           </DialogFooter>

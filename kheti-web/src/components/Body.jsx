@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Accordion,
   AccordionContent,
@@ -16,7 +15,6 @@ import {
   Users,
   ArrowRight,
   CheckCircle2,
-  Zap
 } from "lucide-react";
 
 const Body = () => {
@@ -116,56 +114,75 @@ const Body = () => {
         </div>
       </section>
 
-      <section className="py-20 lg:py-28">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-secondary text-secondary-foreground text-sm font-medium mb-4">
-              <Zap className="h-4 w-4" />
-              Platform Features
-            </div>
-            <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-              Everything You Need to Succeed
-            </h2>
-            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              From real-time monitoring to AI-powered insights, Kheti provides all the tools 
-              modern farmers need to thrive.
-            </p>
-          </div>
+      <section className="relative overflow-hidden border-y border-primary/15 bg-[#ececec] py-12 sm:py-16 lg:py-20">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_10%_40%,rgba(31,111,67,0.1),transparent_45%),radial-gradient(circle_at_85%_60%,rgba(227,170,42,0.12),transparent_42%)]" />
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {features.map((feature, index) => {
-              const Icon = feature.icon;
-              return (
-                <Card 
-                  key={feature.title} 
-                  variant="interactive"
-                  className="animate-fade-in group"
-                  style={{ animationDelay: `${index * 100}ms` }}
-                >
-                  <CardHeader>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary mb-4 transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                      <Icon className="h-6 w-6" />
+        <div className="container relative mx-auto px-4">
+          <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
+            <div className="animate-fade-in lg:col-span-5" style={{ animationDelay: "90ms" }}>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-primary/80">
+                Platform Features
+              </p>
+
+              <h2 className="text-balance text-[2.1rem] font-semibold leading-[1.08] text-[#1f6f43] sm:text-5xl lg:text-[4rem]">
+                <span className='font-["Playfair_Display",Georgia,serif] text-[0.86em] font-normal tracking-tight'>
+                  Everything You
+                </span>
+                <span className="mt-2 block font-bold tracking-[-0.02em]">
+                  Need to<br />
+                  Succeed
+                </span>
+              </h2>
+
+              <p
+                className="mt-8 max-w-xl text-base leading-8 text-[#6a6d73] sm:text-[1.12rem]"
+                style={{ animation: "fadeIn 0.7s ease-out 220ms both" }}
+              >
+                From real-time monitoring to AI-powered insights, Kheti provides all the tools modern farmers need to thrive and grow sustainable income.
+              </p>
+            </div>
+
+            <div className="animate-fade-in lg:col-span-7" style={{ animationDelay: "180ms" }}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {features.map((feature, index) => {
+                  const Icon = feature.icon;
+                  return (
+                    <div
+                      key={feature.title}
+                      className="group rounded-2xl border border-border/50 bg-white/90 p-5 shadow-sm backdrop-blur-sm transition-all duration-300 hover:border-emerald-500/50 hover:-translate-y-1 hover:shadow-md animate-fade-in"
+                      style={{ animationDelay: `${index * 110}ms` }}
+                    >
+                      <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 transition-transform duration-300 group-hover:scale-110">
+                        <Icon className="h-6 w-6" />
+                      </div>
+                      <h3 className="mb-2 text-base font-semibold text-foreground">
+                        {feature.title}
+                      </h3>
+                      <p className="text-sm leading-relaxed text-muted-foreground">
+                        {feature.description}
+                      </p>
                     </div>
-                    <CardTitle className="text-lg">{feature.title}</CardTitle>
-                    <CardDescription className="text-muted-foreground">
-                      {feature.description}
-                    </CardDescription>
-                  </CardHeader>
-                </Card>
-              );
-            })}
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="py-20 lg:py-28 bg-secondary/30">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
+      <section className="relative overflow-hidden border-y border-primary/15 bg-[#ececec] py-12 sm:py-16 lg:py-20">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_60%,rgba(31,111,67,0.1),transparent_45%),radial-gradient(circle_at_80%_20%,rgba(227,170,42,0.12),transparent_42%)]" />
+
+        <div className="container relative mx-auto px-4">
+          <div className="text-center mb-16 animate-fade-in" style={{ animationDelay: "90ms" }}>
+            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.24em] text-primary/80">
+              Common Questions
+            </p>
+            <h2 className="text-3xl md:text-4xl font-bold text-[#1f6f43] mb-4">
               Frequently Asked Questions
             </h2>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Got questions? We've got answers.
+              Everything you need to know to get started with Kheti.
             </p>
           </div>
 
@@ -175,12 +192,13 @@ const Body = () => {
                 <AccordionItem
                   key={index}
                   value={`item-${index}`}
-                  className="bg-card border border-border rounded-xl px-6 data-[state=open]:border-primary/50 transition-colors"
+                  className="rounded-2xl border border-border/50 bg-white/90 px-6 backdrop-blur-sm transition-all duration-300 data-[state=open]:border-emerald-500/50 data-[state=open]:shadow-md animate-fade-in"
+                  style={{ animationDelay: `${index * 80}ms` }}
                 >
-                  <AccordionTrigger className="text-left text-foreground hover:text-primary hover:no-underline py-5 cursor-pointer">
+                  <AccordionTrigger className="text-left text-foreground hover:text-emerald-700 hover:no-underline py-5 cursor-pointer font-semibold">
                     {faq.question}
                   </AccordionTrigger>
-                  <AccordionContent className="text-muted-foreground pb-5">
+                  <AccordionContent className="text-muted-foreground pb-5 leading-relaxed">
                     {faq.answer}
                   </AccordionContent>
                 </AccordionItem>
@@ -190,30 +208,40 @@ const Body = () => {
         </div>
       </section>
 
-      <section className="py-20 bg-primary">
-        <div className="container mx-auto px-4 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-primary-foreground mb-4">
-            Ready to Transform Your Farming?
-          </h2>
-          <p className="text-lg text-primary-foreground/80 mb-8 max-w-xl mx-auto">
-            Join thousands of farmers already using Kheti to grow smarter and sell better.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+      <section className="relative overflow-hidden py-20 sm:py-24 lg:py-28 bg-gradient-to-r from-emerald-700 via-emerald-700 to-emerald-600">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_50%,rgba(255,255,255,0.1),transparent_50%)]" />
+        
+        <div className="container relative mx-auto px-4 text-center">
+          <div className="animate-fade-in" style={{ animationDelay: "90ms" }}>
+            <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-4">
+              Ready to Transform Your Farming?
+            </h2>
+            <p className="text-lg text-white/80 mb-8 max-w-xl mx-auto leading-relaxed">
+              Join thousands of farmers already using Kheti to grow smarter and sell better. Start free today, no credit card required.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-4 justify-center mb-8 animate-fade-in" style={{ animationDelay: "150ms" }}>
             <Link to="/register" className="cursor-pointer">
-              <Button size="xl" className="bg-primary-foreground text-primary hover:bg-primary-foreground/90 cursor-pointer">
+              <Button size="xl" className="bg-white text-emerald-700 hover:bg-white/90 cursor-pointer font-semibold">
                 Create Free Account
-                <ArrowRight className="h-5 w-5" />
+                <ArrowRight className="h-5 w-5 ml-2" />
               </Button>
             </Link>
           </div>
-          <div className="flex items-center justify-center gap-6 mt-8 text-primary-foreground/70 text-sm">
+
+          <div className="flex items-center justify-center gap-6 text-white/70 text-sm animate-fade-in" style={{ animationDelay: "200ms" }}>
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4" />
+              <CheckCircle2 className="h-4 w-4 text-white/80" />
               Free to start
             </div>
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4" />
-              No credit card required
+              <CheckCircle2 className="h-4 w-4 text-white/80" />
+              No credit card needed
+            </div>
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-white/80" />
+              Full feature access
             </div>
           </div>
         </div>

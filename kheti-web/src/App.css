@@ -180,3 +180,438 @@ select::-webkit-scrollbar-thumb {
 select::-webkit-scrollbar-thumb:hover {
   background: var(--accent);
 }
+
+/* Add 20px top gap for each home section except the hero. */
+.home-no-gaps > section {
+  padding-bottom: 32px;
+}
+
+.home-no-gaps > section:not(:first-child) {
+  padding-top: 32px;
+}
+
+/* =====================================================
+   Weather Section – Microsoft Weather-style Animations
+   ===================================================== */
+
+/* --- Container --- */
+.weather-section {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate; /* new stacking context */
+}
+
+.weather-content {
+  position: relative;
+  z-index: 2;
+}
+
+/* --- Sky Canvas (base layer) --- */
+.weather-sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.weather-sky--clear {
+  background: transparent;
+}
+
+.weather-sky--cloudy {
+  background: transparent;
+}
+
+.weather-sky--rainy {
+  background: transparent;
+}
+
+.dark .weather-sky--clear {
+  background: transparent;
+}
+
+.dark .weather-sky--cloudy {
+  background: transparent;
+}
+
+.dark .weather-sky--rainy {
+  background: transparent;
+}
+
+/* --- Sun orb + animated rays --- */
+.weather-sun-orb {
+  position: absolute;
+  top: -30px;
+  right: -40px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 200, 80, 0.6) 0%,
+    rgba(255, 180, 50, 0.25) 40%,
+    rgba(255, 195, 80, 0) 70%
+  );
+  z-index: 0;
+}
+
+.dark .weather-sun-orb {
+  background: radial-gradient(
+    circle,
+    rgba(180, 200, 255, 0.2) 0%,
+    rgba(140, 170, 255, 0.08) 40%,
+    transparent 70%
+  );
+}
+
+/* Rotating sun-ray layer */
+.weather-sun-rays {
+  position: absolute;
+  top: -70px;
+  right: -80px;
+  width: 340px;
+  height: 340px;
+  z-index: 0;
+  opacity: 0.35;
+}
+
+.dark .weather-sun-rays {
+  opacity: 0;
+}
+
+.weather-sun-rays svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* --- Cloud layers (3 depth tiers) --- */
+.weather-cloud {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(1px);
+  will-change: transform;
+}
+
+.weather-cloud::before,
+.weather-cloud::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: inherit;
+}
+
+/* base shape variants */
+.weather-cloud--lg {
+  width: 300px;
+  height: 80px;
+  background: radial-gradient(
+    ellipse at 50% 60%,
+    rgba(255, 255, 255, 0.92),
+    rgba(255, 255, 255, 0.3) 60%,
+    transparent 80%
+  );
+}
+
+.weather-cloud--md {
+  width: 220px;
+  height: 65px;
+  background: radial-gradient(
+    ellipse at 50% 60%,
+    rgba(255, 255, 255, 0.85),
+    rgba(255, 255, 255, 0.22) 60%,
+    transparent 80%
+  );
+}
+
+.weather-cloud--sm {
+  width: 160px;
+  height: 50px;
+  background: radial-gradient(
+    ellipse at 50% 60%,
+    rgba(255, 255, 255, 0.78),
+    rgba(255, 255, 255, 0.15) 60%,
+    transparent 80%
+  );
+}
+
+.dark .weather-cloud--lg,
+.dark .weather-cloud--md,
+.dark .weather-cloud--sm {
+  background: radial-gradient(
+    ellipse at 50% 60%,
+    rgba(140, 160, 190, 0.25),
+    rgba(140, 160, 190, 0.08) 60%,
+    transparent 80%
+  );
+}
+
+/* position tiers */
+.weather-cloud.cloud-1 {
+  top: 6%;
+  opacity: 0.95;
+}
+
+.weather-cloud.cloud-2 {
+  top: 22%;
+  opacity: 0.65;
+}
+
+.weather-cloud.cloud-3 {
+  top: 42%;
+  opacity: 0.5;
+}
+
+.weather-cloud.cloud-4 {
+  top: 60%;
+  opacity: 0.35;
+}
+
+/* --- Atmospheric haze --- */
+.weather-haze {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.25) 0%,
+    transparent 40%,
+    transparent 80%,
+    rgba(255, 255, 255, 0.15) 100%
+  );
+}
+
+.dark .weather-haze {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.2) 0%,
+    transparent 40%,
+    transparent 80%,
+    rgba(0, 0, 0, 0.15) 100%
+  );
+}
+
+/* --- Rain particle system --- */
+.weather-rain-container {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.weather-raindrop {
+  position: absolute;
+  top: -20px;
+  width: 2px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(120, 160, 220, 0.5) 40%,
+    rgba(120, 160, 220, 0.7)
+  );
+  animation: raindrop-fall linear infinite;
+}
+
+.dark .weather-raindrop {
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(100, 140, 200, 0.3) 40%,
+    rgba(100, 140, 200, 0.5)
+  );
+}
+
+@keyframes raindrop-fall {
+  0% {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(calc(100vh + 20px));
+    opacity: 0;
+  }
+}
+
+/* --- Floating light particles (dust motes / pollen) --- */
+.weather-particles-container {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.weather-particle {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 215, 100, 0.7),
+    rgba(255, 215, 100, 0) 70%
+  );
+  animation: particle-float linear infinite;
+}
+
+.dark .weather-particle {
+  background: radial-gradient(
+    circle,
+    rgba(180, 200, 255, 0.3),
+    rgba(180, 200, 255, 0) 70%
+  );
+}
+
+@keyframes particle-float {
+  0% {
+    transform: translate(0, 0) scale(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+    transform: translate(10px, -20px) scale(1);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(40px, -80px) scale(0.4);
+    opacity: 0;
+  }
+}
+
+/* --- Card entrance stagger --- */
+@keyframes weather-card-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.97);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.weather-card-animate {
+  animation: weather-card-enter 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.weather-card-animate:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+/* --- Animated temperature counter glow --- */
+.weather-temp-glow {
+  position: relative;
+  display: inline-block;
+}
+
+.weather-temp-glow::after {
+  content: "";
+  position: absolute;
+  inset: -8px -12px;
+  border-radius: 16px;
+  background: radial-gradient(
+    ellipse,
+    rgba(255, 180, 50, 0.12),
+    transparent 70%
+  );
+  z-index: -1;
+  animation: temp-glow-pulse 3s ease-in-out infinite;
+}
+
+.dark .weather-temp-glow::after {
+  background: radial-gradient(
+    ellipse,
+    rgba(140, 180, 255, 0.08),
+    transparent 70%
+  );
+}
+
+@keyframes temp-glow-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+/* --- Weather icon bounce --- */
+.weather-icon-bounce {
+  animation: icon-gentle-bounce 3s ease-in-out infinite;
+}
+
+@keyframes icon-gentle-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+/* --- Hourly card hover lift --- */
+.weather-hourly-item {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.weather-hourly-item:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+/* --- Daily row slide-in --- */
+@keyframes daily-row-enter {
+  0% {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.weather-daily-row {
+  animation: daily-row-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* stagger the daily rows */
+.weather-daily-row:nth-child(1) { animation-delay: 0.05s; }
+.weather-daily-row:nth-child(2) { animation-delay: 0.1s; }
+.weather-daily-row:nth-child(3) { animation-delay: 0.15s; }
+.weather-daily-row:nth-child(4) { animation-delay: 0.2s; }
+.weather-daily-row:nth-child(5) { animation-delay: 0.25s; }
+.weather-daily-row:nth-child(6) { animation-delay: 0.3s; }
+.weather-daily-row:nth-child(7) { animation-delay: 0.35s; }
+
+/* --- Reduced motion --- */
+@media (prefers-reduced-motion: reduce) {
+  .weather-raindrop,
+  .weather-particle,
+  .weather-icon-bounce,
+  .weather-card-animate,
+  .weather-daily-row,
+  .weather-hourly-item,
+  .weather-temp-glow::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

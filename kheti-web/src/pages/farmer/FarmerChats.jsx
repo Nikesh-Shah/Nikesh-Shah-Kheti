@@ -101,6 +101,20 @@ export default function FarmerChat() {
       socket.off("new:message", handleGlobalNewMessage);
     };
   }, [authUserId, refetchChats]);
+
+  // Join all chat rooms so incoming messages are received in real time for sidebar updates
+  useEffect(() => {
+    const socket = getSocket();
+    const chatIds = chatsData?.data?.map((chat) => chat.chat_id) || [];
+
+    if (!socket || chatIds.length === 0) return;
+
+    chatIds.forEach((chatId) => joinChat(chatId));
+
+    return () => {
+      chatIds.forEach((chatId) => leaveChat(chatId));
+    };
+  }, [chatsData?.data]);
   
   // Load initial messages when chat is selected
   useEffect(() => {
@@ -133,7 +147,10 @@ export default function FarmerChat() {
     // Listen for new messages in selected chat
     const handleNewMessage = (message) => {
       if (message.chat_id === selectedChat.chat_id) {
-        setMessages((prev) => [...prev, message]);
+        setMessages((prev) => {
+          if (prev.some((msg) => msg.message_id === message.message_id)) return prev;
+          return [...prev, message];
+        });
         scrollToBottom();
         
         // Mark as read if not sent by current user
@@ -161,14 +178,14 @@ export default function FarmerChat() {
     };
 
     socket.on("new:message", handleNewMessage);
-    socket.on("typing:start", handleTypingStart);
-    socket.on("typing:stop", handleTypingStop);
+    socket.on("user:typing", handleTypingStart);
+    socket.on("user:stopped_typing", handleTypingStop);
 
     return () => {
       leaveChat(selectedChat.chat_id);
       socket.off("new:message", handleNewMessage);
-      socket.off("typing:start", handleTypingStart);
-      socket.off("typing:stop", handleTypingStop);
+      socket.off("user:typing", handleTypingStart);
+      socket.off("user:stopped_typing", handleTypingStop);
     };
   }, [selectedChat, authUserId, markAsRead]);
   

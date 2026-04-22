@@ -46,6 +46,7 @@ export default function BuyerChats() {
     data: chatsData,
     isLoading: chatsLoading,
     error: chatsError,
+    refetch: refetchChats,
   } = useGetUserChatsQuery(authUserId, {
     skip: !authUserId,
   });
@@ -95,6 +96,36 @@ export default function BuyerChats() {
       initializeSocket(token);
     }
   }, [token]);
+
+  // Keep chat list in sync by joining all rooms from sidebar chats
+  useEffect(() => {
+    const socket = getSocket();
+    const chatIds = chatsData?.data?.map((chat) => chat.chat_id) || [];
+
+    if (!socket || chatIds.length === 0) return;
+
+    chatIds.forEach((chatId) => joinChat(chatId));
+
+    return () => {
+      chatIds.forEach((chatId) => leaveChat(chatId));
+    };
+  }, [chatsData?.data]);
+
+  // Refetch chats on any new room message so sidebar timestamps/snippets stay fresh
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !authUserId) return;
+
+    const handleGlobalNewMessage = () => {
+      refetchChats();
+    };
+
+    socket.on("new:message", handleGlobalNewMessage);
+
+    return () => {
+      socket.off("new:message", handleGlobalNewMessage);
+    };
+  }, [authUserId, refetchChats]);
 
   // Real-time message & typing listeners (re-register when selectedChat changes)
   useEffect(() => {

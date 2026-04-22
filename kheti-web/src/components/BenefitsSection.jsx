@@ -35,40 +35,58 @@ const BenefitsSection = () => {
   ];
 
   return (
-    <section className="py-20 lg:py-28">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-16">
-          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-            Why Farmers Choose Kheti
-          </h2>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Real outcomes that matter to your farm and your family
-          </p>
-        </div>
+    <section className="relative overflow-hidden border-y border-primary/15 bg-[#ececec] py-12 sm:py-16 lg:py-20">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_50%,rgba(31,111,67,0.1),transparent_45%),radial-gradient(circle_at_80%_20%,rgba(227,170,42,0.12),transparent_42%)]" />
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {benefits.map((benefit, index) => {
-            const Icon = benefit.icon;
-            return (
-              <div
-                key={benefit.title}
-                className="flex gap-4 p-6 rounded-2xl bg-card border border-border hover:border-primary/50 hover:shadow-lg transition-all duration-300 animate-fade-in"
-                style={{ animationDelay: `${index * 100}ms` }}
-              >
-                <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
-                  <Icon className="h-6 w-6 text-primary" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-foreground mb-1">
-                    {benefit.title}
-                  </h3>
-                  <p className="text-muted-foreground text-sm">
-                    {benefit.description}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
+      <div className="container relative mx-auto px-4">
+        <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
+          <div className="animate-fade-in lg:col-span-5" style={{ animationDelay: "90ms" }}>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-primary/80">
+              Proven Results
+            </p>
+
+            <h2 className="text-balance text-[2.1rem] font-semibold leading-[1.08] text-[#1f6f43] sm:text-5xl lg:text-[4rem]">
+              <span className='font-["Playfair_Display",Georgia,serif] text-[0.86em] font-normal tracking-tight'>
+                Why Farmers
+              </span>
+              <span className="mt-2 block font-bold tracking-[-0.02em]">
+                Choose<br />
+                Kheti
+              </span>
+            </h2>
+
+            <p
+              className="mt-8 max-w-xl text-base leading-8 text-[#6a6d73] sm:text-[1.12rem]"
+              style={{ animation: "fadeIn 0.7s ease-out 220ms both" }}
+            >
+              Real outcomes that matter to your farm and your family. From higher productivity to better market access, Kheti delivers tangible benefits across all aspects of your agricultural operation.
+            </p>
+          </div>
+
+          <div className="animate-fade-in lg:col-span-7" style={{ animationDelay: "180ms" }}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {benefits.map((benefit, index) => {
+                const Icon = benefit.icon;
+                return (
+                  <div
+                    key={benefit.title}
+                    className="group rounded-2xl border border-border/50 bg-white/90 p-5 shadow-sm backdrop-blur-sm transition-all duration-300 hover:border-emerald-500/50 hover:-translate-y-1 hover:shadow-md animate-fade-in"
+                    style={{ animationDelay: `${index * 110}ms` }}
+                  >
+                    <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 transition-transform duration-300 group-hover:scale-110">
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <h3 className="mb-2 text-base font-semibold text-foreground">
+                      {benefit.title}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {benefit.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
     </section>

@@ -30,11 +30,31 @@ const About = () => {
     subject: "",
     message: "",
   });
+  const [submitState, setSubmitState] = useState({ status: "idle", message: "" });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    alert("Message sent! We'll get back to you within 24 hours.");
-    setFormData({ name: "", email: "", subject: "", message: "" });
+    setSubmitState({ status: "loading", message: "" });
+
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/contact`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data?.error || "Failed to send message");
+      }
+
+      setSubmitState({ status: "success", message: "Message sent! We'll get back to you within 24 hours." });
+      setFormData({ name: "", email: "", subject: "", message: "" });
+    } catch (error) {
+      setSubmitState({ status: "error", message: error.message || "Something went wrong." });
+    }
   };
 
   const stats = [
@@ -104,10 +124,7 @@ const About = () => {
 
         <div className="container mx-auto px-4 relative z-10">
           <div className="max-w-3xl mx-auto text-center">
-            <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-full mb-6">
-              <Leaf className="h-4 w-4" />
-              <span className="text-sm font-medium">About Kheti</span>
-            </div>
+
             <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-6">
               Empowering Farmers,
               <span className="text-primary"> Connecting Communities</span>
@@ -122,14 +139,14 @@ const About = () => {
       </section>
 
       {/* Stats Section */}
-      <section className="py-16 bg-primary">
+      <section className="py-16">
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             {stats.map((stat, index) => (
               <div key={index} className="text-center">
-                <stat.icon className="h-8 w-8 text-primary-foreground/80 mx-auto mb-3" />
-                <div className="text-3xl md:text-4xl font-bold text-primary-foreground mb-1">{stat.number}</div>
-                <div className="text-primary-foreground/80 text-sm">{stat.label}</div>
+                <stat.icon className="h-8 w-8 text-primary mx-auto mb-3" />
+                <div className="text-3xl md:text-4xl font-bold text-primary mb-1">{stat.number}</div>
+                <div className="text-primary text-sm">{stat.label}</div>
               </div>
             ))}
           </div>
@@ -242,10 +259,10 @@ const About = () => {
             </p>
           </div>
 
-          <div className="grid lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
+          <div className="grid lg:grid-cols-3 gap-8 max-w-6xl mx-auto items-stretch">
             {/* Contact Info */}
-            <div className="space-y-6">
-              <Card className="border-0 shadow-md bg-card">
+            <div className="grid h-full grid-rows-3 gap-6">
+              <Card className="border-0 shadow-md bg-card h-full">
                 <CardContent className="p-6">
                   <div className="flex items-start gap-4">
                     <div className="h-12 w-12 bg-primary/10 rounded-xl flex items-center justify-center shrink-0">
@@ -262,7 +279,7 @@ const About = () => {
                 </CardContent>
               </Card>
 
-              <Card className="border-0 shadow-md bg-card">
+              <Card className="border-0 shadow-md bg-card h-full">
                 <CardContent className="p-6">
                   <div className="flex items-start gap-4">
                     <div className="h-12 w-12 bg-primary/10 rounded-xl flex items-center justify-center shrink-0">
@@ -280,7 +297,7 @@ const About = () => {
                 </CardContent>
               </Card>
 
-              <Card className="border-0 shadow-md bg-card">
+              <Card className="border-0 shadow-md bg-card h-full">
                 <CardContent className="p-6">
                   <div className="flex items-start gap-4">
                     <div className="h-12 w-12 bg-primary/10 rounded-xl flex items-center justify-center shrink-0">
@@ -298,29 +315,13 @@ const About = () => {
                 </CardContent>
               </Card>
 
-              <Card className="border-0 shadow-md bg-card">
-                <CardContent className="p-6">
-                  <div className="flex items-start gap-4">
-                    <div className="h-12 w-12 bg-primary/10 rounded-xl flex items-center justify-center shrink-0">
-                      <Clock className="h-6 w-6 text-primary" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-foreground mb-1">Working Hours</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Sun - Fri: 9:00 AM - 6:00 PM
-                        <br />
-                        Saturday: Closed
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+
             </div>
 
             {/* Contact Form */}
-            <div className="lg:col-span-2">
-              <Card className="border-0 shadow-lg bg-card">
-                <CardContent className="p-8">
+            <div className="lg:col-span-2 h-full">
+              <Card className="border-0 shadow-lg bg-card h-full">
+                <CardContent className="p-8 h-full">
                   <form onSubmit={handleSubmit} className="space-y-6">
                     <div className="grid md:grid-cols-2 gap-6">
                       <div className="space-y-2">
@@ -369,9 +370,19 @@ const About = () => {
                       />
                     </div>
 
-                    <Button type="submit" size="lg" className="w-full">
+                    {submitState.status !== "idle" && (
+                      <div
+                        className={`text-sm ${
+                          submitState.status === "error" ? "text-destructive" : "text-primary"
+                        }`}
+                      >
+                        {submitState.message}
+                      </div>
+                    )}
+
+                    <Button type="submit" size="lg" className="w-full" disabled={submitState.status === "loading"}>
                       <Send className="h-4 w-4 mr-2" />
-                      Send Message
+                      {submitState.status === "loading" ? "Sending..." : "Send Message"}
                     </Button>
                   </form>
                 </CardContent>

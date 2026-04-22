@@ -1,74 +1,49 @@
-import { UserPlus, Wifi, Brain, ShoppingCart } from "lucide-react";
-
 const HowItWorks = () => {
-  const steps = [
-    {
-      icon: UserPlus,
-      step: "01",
-      title: "Register Your Farm",
-      description: "Create your free account and add your farm details, location, and crops.",
-    },
-    {
-      icon: Wifi,
-      step: "02",
-      title: "Connect Sensors / Enter Data",
-      description: "Link IoT sensors or manually input soil and climate data for analysis.",
-    },
-    {
-      icon: Brain,
-      step: "03",
-      title: "Get AI Recommendations",
-      description: "Receive personalized crop suggestions based on your unique conditions.",
-    },
-    {
-      icon: ShoppingCart,
-      step: "04",
-      title: "Sell Directly to Buyers",
-      description: "List your produce and connect with buyers—no middlemen involved.",
-    },
-  ];
-
   return (
-    <section className="py-20 lg:py-28 bg-secondary/30">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-16">
-          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-            How It Works
-          </h2>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Get started in minutes with our simple four-step process
-          </p>
-        </div>
+    <section className="relative overflow-hidden border-y border-primary/15 bg-[#ececec] py-12 sm:py-16 lg:py-20">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_12%_18%,rgba(32,96,62,0.08),transparent_44%),radial-gradient(circle_at_88%_80%,rgba(227,170,42,0.12),transparent_42%)]" />
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {steps.map((item, index) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.title}
-                className="relative text-center animate-fade-in"
-                style={{ animationDelay: `${index * 100}ms` }}
-              >
-                {index < steps.length - 1 && (
-                  <div className="hidden lg:block absolute top-12 left-[60%] w-[80%] h-0.5 bg-gradient-to-r from-primary/50 to-primary/20" />
-                )}
-                
-                <div className="relative inline-flex items-center justify-center w-24 h-24 rounded-full bg-primary/10 mb-6">
-                  <Icon className="h-10 w-10 text-primary" />
-                  <span className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold flex items-center justify-center">
-                    {item.step}
-                  </span>
-                </div>
-                
-                <h3 className="text-xl font-semibold text-foreground mb-2">
-                  {item.title}
-                </h3>
-                <p className="text-muted-foreground">
-                  {item.description}
-                </p>
+      <div className="container relative mx-auto px-4">
+        <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
+          <div className="animate-fade-in lg:col-span-5" style={{ animationDelay: "90ms" }}>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-primary/80">
+              Smart Farming, Reimagined
+            </p>
+
+            <h2 className="text-balance text-[2.1rem] font-semibold leading-[1.08] text-[#1f6f43] sm:text-5xl lg:text-[4rem]">
+              <span className='font-["Playfair_Display",Georgia,serif] text-[0.86em] font-normal tracking-tight'>
+                Experience the
+              </span>
+              <span className="block mt-2 font-bold tracking-[-0.02em]">
+                "Gold Standard"<br />
+                of Modern Farming
+              </span>
+            </h2>
+
+            <p
+              className="mt-8 max-w-xl text-base leading-8 text-[#6a6d73] sm:text-[1.12rem]"
+              style={{ animation: "fadeIn 0.7s ease-out 220ms both" }}
+            >
+              Kheti brings precision tools, practical AI guidance, and direct market access into one
+              seamless flow. From field data to buyer delivery, every step is designed to help farmers
+              operate smarter, reduce uncertainty, and grow consistent income.
+            </p>
+          </div>
+
+          <div className="animate-fade-in lg:col-span-7" style={{ animationDelay: "180ms" }}>
+            <div className="group relative overflow-hidden rounded-sm border border-black/10 bg-white shadow-[0_24px_60px_rgba(20,28,44,0.2)]">
+              <img
+                src="/womanwithorange.png"
+                alt="Farmer field view"
+                className="h-[320px] w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03] sm:h-[420px] lg:h-[520px]"
+              />
+
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/35 to-transparent" />
+              <div className="absolute left-5 top-5 rounded-full border border-white/30 bg-black/30 px-4 py-1 text-[11px] font-medium uppercase tracking-[0.22em] text-white backdrop-blur-sm">
+                Kheti Vision
               </div>
-            );
-          })}
+            </div>
+          </div>
         </div>
       </div>
     </section>

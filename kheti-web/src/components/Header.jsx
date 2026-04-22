@@ -13,7 +13,7 @@ import { getSocket } from "@/config/socket";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 
-const Header = () => {
+const Header = ({ transparent = false }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -96,24 +96,68 @@ const Header = () => {
     setMobileMenuOpen(false);
   };
 
+  const isTransparent = transparent;
+  const headerClasses = isTransparent
+    ? "absolute top-0 left-0 right-0 z-50 w-full bg-transparent text-primary-foreground"
+    : "sticky top-0 z-50 w-full border-b border-border/50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80";
+
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <header className={headerClasses}>
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
         <Link to="/" className="flex items-center gap-2 group">
           <div className="flex h-12 w-auto items-center justify-center rounded-xl transition-transform group-hover:scale-110">
-            <img src="/khetipng4.png" alt="Kheti" className="h-8 w-auto object-contain" />
+            <img
+              src={isTransparent ? "/khetiwhite.png" : "/khetipng4.png"}
+              alt="Kheti"
+              className="h-8 w-auto object-contain"
+            />
           </div>
         </Link>
+                <form onSubmit={handleSearchSubmit} className="hidden md:flex items-center gap-2 w-[320px]">
+          <div className="relative w-full">
+            <Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${
+              isTransparent ? "text-primary-foreground/80" : "text-muted-foreground"
+            }`} />
+            <Input
+              type="search"
+              placeholder="Search products..."
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              className={`pl-9 ${
+                isTransparent
+                  ? "bg-white/10 text-white placeholder:text-white/70 border-white/30 focus-visible:ring-white/40"
+                  : ""
+              }`}
+            />
+          </div>
+          <Button
+            type="submit"
+            variant={isTransparent ? "ghost" : "secondary"}
+            aria-label="Search"
+            title="Search"
+            className={`px-3 ${
+              isTransparent ? "bg-white/15 text-white hover:bg-white/25 border border-white/30" : ""
+            }`}
+          >
+            <Search className="h-4 w-4" />
+          </Button>
+        </form>
 
         <nav className="hidden md:flex items-center gap-1">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               to={link.href}
-              className={`px-5 py-2.5 text-base font-medium transition-colors relative after:absolute after:bottom-0 after:left-0 after:h-0.5 after:bg-primary after:transition-all after:duration-500 ${
+              className={`px-5 py-2.5 text-base font-medium transition-colors relative after:absolute after:bottom-0 after:left-0 after:h-0.5 after:transition-all after:duration-500 ${
+                isTransparent ? "after:bg-primary-foreground" : "after:bg-primary"
+              } ${
                 isActive(link.href)
-                  ? "text-foreground after:w-full"
-                  : "text-muted-foreground hover:text-foreground after:w-0 hover:after:w-full"
+                  ? isTransparent
+                    ? "text-primary-foreground after:w-full"
+                    : "text-foreground after:w-full"
+                  : isTransparent
+                    ? "text-primary-foreground/80 hover:text-primary-foreground after:w-0 hover:after:w-full"
+                    : "text-muted-foreground hover:text-foreground after:w-0 hover:after:w-full"
               }`}
             >
               {link.label}
@@ -121,29 +165,29 @@ const Header = () => {
           ))}
         </nav>
 
-        <form onSubmit={handleSearchSubmit} className="hidden md:flex items-center gap-2 w-[320px]">
-          <div className="relative w-full">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search products..."
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              className="pl-9"
-            />
-          </div>
-          <Button type="submit" variant="secondary" className="px-3">
-            Search
-          </Button>
-        </form>
+
 
         {!isAuthenticated && (
           <div className="hidden md:flex items-center gap-3">
             <Link to="/login">
-              <Button variant="ghost" className="cursor-pointer">Log in</Button>
+              <Button
+                variant="ghost"
+                className={`cursor-pointer ${
+                  isTransparent ? "text-white hover:bg-white/10" : ""
+                }`}
+              >
+                Log in
+              </Button>
             </Link>
             <Link to="/register">
-              <Button variant="default" className="cursor-pointer">Get Started</Button>
+              <Button
+                variant="default"
+                className={`cursor-pointer ${
+                  isTransparent ? "bg-white text-primary hover:bg-white/90" : ""
+                }`}
+              >
+                Get Started
+              </Button>
             </Link>
           </div>
         )}
@@ -190,7 +234,9 @@ const Header = () => {
             </>
           )}
           <button
-            className="p-2 rounded-lg hover:bg-secondary cursor-pointer"
+            className={`p-2 rounded-lg cursor-pointer ${
+              isTransparent ? "text-white hover:bg-white/10" : "hover:bg-secondary"
+            }`}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           >
             {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
