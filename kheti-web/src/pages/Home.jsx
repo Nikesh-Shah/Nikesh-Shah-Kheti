@@ -18,7 +18,6 @@ const Home = () => {
   const { user, isAuthenticated } = useSelector((state) => state.auth)
 
   useEffect(() => {
-    // Redirect authenticated users to their respective dashboards
     if (isAuthenticated && user) {
       if (user.role === 'FARMER') {
         navigate('/farmer/dashboard', { replace: true })
@@ -27,15 +26,12 @@ const Home = () => {
       } else if (user.role === 'ADMIN') {
         navigate('/admin/dashboard', { replace: true })
       }
-      // Buyers are allowed to stay on Home page
     }
   }, [isAuthenticated, user, navigate])
 
   if (isAuthenticated && user?.role === 'BUYER') {
     return <BuyerHome />
   }
-
-  // Show home page only for non-authenticated users
   return (
     <div>
       <Header />
