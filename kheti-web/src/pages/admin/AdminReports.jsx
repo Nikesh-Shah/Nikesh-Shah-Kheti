@@ -30,13 +30,14 @@ import {
   TrendingUp,
   Calendar,
   Loader2,
-  IndianRupee,
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { useGetAllUsersQuery } from "@/store/api/userApi";
 import { useGetAllOrdersQuery } from "@/store/api/orderApi";
 import { useGetAllProductsQuery } from "@/store/api/productApi";
 import { useGetAllCategoriesQuery } from "@/store/api/categoryApi";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 
 const COLORS = [
   "hsl(220, 70%, 50%)",   // Blue
@@ -206,23 +207,124 @@ export default function AdminReports() {
   }, [users, orders]);
 
   const handleExportReport = () => {
-    const report = {
-      generatedDate: new Date().toISOString(),
-      timeRange,
-      summary: stats,
-      userGrowthData,
-      orderTrends,
-      cropDistribution,
-      regionData,
+    const doc = new jsPDF("p", "mm", "a4");
+    const pageWidth = doc.internal.pageSize.getWidth();
+    let yPosition = 16;
+
+    const rangeLabelMap = {
+      "1m": "Last month",
+      "3m": "Last 3 months",
+      "6m": "Last 6 months",
+      "1y": "Last year",
     };
-    
-    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `admin-report-${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+
+    doc.setFontSize(18);
+    doc.text("System Reports", pageWidth / 2, yPosition, { align: "center" });
+    yPosition += 8;
+
+    doc.setFontSize(10);
+    doc.setTextColor(100, 100, 100);
+    doc.text(`Generated: ${new Date().toLocaleString("en-IN")}`, pageWidth / 2, yPosition, { align: "center" });
+    yPosition += 5;
+    doc.text(`Period: ${rangeLabelMap[timeRange] || "All time"}`, pageWidth / 2, yPosition, { align: "center" });
+    yPosition += 10;
+
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(12);
+    doc.text("Summary", 14, yPosition);
+    yPosition += 4;
+
+    autoTable(doc, {
+      startY: yPosition,
+      head: [["Metric", "Value"]],
+      body: [
+        ["Total Users", stats.totalUsers.toLocaleString()],
+        ["Total Farms", stats.totalFarms.toLocaleString()],
+        ["Total Orders", stats.totalOrders.toLocaleString()],
+        ["Avg. Order Value", `Rs. ${Math.round(stats.avgOrderValue).toLocaleString("en-IN")}`],
+      ],
+      theme: "striped",
+      headStyles: { fillColor: [34, 139, 34] },
+      margin: { left: 14, right: 14 },
+    });
+
+    yPosition = doc.lastAutoTable.finalY + 10;
+
+    if (userGrowthData.length > 0) {
+      doc.setFontSize(12);
+      doc.text("User Growth", 14, yPosition);
+      yPosition += 4;
+
+      autoTable(doc, {
+        startY: yPosition,
+        head: [["Month", "Farmers", "Buyers"]],
+        body: userGrowthData.map((row) => [
+          row.month,
+          row.farmers.toLocaleString(),
+          row.buyers.toLocaleString(),
+        ]),
+        theme: "striped",
+        headStyles: { fillColor: [34, 139, 34] },
+        margin: { left: 14, right: 14 },
+      });
+
+      yPosition = doc.lastAutoTable.finalY + 10;
+    }
+
+    if (orderTrends.length > 0) {
+      doc.setFontSize(12);
+      doc.text("Order Trends", 14, yPosition);
+      yPosition += 4;
+
+      autoTable(doc, {
+        startY: yPosition,
+        head: [["Month", "Orders"]],
+        body: orderTrends.map((row) => [row.month, row.orders.toLocaleString()]),
+        theme: "striped",
+        headStyles: { fillColor: [34, 139, 34] },
+        margin: { left: 14, right: 14 },
+      });
+
+      yPosition = doc.lastAutoTable.finalY + 10;
+    }
+
+    if (cropDistribution.length > 0) {
+      doc.setFontSize(12);
+      doc.text("Popular Crops", 14, yPosition);
+      yPosition += 4;
+
+      autoTable(doc, {
+        startY: yPosition,
+        head: [["Category", "Share (%)"]],
+        body: cropDistribution.map((row) => [row.name, `${row.value}%`]),
+        theme: "striped",
+        headStyles: { fillColor: [34, 139, 34] },
+        margin: { left: 14, right: 14 },
+      });
+
+      yPosition = doc.lastAutoTable.finalY + 10;
+    }
+
+    if (regionData.length > 0) {
+      doc.setFontSize(12);
+      doc.text("Regional Distribution", 14, yPosition);
+      yPosition += 4;
+
+      autoTable(doc, {
+        startY: yPosition,
+        head: [["Region", "Farms", "Orders"]],
+        body: regionData.map((row) => [
+          row.region,
+          row.farms.toLocaleString(),
+          row.orders.toLocaleString(),
+        ]),
+        theme: "striped",
+        headStyles: { fillColor: [34, 139, 34] },
+        margin: { left: 14, right: 14 },
+      });
+    }
+
+    doc.save(`admin-report-${new Date().toISOString().split("T")[0]}.pdf`);
   };
 
   if (usersLoading || ordersLoading || productsLoading) {
@@ -265,7 +367,7 @@ export default function AdminReports() {
             </Select>
             <Button onClick={handleExportReport}>
               <Download className="mr-2 h-4 w-4" />
-              Export Report
+              Export PDF
             </Button>
           </div>
         </div>
