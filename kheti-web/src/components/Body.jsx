@@ -16,6 +16,7 @@ import {
   ArrowRight,
   CheckCircle2,
 } from "lucide-react";
+import { useGetPublicStatsQuery } from "@/store/api/statsApi";
 
 const Body = () => {
   const features = [
@@ -51,12 +52,9 @@ const Body = () => {
     },
   ];
 
-  const stats = [
-    { value: "5,000+", label: "Active Farmers" },
-    { value: "15,000+", label: "Products Listed" },
-    { value: "₹2Cr+", label: "Transactions" },
-    { value: "98%", label: "Satisfaction" },
-  ];
+  const { data: statsData, isLoading: statsLoading, isError: statsError } =
+    useGetPublicStatsQuery();
+  const stats = statsData?.stats || [];
 
   const faqs = [
     {
@@ -95,22 +93,40 @@ const Body = () => {
     <>
       <section className="py-12 bg-secondary/50 border-y border-border">
         <div className="container mx-auto px-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-            {stats.map((stat, index) => (
-              <div 
-                key={stat.label} 
-                className="text-center animate-fade-in"
-                style={{ animationDelay: `${index * 100}ms` }}
-              >
-                <div className="text-3xl md:text-4xl font-bold text-primary mb-1">
-                  {stat.value}
+          {statsLoading && (
+            <div className="text-center text-muted-foreground">Loading stats...</div>
+          )}
+
+          {statsError && (
+            <div className="text-center text-muted-foreground">
+              Unable to load stats right now.
+            </div>
+          )}
+
+          {!statsLoading && !statsError && stats.length === 0 && (
+            <div className="text-center text-muted-foreground">
+              No stats available.
+            </div>
+          )}
+
+          {!statsLoading && !statsError && stats.length > 0 && (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+              {stats.map((stat, index) => (
+                <div
+                  key={stat.key || stat.label}
+                  className="text-center animate-fade-in"
+                  style={{ animationDelay: `${index * 100}ms` }}
+                >
+                  <div className="text-3xl md:text-4xl font-bold text-primary mb-1">
+                    {stat.value}
+                  </div>
+                  <div className="text-sm text-muted-foreground font-medium">
+                    {stat.label}
+                  </div>
                 </div>
-                <div className="text-sm text-muted-foreground font-medium">
-                  {stat.label}
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
