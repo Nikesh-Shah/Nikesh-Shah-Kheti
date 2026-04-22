@@ -9,6 +9,7 @@ import { useGetReturnsByUserIdQuery, useCancelReturnMutation } from "@/store/api
 import { useGetOrdersByUserIdQuery } from "@/store/api/orderApi";
 import { toast } from "sonner";
 import { useMemo } from "react";
+import { selectCurrentUser } from "@/store/slices/authSlice";
 
 const getStatusBadge = (status) => {
   const statusConfig = {
@@ -45,15 +46,16 @@ const getOrderStatusBadge = (status) => {
 };
 
 export default function BuyerReturns() {
-  const { user } = useSelector((state) => state.auth);
+  const user = useSelector(selectCurrentUser);
+  const userId = user?.id || user?.user_id;
 
   // Fetch returns
   const {
     data: returnsData,
     isLoading: returnsLoading,
     error: returnsError,
-  } = useGetReturnsByUserIdQuery(user?.id, {
-    skip: !user?.id,
+  } = useGetReturnsByUserIdQuery(userId, {
+    skip: !userId,
   });
 
   // Fetch orders to get cancelled ones
@@ -61,17 +63,19 @@ export default function BuyerReturns() {
     data: ordersData,
     isLoading: ordersLoading,
     error: ordersError,
-  } = useGetOrdersByUserIdQuery(user?.id, {
-    skip: !user?.id,
+  } = useGetOrdersByUserIdQuery(userId, {
+    skip: !userId,
   });
 
   const [cancelReturn, { isLoading: isCancelling }] = useCancelReturnMutation();
 
   // Extract returns and cancelled orders
-  const returns = returnsData?.data || [];
+  const returns = Array.isArray(returnsData)
+    ? returnsData
+    : returnsData?.data || [];
   const cancelledOrders = useMemo(() => {
-    if (!ordersData?.data) return [];
-    return ordersData.data.filter((order) => order.status === "CANCELLED");
+    const orders = Array.isArray(ordersData) ? ordersData : ordersData?.data || [];
+    return orders.filter((order) => order.status === "CANCELLED");
   }, [ordersData]);
 
   const handleCancelReturn = async (returnId) => {
