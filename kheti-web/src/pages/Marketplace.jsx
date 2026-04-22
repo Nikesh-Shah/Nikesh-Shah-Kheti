@@ -284,7 +284,19 @@ const Marketplace = () => {
 
           {/* Products Grid */}
           {isLoading ? (
-            <div className="text-center py-20">Loading products...</div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {Array.from({ length: 8 }).map((_, index) => (
+                <div
+                  key={`product-skeleton-${index}`}
+                  className="rounded-2xl border border-border bg-card p-4 animate-pulse"
+                >
+                  <div className="h-40 w-full rounded-xl bg-muted mb-4" />
+                  <div className="h-4 w-3/4 rounded bg-muted mb-2" />
+                  <div className="h-4 w-1/2 rounded bg-muted mb-4" />
+                  <div className="h-8 w-full rounded bg-muted" />
+                </div>
+              ))}
+            </div>
           ) : isError ? (
             <div className="text-center py-20 text-red-500">Failed to load products. Please try again later.</div>
           ) : sortedProducts.length > 0 ? (
