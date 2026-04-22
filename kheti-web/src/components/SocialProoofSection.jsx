@@ -1,116 +1,119 @@
+import { useMemo } from "react";
 import { Star, MapPin, Quote } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { useGetTopRatingsQuery } from "@/store/api/reviewApi";
 
 const SocialProofSection = () => {
-  const testimonials = [
-    {
-      name: "Ram Bahadur Thapa",
-      location: "Chitwan",
-      role: "Rice Farmer",
-      quote: "Kheti's AI recommended I switch to SRI method. My yield increased by 35% in just one season!",
-      rating: 5,
-    },
-    {
-      name: "Sita Kumari Gurung",
-      location: "Pokhara",
-      role: "Vegetable Farmer",
-      quote: "I now sell directly to restaurants in Kathmandu. No more middlemen—my income doubled.",
-      rating: 5,
-    },
-    {
-      name: "Bikash Sharma",
-      location: "Jhapa",
-      role: "Tea Farmer",
-      quote: "The soil sensors alerted me to pH issues early. Saved my entire crop from failure.",
-      rating: 5,
-    },
-  ];
+  const { data: topReviews, isLoading, isError } = useGetTopRatingsQuery();
 
-  const stats = [
-    { value: "5,000+", label: "Active Farmers" },
-    { value: "25+", label: "Districts Covered" },
-    { value: "₹2Cr+", label: "Farmer Earnings" },
-    { value: "40%", label: "Avg. Yield Increase" },
-  ];
+  const testimonials = useMemo(() => {
+    if (!topReviews || topReviews.length === 0) {
+      return [];
+    }
 
-  const regions = ["Chitwan", "Jhapa", "Morang", "Rupandehi", "Kaski", "Sunsari"];
+    return topReviews.map((review) => {
+      const buyer = review.user?.buyer;
+      const farmer = review.user?.farmer;
+      const firstName = buyer?.first_name || farmer?.first_name || "";
+      const lastName = buyer?.last_name || farmer?.last_name || "";
+      const fullName = `${firstName} ${lastName}`.trim();
+      const role =
+        farmer
+          ? "Farmer"
+          : buyer
+          ? "Buyer"
+          : review.user?.role
+          ? `${review.user.role.charAt(0)}${review.user.role
+              .slice(1)
+              .toLowerCase()}`
+          : "Customer";
+
+      return {
+        name: fullName || review.user?.email || "Anonymous",
+        location: farmer?.district || buyer?.city || buyer?.address || "Nepal",
+        role,
+        quote: review.comment || "",
+        rating: Number(review.rating) || 0,
+        photoUrl: farmer?.profile_image || buyer?.profile_image || "",
+      };
+    });
+  }, [topReviews]);
 
   return (
-    <section className="py-20 lg:py-28 bg-secondary/30">
+    <section className="py-12 lg:py-16 bg-secondary/30">
       <div className="container mx-auto px-4">
-        <div className="text-center mb-16">
-          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
+        <div className="text-center mb-10">
+          <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-3">
             Trusted by Farmers Across Nepal
           </h2>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+          <p className="text-base text-muted-foreground max-w-2xl mx-auto">
             Join thousands of farmers already transforming their livelihoods
           </p>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-16">
-          {stats.map((stat, index) => (
-            <div
-              key={stat.label}
-              className="text-center p-6 rounded-2xl bg-card border border-border animate-fade-in"
-              style={{ animationDelay: `${index * 100}ms` }}
-            >
-              <div className="text-3xl md:text-4xl font-bold text-primary mb-1">
-                {stat.value}
-              </div>
-              <div className="text-sm text-muted-foreground font-medium">
-                {stat.label}
-              </div>
-            </div>
-          ))}
-        </div>
+        {isLoading && (
+          <div className="text-center text-muted-foreground">Loading reviews...</div>
+        )}
 
-        <div className="grid md:grid-cols-3 gap-6 mb-16">
-          {testimonials.map((testimonial, index) => (
-            <Card
-              key={testimonial.name}
-              className="animate-fade-in"
-              style={{ animationDelay: `${index * 100}ms` }}
-            >
-              <CardContent className="p-6">
-                <Quote className="h-8 w-8 text-primary/30 mb-4" />
-                <p className="text-foreground mb-4 italic">"{testimonial.quote}"</p>
-                <div className="flex items-center gap-1 mb-3">
-                  {[...Array(testimonial.rating)].map((_, i) => (
-                    <Star key={i} className="h-4 w-4 fill-accent text-accent" />
-                  ))}
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                    <span className="text-primary font-semibold">
-                      {testimonial.name.charAt(0)}
-                    </span>
-                  </div>
-                  <div>
-                    <div className="font-semibold text-foreground">{testimonial.name}</div>
-                    <div className="text-sm text-muted-foreground flex items-center gap-1">
+        {isError && (
+          <div className="text-center text-muted-foreground">
+            Unable to load reviews right now.
+          </div>
+        )}
+
+        {!isLoading && !isError && testimonials.length === 0 && (
+          <div className="text-center text-muted-foreground">
+            No reviews yet.
+          </div>
+        )}
+
+        {!isLoading && !isError && testimonials.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {testimonials.map((testimonial, index) => (
+              <Card
+                key={`${testimonial.name}-${index}`}
+                className="animate-fade-in"
+                style={{ animationDelay: `${index * 100}ms` }}
+              >
+                <CardContent className="p-4">
+                  <div className="flex flex-col items-center text-center">
+                    {testimonial.photoUrl ? (
+                      <img
+                        src={testimonial.photoUrl}
+                        alt={testimonial.name}
+                        className="w-16 h-16 rounded-full object-cover mb-3"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-3">
+                        <span className="text-primary font-semibold">
+                          {testimonial.name.charAt(0)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="font-semibold text-foreground">
+                      {testimonial.name}
+                    </div>
+                    <div className="text-xs text-muted-foreground flex items-center gap-1">
                       <MapPin className="h-3 w-3" />
                       {testimonial.location} • {testimonial.role}
                     </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        <div className="text-center">
-          <p className="text-sm text-muted-foreground mb-4">Active in regions:</p>
-          <div className="flex flex-wrap justify-center gap-3">
-            {regions.map((region) => (
-              <span
-                key={region}
-                className="px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-medium"
-              >
-                📍 {region}
-              </span>
+                  <div className="flex items-center justify-center gap-1 mt-3">
+                    {[...Array(testimonial.rating)].map((_, i) => (
+                      <Star key={i} className="h-3 w-3 fill-accent text-accent" />
+                    ))}
+                  </div>
+                  <div className="mt-3 text-center">
+                    <Quote className="h-6 w-6 text-primary/30 mx-auto mb-2" />
+                    <p className="text-sm text-foreground italic">
+                      {testimonial.quote ? `"${testimonial.quote}"` : ""}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
             ))}
           </div>
-        </div>
+        )}
       </div>
     </section>
   );
