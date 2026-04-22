@@ -64,27 +64,15 @@ const BenefitsSection = () => {
           </div>
 
           <div className="animate-fade-in lg:col-span-7" style={{ animationDelay: "180ms" }}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {benefits.map((benefit, index) => {
-                const Icon = benefit.icon;
-                return (
-                  <div
-                    key={benefit.title}
-                    className="group rounded-2xl border border-border/50 bg-white/90 p-5 shadow-sm backdrop-blur-sm transition-all duration-300 hover:border-emerald-500/50 hover:-translate-y-1 hover:shadow-md animate-fade-in"
-                    style={{ animationDelay: `${index * 110}ms` }}
-                  >
-                    <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 transition-transform duration-300 group-hover:scale-110">
-                      <Icon className="h-6 w-6" />
-                    </div>
-                    <h3 className="mb-2 text-base font-semibold text-foreground">
-                      {benefit.title}
-                    </h3>
-                    <p className="text-sm leading-relaxed text-muted-foreground">
-                      {benefit.description}
-                    </p>
-                  </div>
-                );
-              })}
+            <div className="relative mx-auto flex max-w-3xl items-center justify-center">
+              <div className="pointer-events-none absolute h-[380px] w-[380px] rounded-full bg-[radial-gradient(circle,rgba(31,111,67,0.2)_0%,rgba(227,170,42,0.18)_48%,transparent_72%)] blur-2xl animate-[float_10s_ease-in-out_infinite] sm:h-[480px] sm:w-[480px]" />
+              <div className="pointer-events-none absolute h-[280px] w-[280px] rounded-full border border-white/35 bg-white/25 blur-xl sm:h-[340px] sm:w-[340px]" />
+
+              <img
+                src="/whykheti.png"
+                alt="Why farmers choose Kheti"
+                className="relative z-10 w-full max-w-[560px] select-none object-contain transition-transform duration-700 ease-out motion-safe:animate-[float_8s_ease-in-out_infinite] hover:-translate-y-2 hover:scale-[1.03]"
+              />
             </div>
           </div>
         </div>
