@@ -32,7 +32,7 @@ const Login = () => {
     try {
       const result = await login({ email, password }).unwrap();
       
-      // Save to Redux store (which also saves to localStorage)
+      
       dispatch(setCredentials({
         user: result.user,
         token: result.token
