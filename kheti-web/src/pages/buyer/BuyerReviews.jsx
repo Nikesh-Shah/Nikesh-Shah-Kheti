@@ -2,9 +2,11 @@ import BuyerLayout from "@/components/Buyer/BuyerLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Star, Edit, Trash2, ThumbsUp, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useSelector } from "react-redux";
+import { selectCurrentUser } from "@/store/slices/authSlice";
 import {
   useGetReviewsByUserIdQuery,
   useDeleteReviewMutation,
@@ -40,7 +42,8 @@ const renderStars = (rating, interactive = false, onRatingChange = null) => {
 };
 
 export default function BuyerReviews() {
-  const { user } = useSelector((state) => state.auth);
+  const user = useSelector(selectCurrentUser);
+  const userId = user?.id || user?.user_id;
   const [editingReview, setEditingReview] = useState(null);
   const [editRating, setEditRating] = useState(5);
   const [editComment, setEditComment] = useState("");
@@ -50,14 +53,16 @@ export default function BuyerReviews() {
     data: reviewsData,
     isLoading,
     error,
-  } = useGetReviewsByUserIdQuery(user?.id, {
-    skip: !user?.id,
+  } = useGetReviewsByUserIdQuery(userId, {
+    skip: !userId,
   });
 
   const [deleteReview, { isLoading: isDeleting }] = useDeleteReviewMutation();
   const [updateReview, { isLoading: isUpdating }] = useUpdateReviewMutation();
 
-  const reviews = reviewsData?.data || [];
+  const reviews = Array.isArray(reviewsData)
+    ? reviewsData
+    : reviewsData?.data || [];
 
   const handleEditClick = (review) => {
     setEditingReview(review);
@@ -200,88 +205,100 @@ export default function BuyerReviews() {
             </Button>
           </Card>
         ) : (
-          <div className="space-y-4">
-            {reviews.map((review) => (
-              <Card key={review.review_id}>
-                <CardContent className="p-4">
-                  <div className="flex gap-4">
-                    <div className="w-20 h-20 rounded-lg bg-muted flex items-center justify-center overflow-hidden">
-                      {review.product?.product_image ? (
-                        <img
-                          src={review.product.product_image}
-                          alt={review.product.name}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <Star className="h-8 w-8 text-muted-foreground" />
-                      )}
-                    </div>
-                    <div className="flex-1 space-y-2">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h3 className="font-semibold text-foreground">
-                            {review.product?.name || "Product"}
-                          </h3>
-                          <p className="text-sm text-muted-foreground">
-                            {review.product?.farmer
-                              ? `${review.product.farmer.first_name} ${review.product.farmer.last_name}`
-                              : "Farmer"}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() => handleEditClick(review)}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-destructive hover:text-destructive"
-                            onClick={() => handleDelete(review.review_id)}
-                            disabled={isDeleting}
-                          >
-                            {isDeleting ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-4 w-4" />
+          <Card>
+            <CardContent className="pt-6">
+              <div className="rounded-lg border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Product</TableHead>
+                      <TableHead>Rating</TableHead>
+                      <TableHead>Comment</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {reviews.map((review) => (
+                      <TableRow key={review.review_id}>
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-md bg-muted flex items-center justify-center overflow-hidden">
+                              {review.product?.image_url || review.product?.product_image ? (
+                                <img
+                                  src={review.product?.image_url || review.product?.product_image}
+                                  alt={review.product?.name || "Product"}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <Star className="h-5 w-5 text-muted-foreground" />
+                              )}
+                            </div>
+                            <div>
+                              <p className="font-medium text-foreground">
+                                {review.product?.name || "Product"}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {review.product?.farmer
+                                  ? `${review.product.farmer.first_name} ${review.product.farmer.last_name}`
+                                  : "Farmer"}
+                              </p>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            {renderStars(review.rating)}
+                            {review.order_id && (
+                              <Badge variant="secondary" className="text-xs">
+                                Verified
+                              </Badge>
                             )}
-                          </Button>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {renderStars(review.rating)}
-                        {review.order_id && (
-                          <Badge variant="secondary" className="text-xs">
-                            Verified Purchase
-                          </Badge>
-                        )}
-                      </div>
-
-                      {review.comment && (
-                        <p className="text-sm text-foreground">{review.comment}</p>
-                      )}
-
-                      <div className="flex items-center justify-between pt-2">
-                        <span className="text-xs text-muted-foreground">
-                          Reviewed on {formatDate(review.created_at)}
-                        </span>
-                        {review.updated_at !== review.created_at && (
-                          <span className="text-xs text-muted-foreground">
-                            (Edited on {formatDate(review.updated_at)})
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="max-w-xs truncate">
+                          {review.comment || "-"}
+                        </TableCell>
+                        <TableCell>
+                          <div className="text-xs text-muted-foreground">
+                            <div>{formatDate(review.created_at)}</div>
+                            {review.updated_at !== review.created_at && (
+                              <div>Edited {formatDate(review.updated_at)}</div>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => handleEditClick(review)}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-destructive hover:text-destructive"
+                              onClick={() => handleDelete(review.review_id)}
+                              disabled={isDeleting}
+                            >
+                              {isDeleting ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
         )}
       </div>
 
