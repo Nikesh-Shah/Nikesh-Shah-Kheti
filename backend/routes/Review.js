@@ -6,6 +6,7 @@ import {
   getReviewsByUserId,
   updateReview,
   deleteReview,
+  topRatingsByUser
 } from '../controller/Review.js';
 import { authenticate } from '../middleware/authMiddleware.js';
 
@@ -17,5 +18,5 @@ router.get('/product/:productId', getReviewsByProductId);
 router.get('/user/:userId', getReviewsByUserId);
 router.put('/:id', authenticate, updateReview);
 router.delete('/:id', authenticate, deleteReview);
-
+router.get('/top-ratings', topRatingsByUser);
 export default router;
