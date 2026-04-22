@@ -73,42 +73,15 @@ const AIExplanationSection = () => {
           </div>
 
           <div className="order-1 animate-fade-in lg:order-1 lg:col-span-7" style={{ animationDelay: "180ms" }}>
-            <div className="group relative w-full overflow-hidden rounded-sm border border-black/10 bg-white shadow-[0_24px_60px_rgba(20,28,44,0.2)]">
+            <div className="relative mx-auto flex max-w-3xl items-center justify-center">
+              <div className="pointer-events-none absolute h-[380px] w-[380px] rounded-full bg-[radial-gradient(circle,rgba(31,111,67,0.2)_0%,rgba(227,170,42,0.18)_48%,transparent_72%)] blur-2xl animate-[float_10s_ease-in-out_infinite] sm:h-[480px] sm:w-[480px]" />
+              <div className="pointer-events-none absolute h-[280px] w-[280px] rounded-full border border-white/35 bg-white/25 blur-xl sm:h-[340px] sm:w-[340px]" />
+
               <img
-                src="/ropai.jpg"
-                alt="Ropai crop"
-                className="h-[320px] w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03] sm:h-[420px] lg:h-[520px]"
+                src="/aisection.png"
+                alt="AI crop forecast assistant"
+                className="relative z-10 w-full max-w-[560px] select-none object-contain transition-transform duration-700 ease-out motion-safe:animate-[float_8s_ease-in-out_infinite] hover:-translate-y-2 hover:scale-[1.03]"
               />
-
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
-
-              <div className="absolute left-5 top-5 rounded-full border border-white/30 bg-black/30 px-4 py-1 text-[11px] font-medium uppercase tracking-[0.22em] text-white backdrop-blur-sm">
-                AI Forecast
-              </div>
-
-              <div className="absolute inset-x-5 bottom-5 rounded-2xl border border-white/20 bg-white/90 p-4 shadow-lg backdrop-blur-md sm:p-5">
-                <div className="mb-3 flex items-center gap-2 text-emerald-800">
-                  <Brain className="h-4 w-4" />
-                  <p className="text-sm font-semibold">AI Recommendation Confidence</p>
-                </div>
-
-                <div className="space-y-3">
-                  {recommendations.map((rec) => (
-                    <div key={rec.crop} className="flex items-center justify-between gap-3">
-                      <span className="text-sm text-foreground">{rec.crop}</span>
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 w-24 overflow-hidden rounded-full bg-emerald-100">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-green-600 transition-all duration-700"
-                            style={{ width: `${rec.confidence}%` }}
-                          />
-                        </div>
-                        <span className="w-8 text-xs text-muted-foreground">{rec.confidence}%</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
             </div>
           </div>
         </div>
