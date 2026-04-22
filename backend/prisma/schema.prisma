@@ -269,6 +269,31 @@ model Banner {
   updated_at      DateTime @updatedAt
 }
 
+model AboutSettings {
+  about_id         Int      @id @default(autoincrement())
+  hero_image_url   String?
+  mission_image_url String?
+  team_image_url   String?
+  hero_title       String?
+  hero_highlight   String?
+  hero_subtitle    String?
+  mission_title    String?
+  mission_highlight String?
+  mission_paragraphs String[] @default([])
+  values_json      Json?
+  team_json        Json?
+  contact_title    String?
+  contact_subtitle String?
+  contact_office   String?
+  contact_phone_primary String?
+  contact_phone_secondary String?
+  contact_email_primary String?
+  contact_email_secondary String?
+
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+}
+
 model Device {
   device_id          Int          @id @default(autoincrement())
   farmer_id          Int
