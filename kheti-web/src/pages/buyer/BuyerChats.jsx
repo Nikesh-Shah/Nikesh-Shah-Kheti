@@ -28,6 +28,7 @@ import { initializeSocket, getSocket, joinChat, leaveChat } from "@/config/socke
 
 export default function BuyerChats() {
   const { user, token } = useSelector((state) => state.auth);
+  const authUserId = user?.user_id || user?.id;
   const location = useLocation();
   const [selectedChat, setSelectedChat] = useState(null);
   const [newMessage, setNewMessage] = useState("");
@@ -45,8 +46,8 @@ export default function BuyerChats() {
     data: chatsData,
     isLoading: chatsLoading,
     error: chatsError,
-  } = useGetUserChatsQuery(user?.id, {
-    skip: !user?.id,
+  } = useGetUserChatsQuery(authUserId, {
+    skip: !authUserId,
   });
 
   // Fetch messages for selected chat
@@ -75,7 +76,7 @@ export default function BuyerChats() {
     if (!chatToDelete) return;
     
     try {
-      await deleteChat({ chatId: chatToDelete, userId: user?.id }).unwrap();
+      await deleteChat({ chatId: chatToDelete, userId: authUserId }).unwrap();
       toast.success("Conversation deleted successfully");
       setSelectedChat(null);
       setDeleteDialogOpen(false);
@@ -107,17 +108,17 @@ export default function BuyerChats() {
           return [...prev, message];
         });
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-        if (message.sender_id !== user?.id) {
-          markAsRead({ chatId: selectedChat.chat_id, userId: user?.id });
+        if (message.sender_id !== authUserId) {
+          markAsRead({ chatId: selectedChat.chat_id, userId: authUserId });
         }
       }
     };
 
     const handleTypingStart = ({ userId, chatId }) => {
-      if (chatId === selectedChat?.chat_id && userId !== user?.id) setIsTyping(true);
+      if (chatId === selectedChat?.chat_id && userId !== authUserId) setIsTyping(true);
     };
     const handleTypingStop = ({ userId, chatId }) => {
-      if (chatId === selectedChat?.chat_id && userId !== user?.id) setIsTyping(false);
+      if (chatId === selectedChat?.chat_id && userId !== authUserId) setIsTyping(false);
     };
 
     socket.on("new:message", handleNewMessage);
@@ -129,7 +130,7 @@ export default function BuyerChats() {
       socket.off("user:typing", handleTypingStart);
       socket.off("user:stopped_typing", handleTypingStop);
     };
-  }, [selectedChat, user?.id]);
+  }, [selectedChat, authUserId]);
 
   // Load initial messages from RTK Query when chat is first selected
   useEffect(() => {
@@ -156,10 +157,10 @@ export default function BuyerChats() {
 
   // Mark messages as read when chat is selected
   useEffect(() => {
-    if (selectedChat && user) {
-      markAsRead({ chatId: selectedChat.chat_id, userId: user.id });
+    if (selectedChat && authUserId) {
+      markAsRead({ chatId: selectedChat.chat_id, userId: authUserId });
     }
-  }, [selectedChat, user, markAsRead]);
+  }, [selectedChat, authUserId, markAsRead]);
 
   // Scroll to bottom when chatMessages change
   useEffect(() => {
@@ -167,12 +168,12 @@ export default function BuyerChats() {
   }, [chatMessages]);
 
   const handleSendMessage = async () => {
-    if (!newMessage.trim() || !selectedChat || !user) return;
+    if (!newMessage.trim() || !selectedChat || !authUserId) return;
 
     try {
       await sendMessage({
         chatId: selectedChat.chat_id,
-        senderId: user.id,
+        senderId: authUserId,
         text: newMessage,
       }).unwrap();
       setNewMessage("");
@@ -302,7 +303,7 @@ export default function BuyerChats() {
             setTimeout(() => {
               sendMessage({
                 chatId: targetChat.chat_id,
-                senderId: user?.id,
+                senderId: authUserId,
                 text: productMessage,
               });
             }, 500);
@@ -520,14 +521,14 @@ export default function BuyerChats() {
                             <div
                               key={msg.message_id}
                               className={`flex ${
-                                msg.sender_id === user?.id
+                                msg.sender_id === authUserId
                                   ? "justify-end"
                                   : "justify-start"
                               }`}
                             >
                               <div
                                 className={`max-w-[70%] rounded-lg overflow-hidden ${
-                                  msg.sender_id === user?.id
+                                  msg.sender_id === authUserId
                                     ? "bg-primary text-primary-foreground"
                                     : "bg-muted"
                                 }`}
@@ -565,7 +566,7 @@ export default function BuyerChats() {
                                   )}
                                   <p
                                     className={`text-xs mt-1 ${
-                                      msg.sender_id === user?.id
+                                      msg.sender_id === authUserId
                                         ? "text-primary-foreground/70"
                                         : "text-muted-foreground"
                                     }`}
