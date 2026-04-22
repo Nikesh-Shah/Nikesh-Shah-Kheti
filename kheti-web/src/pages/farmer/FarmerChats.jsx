@@ -29,6 +29,7 @@ export default function FarmerChat() {
   const user = useSelector(selectCurrentUser);
   const authState = useSelector((state) => state.auth);
   const token = authState.token;
+  const authUserId = user?.user_id || user?.id;
   
   const [selectedChat, setSelectedChat] = useState(null);
   const [newMessage, setNewMessage] = useState("");
@@ -43,8 +44,8 @@ export default function FarmerChat() {
   const loadedChatIdRef = useRef(null);
   
   // RTK Query hooks
-  const { data: chatsData, isLoading: chatsLoading, refetch: refetchChats } = useGetUserChatsQuery(user?.id, {
-    skip: !user?.id,
+  const { data: chatsData, isLoading: chatsLoading, refetch: refetchChats } = useGetUserChatsQuery(authUserId, {
+    skip: !authUserId,
   });
   const { data: messagesData, isLoading: messagesLoading } = useGetChatMessagesQuery(
     { chatId: selectedChat?.chat_id },
@@ -64,7 +65,7 @@ export default function FarmerChat() {
     if (!chatToDelete) return;
     
     try {
-      await deleteChat({ chatId: chatToDelete, userId: user?.id }).unwrap();
+      await deleteChat({ chatId: chatToDelete, userId: authUserId }).unwrap();
       toast.success("Conversation deleted successfully");
       setSelectedChat(null);
       setDeleteDialogOpen(false);
@@ -87,7 +88,7 @@ export default function FarmerChat() {
   // Global socket listener for sidebar updates (always active)
   useEffect(() => {
     const socket = getSocket();
-    if (!socket || !user?.id) return;
+    if (!socket || !authUserId) return;
 
     const handleGlobalNewMessage = (message) => {
       // Refetch chats list to update sidebar
@@ -99,7 +100,7 @@ export default function FarmerChat() {
     return () => {
       socket.off("new:message", handleGlobalNewMessage);
     };
-  }, [user?.id, refetchChats]);
+  }, [authUserId, refetchChats]);
   
   // Load initial messages when chat is selected
   useEffect(() => {
@@ -136,15 +137,15 @@ export default function FarmerChat() {
         scrollToBottom();
         
         // Mark as read if not sent by current user
-        if (message.sender_id !== user?.id) {
-          markAsRead({ chatId: selectedChat.chat_id, userId: user?.id });
+        if (message.sender_id !== authUserId) {
+          markAsRead({ chatId: selectedChat.chat_id, userId: authUserId });
         }
       }
     };
 
     // Listen for typing events
     const handleTypingStart = ({ userId, chatId }) => {
-      if (chatId === selectedChat.chat_id && userId !== user?.id) {
+      if (chatId === selectedChat.chat_id && userId !== authUserId) {
         setTypingUsers((prev) => ({ ...prev, [userId]: true }));
       }
     };
@@ -169,14 +170,14 @@ export default function FarmerChat() {
       socket.off("typing:start", handleTypingStart);
       socket.off("typing:stop", handleTypingStop);
     };
-  }, [selectedChat, user?.id, markAsRead]);
+  }, [selectedChat, authUserId, markAsRead]);
   
   // Handle chat selection
   const handleChatSelect = (chat) => {
     setSelectedChat(chat);
     loadedChatIdRef.current = null; // Reset to allow loading new chat messages
     if (chat.unread_count > 0) {
-      markAsRead({ chatId: chat.chat_id, userId: user?.id });
+      markAsRead({ chatId: chat.chat_id, userId: authUserId });
     }
   };
   
@@ -205,7 +206,7 @@ export default function FarmerChat() {
     try {
       const messageData = {
         chatId: selectedChat.chat_id,
-        senderId: user?.id,
+        senderId: authUserId,
         text: newMessage.trim(),
       };
 
@@ -422,12 +423,12 @@ export default function FarmerChat() {
                             <div
                               key={msg.message_id}
                               className={`flex ${
-                                msg.sender_id === user?.id ? "justify-end" : "justify-start"
+                                msg.sender_id === authUserId ? "justify-end" : "justify-start"
                               }`}
                             >
                               <div
                                 className={`max-w-[70%] rounded-lg overflow-hidden ${
-                                  msg.sender_id === user?.id
+                                  msg.sender_id === authUserId
                                     ? "bg-primary text-primary-foreground"
                                     : "bg-muted"
                                 }`}
@@ -465,7 +466,7 @@ export default function FarmerChat() {
                                   )}
                                   <p
                                     className={`text-xs mt-1 ${
-                                      msg.sender_id === user?.id
+                                      msg.sender_id === authUserId
                                         ? "text-primary-foreground/70"
                                         : "text-muted-foreground"
                                     }`}
