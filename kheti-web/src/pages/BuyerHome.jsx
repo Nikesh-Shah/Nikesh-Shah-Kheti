@@ -97,7 +97,7 @@ const BuyerHome = () => {
     <div className="min-h-screen bg-background flex flex-col">
       <Header />
 
-      <main className="flex-1">
+      <main className="flex-1 pb-24 md:pb-0">
         <BuyerHero categories={categories} />
 
         <BuyerFlashDealsSection products={flashDealProducts} />
