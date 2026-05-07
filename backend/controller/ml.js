@@ -870,7 +870,7 @@ export const getCropGrowingTips = async (req, res) => {
     Keep each tip to one sentence. Format as a simple array of strings. And everything must be in simplest English.`;
 
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+      model: "gemini-2.5-flash",
       contents: prompt
     });
     const text = response.text;
@@ -994,7 +994,7 @@ export const getDetailedCropGuide = async (req, res) => {
 Provide detailed, practical, and region-appropriate information for farmers. Include at least 5-6 growth stages with 5 tasks each. Make sure all information is accurate and actionable. Return ONLY valid JSON without any markdown formatting or code blocks.`;
 
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+      model: "gemini-2.5-flash",
       contents: prompt
     });
     const text = response.text.trim();
@@ -1100,7 +1100,7 @@ export const regenerateCropGuide = async (req, res) => {
 Provide detailed, practical, and region-appropriate information for farmers. Include at least 5-6 growth stages with 5 tasks each. Make sure all information is accurate and actionable. Return ONLY valid JSON without any markdown formatting or code blocks.And use simplest englinsh`;
 
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+      model: "gemini-2.5-flash",
       contents: prompt
     });
     const text = response.text.trim();
@@ -1165,7 +1165,7 @@ AI Assistant:`;
 
     const ai = new GoogleGenAI({});
     const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash",
+      model: "gemini-2.5-flash",
       contents: prompt
     });
 
