@@ -61,7 +61,9 @@ const Login = () => {
       console.error('Login failed:', err);
     }
   };
-
+const home = () => {
+  navigate('/');
+}
 
 useEffect(() => {
   const params = new URLSearchParams(window.location.search);
@@ -222,8 +224,19 @@ useEffect(() => {
                 Create one
               </Link>
             </div>
+          <div className="mt-6 text-center text-sm text-muted-foreground">
+          <Link
+          to="/"
+          className="font-medium text-primary hover:underline cursor-pointer"
+        >
+         Back Home 
+          </Link>
+
+  
+        </div>
           </CardContent>
         </Card>
+
       </div>
     </div>
   );
