@@ -3,6 +3,10 @@ import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   ShoppingCart,
   MessageSquare,
@@ -20,6 +24,9 @@ import {
   Store,
   Clock,
   CheckCircle,
+  CreditCard,
+  Banknote,
+  Wallet,
   Zap,
   Loader2,
   AlertCircle,
@@ -33,6 +40,8 @@ import { useGetProductByIdQuery } from "@/store/api/productApi";
 import { useGetReviewsByProductIdQuery } from "@/store/api/reviewApi";
 import { useAddItemToCartMutation, useGetCartByUserIdQuery } from "@/store/api/cartApi";
 import { useAddToWishlistMutation, useRemoveFromWishlistMutation, useGetWishlistQuery } from "@/store/api/wishlistApi";
+import { useCreateOrderMutation } from "@/store/api/orderApi";
+import { useInitiateEsewaPaymentMutation, useCreatePaymentMutation } from "@/store/api/paymentApi";
 
 
 
@@ -40,17 +49,25 @@ export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
+  const userId = user?.id || user?.user_id;
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [buyNowOpen, setBuyNowOpen] = useState(false);
+  const [orderPlaced, setOrderPlaced] = useState(false);
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("cod");
 
   // API hooks
   const { data: product, isLoading: productLoading, error: productError } = useGetProductByIdQuery(id);
   const { data: reviews = [], isLoading: reviewsLoading } = useGetReviewsByProductIdQuery(id);
-  const { data: wishlist = [] } = useGetWishlistQuery(user?.id, { skip: !user });
-  const { data: cart } = useGetCartByUserIdQuery(user?.id, { skip: !user });
+  const { data: wishlist = [] } = useGetWishlistQuery(userId, { skip: !userId });
+  const { data: cart } = useGetCartByUserIdQuery(userId, { skip: !userId });
   const [addItemToCart, { isLoading: addingToCart }] = useAddItemToCartMutation();
   const [addToWishlist] = useAddToWishlistMutation();
   const [removeFromWishlist] = useRemoveFromWishlistMutation();
+  const [createOrder, { isLoading: isCreatingOrder }] = useCreateOrderMutation();
+  const [initiateEsewaPayment, { isLoading: isInitiatingEsewa }] = useInitiateEsewaPaymentMutation();
+  const [createPayment] = useCreatePaymentMutation();
 
   // Check if product is in wishlist
   const wishlistItem = useMemo(() => {
@@ -166,8 +183,92 @@ export default function ProductDetail() {
   };
 
   const handleBuyNow = async () => {
-    await handleAddToCart();
-    navigate("/buyer/cart");
+    if (!userId) {
+      toast.error("Please login to buy products");
+      navigate("/login");
+      return;
+    }
+
+    if (user?.buyer) {
+      const userAddress = [user.buyer.address, user.buyer.city].filter(Boolean).join(", ");
+      if (userAddress) {
+        setDeliveryAddress(userAddress);
+      }
+    }
+
+    setBuyNowOpen(true);
+  };
+
+  const handlePlaceOrder = async () => {
+    if (!deliveryAddress.trim()) {
+      toast.error("Please enter delivery address");
+      return;
+    }
+
+    try {
+      const orderItems = [
+        {
+          product_id: product.product_id,
+          farmer_id: product.farmer_id,
+          quantity: quantity,
+          unit_price: product.price,
+          line_total: product.price * quantity,
+        },
+      ];
+
+      const deliveryFee = 50;
+      const subtotal = product.price * quantity;
+      const total = subtotal + deliveryFee;
+
+      const orderData = {
+        user_id: userId,
+        total_amount: total,
+        status: "PENDING",
+        delivery_address: deliveryAddress,
+        order_items: orderItems,
+      };
+
+      const order = await createOrder(orderData).unwrap();
+
+      if (paymentMethod === "esewa") {
+        const esewaResponse = await initiateEsewaPayment({ order_id: order.order_id }).unwrap();
+        const { esewaPaymentUrl, esewaFormData } = esewaResponse;
+
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = esewaPaymentUrl;
+
+        Object.entries(esewaFormData).forEach(([key, value]) => {
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = key;
+          input.value = value;
+          form.appendChild(input);
+        });
+
+        document.body.appendChild(form);
+        form.submit();
+        return;
+      }
+
+      await createPayment({
+        order_id: order.order_id,
+        payment_method: "cod",
+        amount: total,
+        status: "PENDING",
+      }).unwrap();
+
+      setOrderPlaced(true);
+      setTimeout(() => {
+        setOrderPlaced(false);
+        setBuyNowOpen(false);
+        toast.success("Order placed successfully!");
+        navigate("/buyer/orders");
+      }, 2000);
+    } catch (error) {
+      console.error("Order creation failed:", error);
+      toast.error(error?.data?.error || "Failed to place order");
+    }
   };
 
   const handleChatWithSeller = () => {
@@ -614,6 +715,117 @@ export default function ProductDetail() {
       </main>
 
       <Footer />
+
+      <Dialog open={buyNowOpen} onOpenChange={setBuyNowOpen}>
+        <DialogContent className="sm:max-w-md">
+          {orderPlaced ? (
+            <div className="flex flex-col items-center justify-center py-8">
+              <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+                <CheckCircle className="h-8 w-8 text-primary" />
+              </div>
+              <h3 className="text-xl font-semibold text-foreground mb-2">Order Placed!</h3>
+              <p className="text-sm text-muted-foreground text-center">
+                Your order has been placed successfully
+              </p>
+            </div>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <CreditCard className="h-5 w-5 text-primary" />
+                  Checkout
+                </DialogTitle>
+                <DialogDescription className="sr-only">
+                  Enter delivery address and choose a payment method to place your order.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4 mt-2">
+                <div className="bg-muted/50 rounded-xl p-4 space-y-2">
+                  <h4 className="font-medium text-sm text-foreground">Order Summary</h4>
+                  <div className="text-sm space-y-1">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Items (1)</span>
+                      <span>Rs. {(product.price * quantity).toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Delivery</span>
+                      <span>Rs. 50</span>
+                    </div>
+                    <Separator className="my-2" />
+                    <div className="flex justify-between font-semibold">
+                      <span>Total</span>
+                      <span className="text-primary">
+                        Rs. {(product.price * quantity + 50).toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="address">Delivery Address</Label>
+                  <Input
+                    id="address"
+                    placeholder="Enter your full address (Street, City)"
+                    value={deliveryAddress}
+                    onChange={(e) => setDeliveryAddress(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Payment Method</Label>
+                  <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="grid grid-cols-1 gap-2">
+                    <label
+                      htmlFor="cod"
+                      className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                        paymentMethod === "cod"
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:bg-muted/50"
+                      }`}
+                    >
+                      <RadioGroupItem value="cod" id="cod" />
+                      <Banknote className="h-5 w-5 text-muted-foreground" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">Cash on Delivery</p>
+                        <p className="text-xs text-muted-foreground">Pay when you receive</p>
+                      </div>
+                    </label>
+                    <label
+                      htmlFor="esewa"
+                      className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                        paymentMethod === "esewa"
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:bg-muted/50"
+                      }`}
+                    >
+                      <RadioGroupItem value="esewa" id="esewa" />
+                      <Wallet className="h-5 w-5 text-muted-foreground" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">eSewa</p>
+                        <p className="text-xs text-muted-foreground">Pay with eSewa digital wallet</p>
+                      </div>
+                    </label>
+                  </RadioGroup>
+                </div>
+
+                <Button
+                  className="w-full"
+                  size="lg"
+                  onClick={handlePlaceOrder}
+                  disabled={isCreatingOrder || isInitiatingEsewa}
+                >
+                  {isCreatingOrder || isInitiatingEsewa
+                    ? "Processing..."
+                    : paymentMethod === "esewa"
+                      ? `Pay with eSewa - Rs.${(product.price * quantity + 50).toFixed(2)}`
+                      : `Place Order - Rs.${(product.price * quantity + 50).toFixed(2)}`
+                  }
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
