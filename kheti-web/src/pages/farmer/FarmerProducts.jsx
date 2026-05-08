@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/table";
 import { Plus, Edit, Trash2, Eye, Package, Loader2, Upload } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { 
@@ -54,6 +54,8 @@ export default function FarmerProducts() {
   const [imageFiles, setImageFiles] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
   const [thumbnailIndex, setThumbnailIndex] = useState(0);
+  const [page, setPage] = useState(1);
+  const pageSize = 8;
 
   const revokeBlobPreview = (previewUrl) => {
     if (typeof previewUrl === "string" && previewUrl.startsWith("blob:")) {
@@ -90,6 +92,25 @@ export default function FarmerProducts() {
     const farmerId = user?.farmer?.farmer_id || farmerData?.farmer_id;
     return productsData?.filter(p => p.farmer_id === farmerId) || [];
   }, [productsData, user?.farmer?.farmer_id, farmerData?.farmer_id]);
+
+  const sortedProducts = useMemo(() => {
+    if (!myProducts.length) return [];
+    return [...myProducts].sort((a, b) => {
+      const dateA = new Date(a.created_at || a.updated_at || a.harvest_date || a.expiry_date || 0).getTime();
+      const dateB = new Date(b.created_at || b.updated_at || b.harvest_date || b.expiry_date || 0).getTime();
+      if (dateB !== dateA) return dateB - dateA;
+      return (b.product_id || 0) - (a.product_id || 0);
+    });
+  }, [myProducts]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedProducts.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const pageProducts = sortedProducts.slice(startIndex, startIndex + pageSize);
+
+  useEffect(() => {
+    setPage(1);
+  }, [sortedProducts.length]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const categories = categoriesData || [];
@@ -846,7 +867,7 @@ export default function FarmerProducts() {
             <CardTitle>Product Listings</CardTitle>
           </CardHeader>
           <CardContent>
-            {myProducts.length > 0 ? (
+            {sortedProducts.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -861,7 +882,7 @@ export default function FarmerProducts() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {myProducts.map((product) => (
+                  {pageProducts.map((product) => (
                     <TableRow key={product.product_id}>
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-3">
@@ -924,6 +945,32 @@ export default function FarmerProducts() {
                 <Package className="h-12 w-12 mx-auto mb-2 opacity-50" />
                 <p>No products yet</p>
                 <p className="text-sm mt-1">Click "Add Product" to create your first listing</p>
+              </div>
+            )}
+
+            {sortedProducts.length > 0 && (
+              <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
+                <p className="text-sm text-muted-foreground">
+                  Showing {startIndex + 1}-{Math.min(startIndex + pageSize, sortedProducts.length)} of {sortedProducts.length}
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+                    disabled={safePage === 1}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+                    disabled={safePage === totalPages}
+                  >
+                    Next
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>
