@@ -341,7 +341,7 @@ export default function FarmerSensors() {
     return Array.from(grouped.entries())
       .sort((a, b) => a[0] - b[0])
       .map(([bucketStart, stats]) => ({
-        time: formatBucketLabel(new Date(bucketStart)),
+        time: bucketStart,
         value: Number((stats.sum / stats.count).toFixed(2)),
       }));
   };
@@ -540,7 +540,14 @@ export default function FarmerSensors() {
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={moistureData}>
                         <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                        <XAxis dataKey="time" className="text-xs" />
+                        <XAxis
+                          dataKey="time"
+                          className="text-xs"
+                          type="number"
+                          scale="time"
+                          domain={['dataMin', 'dataMax']}
+                          tickFormatter={(value) => formatBucketLabel(new Date(value))}
+                        />
                         <YAxis className="text-xs" unit="%" />
                         <Tooltip />
                         <Area
@@ -570,7 +577,14 @@ export default function FarmerSensors() {
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={temperatureData}>
                         <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                        <XAxis dataKey="time" className="text-xs" />
+                        <XAxis
+                          dataKey="time"
+                          className="text-xs"
+                          type="number"
+                          scale="time"
+                          domain={['dataMin', 'dataMax']}
+                          tickFormatter={(value) => formatBucketLabel(new Date(value))}
+                        />
                         <YAxis className="text-xs" unit="°C" />
                         <Tooltip />
                         <Line
@@ -600,7 +614,14 @@ export default function FarmerSensors() {
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={humidityData}>
                         <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                        <XAxis dataKey="time" className="text-xs" />
+                        <XAxis
+                          dataKey="time"
+                          className="text-xs"
+                          type="number"
+                          scale="time"
+                          domain={['dataMin', 'dataMax']}
+                          tickFormatter={(value) => formatBucketLabel(new Date(value))}
+                        />
                         <YAxis className="text-xs" unit="%" />
                         <Tooltip />
                         <Area
@@ -630,7 +651,14 @@ export default function FarmerSensors() {
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={phData}>
                         <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                        <XAxis dataKey="time" className="text-xs" />
+                        <XAxis
+                          dataKey="time"
+                          className="text-xs"
+                          type="number"
+                          scale="time"
+                          domain={['dataMin', 'dataMax']}
+                          tickFormatter={(value) => formatBucketLabel(new Date(value))}
+                        />
                         <YAxis className="text-xs" domain={[0, 14]} />
                         <Tooltip />
                         <Line
@@ -710,7 +738,6 @@ export default function FarmerSensors() {
                   <div className="rounded-md border border-border p-3 text-sm">Temperature: <span className="font-semibold">{formatReading(latestLiveReading.reading.temperature, " °C")}</span></div>
                   <div className="rounded-md border border-border p-3 text-sm">Humidity: <span className="font-semibold">{formatReading(latestLiveReading.reading.humidity, " %")}</span></div>
                   <div className="rounded-md border border-border p-3 text-sm">pH: <span className="font-semibold">{formatReading(latestLiveReading.reading.ph)}</span></div>
-                  <div className="rounded-md border border-border p-3 text-sm md:col-span-2 lg:col-span-3">Rainfall: <span className="font-semibold">{formatReading(latestLiveReading.reading.rainfall)}</span></div>
                   <div className="rounded-md border border-border p-3 text-sm md:col-span-2 lg:col-span-3">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span>
