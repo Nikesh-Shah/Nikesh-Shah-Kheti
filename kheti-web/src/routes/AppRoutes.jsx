@@ -43,6 +43,7 @@ import BuyerChats from '../pages/buyer/BuyerChats';
 import BuyerReturns from '../pages/buyer/BuyerReturns';
 import BuyerReviews from '../pages/buyer/BuyerReviews';
 import BuyerWishlists from '../pages/buyer/BuyerWishlists';
+import BuyerCarts from '../pages/buyer/BuyerCarts';
 
 import Home from '../pages/Home';
 import Hero from '../components/Hero';
@@ -99,6 +100,7 @@ function AppRoutes() {
       <Route path="/admin/earnings" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminEarnings /></ProtectedRoute>} />
 
       <Route path="/buyer/profile" element={<ProtectedRoute allowedRoles={['BUYER']}><BuyerProfile /></ProtectedRoute>} />
+      <Route path="/buyer/cart" element={<ProtectedRoute allowedRoles={['BUYER']}><BuyerCarts /></ProtectedRoute>} />
       <Route path="/buyer/orders" element={<ProtectedRoute allowedRoles={['BUYER']}><BuyerOrders /></ProtectedRoute>} />
       <Route path="/buyer/chat" element={<ProtectedRoute allowedRoles={['BUYER']}><BuyerChats /></ProtectedRoute>} />
       <Route path="/buyer/returns" element={<ProtectedRoute allowedRoles={['BUYER']}><BuyerReturns /></ProtectedRoute>} />
