@@ -71,6 +71,14 @@ const getStatusColor = (status) => {
 export default function FarmerOrders() {
   const { user } = useSelector((state) => state.auth);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [pageByTab, setPageByTab] = useState({
+    all: 1,
+    pending: 1,
+    confirmed: 1,
+    shipped: 1,
+    delivered: 1,
+  });
+  const pageSize = 8;
   
   // API hooks
   const { data: ordersData, isLoading: ordersLoading } = useGetAllOrdersQuery();
@@ -101,9 +109,19 @@ export default function FarmerOrders() {
     };
   }, [myOrders]);
 
+  const sortedOrders = useMemo(() => {
+    if (!myOrders.length) return [];
+    return [...myOrders].sort((a, b) => {
+      const dateA = new Date(a.order_date || a.created_at || 0).getTime();
+      const dateB = new Date(b.order_date || b.created_at || 0).getTime();
+      if (dateB !== dateA) return dateB - dateA;
+      return (b.order_id || 0) - (a.order_id || 0);
+    });
+  }, [myOrders]);
+
   const filterOrders = (status) => {
-    if (!status || status === "all") return myOrders;
-    return myOrders.filter((order) => order.status?.toUpperCase() === status.toUpperCase());
+    if (!status || status === "all") return sortedOrders;
+    return sortedOrders.filter((order) => order.status?.toUpperCase() === status.toUpperCase());
   };
 
   const handleUpdateStatus = async (orderId, newStatus) => {
@@ -199,7 +217,13 @@ export default function FarmerOrders() {
         </div>
 
         {/* Orders Table with Tabs */}
-        <Tabs defaultValue="all" className="space-y-4">
+        <Tabs
+          defaultValue="all"
+          className="space-y-4"
+          onValueChange={(value) => {
+            setPageByTab((prev) => ({ ...prev, [value]: 1 }));
+          }}
+        >
           <TabsList>
             <TabsTrigger value="all">All Orders</TabsTrigger>
             <TabsTrigger value="pending">Pending</TabsTrigger>
@@ -210,29 +234,37 @@ export default function FarmerOrders() {
 
           {["all", "pending", "confirmed", "shipped", "delivered"].map((tab) => (
             <TabsContent key={tab} value={tab}>
-              <Card>
-                <CardHeader>
-                  <CardTitle className="capitalize">
-                    {tab === "all" ? "All" : tab} Orders
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {filterOrders(tab === "all" ? undefined : tab).length > 0 ? (
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Order ID</TableHead>
-                          <TableHead>Buyer</TableHead>
-                          <TableHead>Products</TableHead>
-                          <TableHead>Total</TableHead>
-                          <TableHead>Date</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead className="text-right">Actions</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {filterOrders(tab === "all" ? undefined : tab).map(
-                          (order) => (
+              {(() => {
+                const tabOrders = filterOrders(tab === "all" ? undefined : tab);
+                const totalPages = Math.max(1, Math.ceil(tabOrders.length / pageSize));
+                const safePage = Math.min(pageByTab[tab] || 1, totalPages);
+                const startIndex = (safePage - 1) * pageSize;
+                const pageOrders = tabOrders.slice(startIndex, startIndex + pageSize);
+
+                return (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="capitalize">
+                        {tab === "all" ? "All" : tab} Orders
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {tabOrders.length > 0 ? (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Order ID</TableHead>
+                              <TableHead>Buyer</TableHead>
+                              <TableHead>Products</TableHead>
+                              <TableHead>Total</TableHead>
+                              <TableHead>Date</TableHead>
+                              <TableHead>Status</TableHead>
+                              <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {pageOrders.map(
+                              (order) => (
                             <TableRow key={order.order_id}>
                               <TableCell className="font-medium">
                                 #{order.order_id}
@@ -416,19 +448,57 @@ export default function FarmerOrders() {
                                 </div>
                               </TableCell>
                             </TableRow>
-                          )
-                        )}
-                      </TableBody>
-                    </Table>
-                  ) : (
-                    <div className="py-12 text-center text-muted-foreground">
-                      <ShoppingCart className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                      <p>No {tab !== 'all' ? tab : ''} orders found</p>
-                      <p className="text-sm mt-1">Orders will appear here when buyers place them</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                              )
+                            )}
+                          </TableBody>
+                        </Table>
+                      ) : (
+                        <div className="py-12 text-center text-muted-foreground">
+                          <ShoppingCart className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                          <p>No {tab !== 'all' ? tab : ''} orders found</p>
+                          <p className="text-sm mt-1">Orders will appear here when buyers place them</p>
+                        </div>
+                      )}
+
+                      {tabOrders.length > 0 && (
+                        <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
+                          <p className="text-sm text-muted-foreground">
+                            Showing {startIndex + 1}-{Math.min(startIndex + pageSize, tabOrders.length)} of {tabOrders.length}
+                          </p>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                setPageByTab((prev) => ({
+                                  ...prev,
+                                  [tab]: Math.max(1, safePage - 1),
+                                }))
+                              }
+                              disabled={safePage === 1}
+                            >
+                              Previous
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                setPageByTab((prev) => ({
+                                  ...prev,
+                                  [tab]: Math.min(totalPages, safePage + 1),
+                                }))
+                              }
+                              disabled={safePage === totalPages}
+                            >
+                              Next
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })()}
             </TabsContent>
           ))}
         </Tabs>
