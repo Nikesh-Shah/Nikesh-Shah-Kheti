@@ -84,7 +84,7 @@ export function FarmAIChat({ open, onOpenChange, farm }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px] h-[600px] flex flex-col gap-0 p-0">
+      <DialogContent className="sm:max-w-[500px] h-[600px] max-h-[85vh] flex flex-col gap-0 p-0 overflow-hidden">
         <DialogHeader className="px-6 py-4 border-b shrink-0">
           <DialogTitle className="flex items-center gap-2 text-base">
             <Sparkles className="h-4 w-4 text-primary" />
@@ -98,7 +98,7 @@ export function FarmAIChat({ open, onOpenChange, farm }) {
           </div>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 px-4 py-4">
+        <ScrollArea className="flex-1 min-h-0 px-4 py-4">
           <div className="space-y-3">
             {messages.map((msg, i) => (
               <div
