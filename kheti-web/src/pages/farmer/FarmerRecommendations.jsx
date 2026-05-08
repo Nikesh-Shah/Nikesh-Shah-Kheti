@@ -456,7 +456,7 @@ export default function FarmerRecommendations() {
 
         <div className="grid gap-6 lg:grid-cols-3">
           {/* Input Form */}
-          <Card className="lg:col-span-1">
+          <Card className="lg:col-span-1 h-fit self-start">
             <CardHeader>
               <CardTitle>Soil & Climate Data</CardTitle>
             </CardHeader>
