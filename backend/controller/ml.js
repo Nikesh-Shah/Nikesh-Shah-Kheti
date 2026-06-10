@@ -124,7 +124,7 @@ export const getCropPrediction = async (req, res) => {
       Keep each tip to one sentence. Return only the tips as a numbered list and in simple understandable english.`;
       
       const response = await ai.models.generateContent({
-        model: "gemini-3-flash",
+        model: "gemini-2.5-flash-preview",
         contents: prompt
       });
       const text = response.text;
@@ -186,10 +186,12 @@ export const getCropPrediction = async (req, res) => {
       });
     }
 
-    console.error(MSG_PREDICTION_ERROR, error);
+    console.error(MSG_PREDICTION_ERROR, error.message || error);
+    // Attach underlying error message for easier debugging
+    const userMessage = `${MSG_PREDICTION_ERROR} ${error.message || ''}`.trim();
     res.status(500).json({
       success: false,
-      message: MSG_PREDICTION_ERROR
+      message: userMessage
     });
   }
 };
@@ -870,7 +872,7 @@ export const getCropGrowingTips = async (req, res) => {
     Keep each tip to one sentence. Format as a simple array of strings. And everything must be in simplest English.`;
 
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash",
+      model: "gemini-2.5-flash-preview",
       contents: prompt
     });
     const text = response.text;
@@ -994,7 +996,7 @@ export const getDetailedCropGuide = async (req, res) => {
 Provide detailed, practical, and region-appropriate information for farmers. Include at least 5-6 growth stages with 5 tasks each. Make sure all information is accurate and actionable. Return ONLY valid JSON without any markdown formatting or code blocks.`;
 
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash",
+      model: "gemini-2.5-flash-preview",
       contents: prompt
     });
     const text = response.text.trim();
@@ -1100,7 +1102,7 @@ export const regenerateCropGuide = async (req, res) => {
 Provide detailed, practical, and region-appropriate information for farmers. Include at least 5-6 growth stages with 5 tasks each. Make sure all information is accurate and actionable. Return ONLY valid JSON without any markdown formatting or code blocks.And use simplest englinsh`;
 
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash",
+      model: "gemini-2.5-flash-preview",
       contents: prompt
     });
     const text = response.text.trim();
@@ -1165,7 +1167,7 @@ AI Assistant:`;
 
     const ai = new GoogleGenAI({});
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash",
+      model: "gemini-2.5-flash-preview",
       contents: prompt
     });
 
