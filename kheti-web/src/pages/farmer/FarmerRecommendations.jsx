@@ -83,18 +83,19 @@ export default function FarmerRecommendations() {
   });
 
   // API hooks
-  const { data: devicesData, isLoading: devicesLoading } = useGetDevicesByFarmerIdQuery(user?.farmer?.farmer_id, {
-    skip: !user?.farmer?.farmer_id,
-  });
+  const devicesQueryOptions = useMemo(() => ({ skip: !user?.farmer?.farmer_id }), [user?.farmer?.farmer_id]);
+  const { data: devicesData, isLoading: devicesLoading } = useGetDevicesByFarmerIdQuery(user?.farmer?.farmer_id, devicesQueryOptions);
+
   const { data: sensorReadingsData } = useGetAllSensorReadingsQuery();
   const { data: predictionsData, isLoading: predictionsLoading } = useGetPredictionsByFarmerQuery();
-  const { data: districtRainfallData } = useGetMyDistrictRainfallQuery(undefined, {
-    skip: !user?.farmer?.farmer_id,
-  });
+
+  const rainfallQueryOptions = useMemo(() => ({ skip: !user?.farmer?.farmer_id }), [user?.farmer?.farmer_id]);
+  const { data: districtRainfallData } = useGetMyDistrictRainfallQuery(undefined, rainfallQueryOptions);
+
   const [getCropPrediction, { isLoading: isPredicting }] = useGetCropPredictionMutation();
-  const { data: farmsData, refetch: refetchFarms } = useGetFarmsByFarmerIdQuery(user?.farmer?.farmer_id, {
-    skip: !user?.farmer?.farmer_id,
-  });
+
+  const farmsQueryOptions = useMemo(() => ({ skip: !user?.farmer?.farmer_id }), [user?.farmer?.farmer_id]);
+  const { data: farmsData, refetch: refetchFarms } = useGetFarmsByFarmerIdQuery(user?.farmer?.farmer_id, farmsQueryOptions);
   const [updateFarm, { isLoading: isUpdatingFarm }] = useUpdateFarmMutation();
   const [getCropGrowingTips] = useLazyGetCropGrowingTipsQuery();
   const [cropTips, setCropTips] = useState({});
@@ -184,7 +185,7 @@ export default function FarmerRecommendations() {
   const handlePredict = async () => {
     if (!formData.nitrogen || !formData.phosphorus || !formData.potassium || !formData.pH || 
         !formData.temperature || !formData.humidity || !formData.rainfall) {
-      alert('Please fill in all fields');
+      toast.error('Please fill in all fields');
       return;
     }
 
@@ -213,7 +214,7 @@ export default function FarmerRecommendations() {
       setShowResults(true);
     } catch (error) {
       console.error('Prediction failed:', error);
-      alert(error?.data?.message || 'Failed to get crop prediction. Please try again.');
+      toast.error(error?.data?.message || 'Failed to get crop prediction. Please try again.');
     }
   };
 
