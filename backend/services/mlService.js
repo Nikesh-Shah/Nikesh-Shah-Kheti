@@ -13,13 +13,26 @@ const ML_API_URL = process.env.ML_API_URL ;
  */
 export const predictCrop = async (features) => {
   try {
-    const response = await axios.post(`${ML_API_URL}/predict`, {
-      features: features
-    });
+    const url = `${ML_API_URL}/predict`;
+    const body = { features };
+    console.info('[ML Service] Sending prediction request to', url, 'payload:', body);
+    const response = await axios.post(url, body, { timeout: 20000 });
+    console.info('[ML Service] Received response status', response.status);
     return response.data;
   } catch (error) {
-    console.error(MSG_ML_API_ERROR , error.message);
-    throw new Error(MSG_FAILED_TO_GET_PREDICTION);
+    // Log detailed axios error info for debugging
+    const status = error.response?.status;
+    const respData = error.response?.data;
+    console.error('[ML Service] Error calling ML API:', {
+      message: error.message,
+      status,
+      respData,
+      stack: error.stack,
+    });
+
+    // Prefer ML API error message if available
+    const mlMessage = (respData && (respData.message || respData.error || JSON.stringify(respData))) || error.message;
+    throw new Error(`${MSG_FAILED_TO_GET_PREDICTION} ${mlMessage}`);
   }
 };
 
