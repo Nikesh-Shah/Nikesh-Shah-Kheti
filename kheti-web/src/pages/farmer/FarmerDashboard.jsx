@@ -62,22 +62,25 @@ const FarmerDashboard = () => {
   // Fetch data from APIs
   const { data: productsData, isLoading: productsLoading } = useGetAllProductsQuery();
   const { data: ordersData, isLoading: ordersLoading } = useGetAllOrdersQuery();
-  const { data: devicesData, isLoading: devicesLoading } = useGetDevicesByFarmerIdQuery(user?.farmer?.farmer_id, {
+  const devicesQueryOptions = useMemo(() => ({
     skip: !user?.farmer?.farmer_id,
     pollingInterval: 10000,
     refetchOnFocus: true,
     refetchOnReconnect: true,
-  });
-  const { data: sensorReadingsData, isLoading: sensorLoading } = useGetAllSensorReadingsQuery(undefined, {
+  }), [user?.farmer?.farmer_id]);
+  const { data: devicesData, isLoading: devicesLoading } = useGetDevicesByFarmerIdQuery(user?.farmer?.farmer_id, devicesQueryOptions);
+
+  const sensorQueryOptions = useMemo(() => ({
     pollingInterval: 5000,
     refetchOnFocus: true,
     refetchOnReconnect: true,
-  });
+  }), []);
+  const { data: sensorReadingsData, isLoading: sensorLoading } = useGetAllSensorReadingsQuery(undefined, sensorQueryOptions);
+
   const { data: predictionsData, isLoading: predictionsLoading } = useGetPredictionsByFarmerQuery();
-  const { data: notificationsData, isLoading: notificationsLoading } = useGetUserNotificationsQuery(user?.id, {
-    skip: !user?.id,
-    pollingInterval: 30000, // Poll every 30 seconds
-  });
+
+  const notificationsQueryOptions = useMemo(() => ({ skip: !user?.id, pollingInterval: 30000 }), [user?.id]);
+  const { data: notificationsData, isLoading: notificationsLoading } = useGetUserNotificationsQuery(user?.id, notificationsQueryOptions);
 
   // Filter data for current farmer
   const myProducts = useMemo(() => 
