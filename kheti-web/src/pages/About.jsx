@@ -331,7 +331,7 @@ const About = () => {
                   <img
                     src={member.image}
                     alt={member.name}
-                    className="w-40 h-40 rounded-full object-cover mx-auto border-4 border-primary/20 group-hover:border-primary transition-colors"
+                    className="w-[24rem] h-[24rem] rounded-2xl object-cover object-top mx-auto border-4 border-primary/20 group-hover:border-primary transition-colors"
                   />
                 </div>
                 <h3 className="font-semibold text-foreground">{member.name}</h3>
