@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Heart, ShoppingCart, Trash2, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
@@ -24,17 +24,19 @@ export default function BuyerWishlists() {
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
 
   // Wishlist
+  const wishlistQueryOptions = useMemo(() => ({ skip: !user?.id }), [user?.id]);
   const {
     data: wishlistItems = [],
     isLoading,
     error,
-  } = useGetWishlistQuery(user?.id, { skip: !user?.id });
+  } = useGetWishlistQuery(user?.id, wishlistQueryOptions);
 
   const [removeFromWishlist, { isLoading: isRemoving }] = useRemoveFromWishlistMutation();
   const [clearWishlist, { isLoading: isClearing }] = useClearWishlistMutation();
 
   // Cart
-  const { data: cart, refetch: refetchCart } = useGetCartByUserIdQuery(user?.id, { skip: !user?.id });
+  const cartQueryOptions = useMemo(() => ({ skip: !user?.id }), [user?.id]);
+  const { data: cart, refetch: refetchCart } = useGetCartByUserIdQuery(user?.id, cartQueryOptions);
   const [createCart] = useCreateCartMutation();
   const [addItemToCart, { isLoading: isAddingToCart }] = useAddItemToCartMutation();
 
