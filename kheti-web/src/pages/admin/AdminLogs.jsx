@@ -84,13 +84,15 @@ export default function AdminLogs() {
   const limit = 10;
 
   // API calls
-  const { data: logsData, isLoading: logsLoading } = useGetLogsQuery({
+  const queryParams = useMemo(() => ({
     page: currentPage,
     limit,
     action: actionFilter !== 'all' ? actionFilter : undefined,
     entityType: entityFilter !== 'all' ? entityFilter : undefined,
     search: searchQuery || undefined,
-  });
+  }), [currentPage, limit, actionFilter, entityFilter, searchQuery]);
+
+  const { data: logsData, isLoading: logsLoading } = useGetLogsQuery(queryParams);
 
   const { data: statsData, isLoading: statsLoading } = useGetLogStatsQuery();
   const { data: actionsData } = useGetLogActionsQuery();
