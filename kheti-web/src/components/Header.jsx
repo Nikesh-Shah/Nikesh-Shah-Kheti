@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Menu, X, MessageCircle, Search, Home as HomeIcon, Store, Heart, ShoppingCart, User } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { selectCurrentUser, selectIsAuthenticated, logout } from "@/store/slices/authSlice";
 import { useLogoutMutation } from "@/store/api/authApi";
@@ -24,10 +24,12 @@ const Header = ({ transparent = false }) => {
   const isAuthenticated = useSelector(selectIsAuthenticated);
   const [logoutMutation] = useLogoutMutation();
 
-  const { data: unreadData, refetch: refetchUnread } = useGetUnreadMessageCountQuery(user?.id, {
+  const unreadQueryOptions = useMemo(() => ({
     skip: !user?.id,
-    pollingInterval: 30000, 
-  });
+    pollingInterval: 30000,
+  }), [user?.id]);
+
+  const { data: unreadData, refetch: refetchUnread } = useGetUnreadMessageCountQuery(user?.id, unreadQueryOptions);
 
   const unreadMessageCount = unreadData?.data?.count || 0;
 
