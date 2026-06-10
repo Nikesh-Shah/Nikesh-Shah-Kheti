@@ -60,8 +60,11 @@ export default function ProductDetail() {
   // API hooks
   const { data: product, isLoading: productLoading, error: productError } = useGetProductByIdQuery(id);
   const { data: reviews = [], isLoading: reviewsLoading } = useGetReviewsByProductIdQuery(id);
-  const { data: wishlist = [] } = useGetWishlistQuery(userId, { skip: !userId });
-  const { data: cart } = useGetCartByUserIdQuery(userId, { skip: !userId });
+  const wishlistQueryOptions = useMemo(() => ({ skip: !userId }), [userId]);
+  const { data: wishlist = [] } = useGetWishlistQuery(userId, wishlistQueryOptions);
+
+  const cartQueryOptions = useMemo(() => ({ skip: !userId }), [userId]);
+  const { data: cart } = useGetCartByUserIdQuery(userId, cartQueryOptions);
   const [addItemToCart, { isLoading: addingToCart }] = useAddItemToCartMutation();
   const [addToWishlist] = useAddToWishlistMutation();
   const [removeFromWishlist] = useRemoveFromWishlistMutation();
