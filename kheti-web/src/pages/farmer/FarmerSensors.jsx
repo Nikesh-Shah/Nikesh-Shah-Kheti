@@ -139,20 +139,23 @@ export default function FarmerSensors() {
   };
 
   // API hooks
-  const { data: devicesData, isLoading: devicesLoading, refetch: refetchDevices } = useGetDevicesByFarmerIdQuery(user?.farmer?.farmer_id, {
+  const devicesQueryOptions = useMemo(() => ({
     skip: !user?.farmer?.farmer_id,
     pollingInterval: 15000,
     refetchOnFocus: true,
     refetchOnReconnect: true,
-  });
-  const { data: sensorReadingsData, isLoading: sensorReadingsLoading, refetch: refetchSensors } = useGetAllSensorReadingsQuery(undefined, {
+  }), [user?.farmer?.farmer_id]);
+  const { data: devicesData, isLoading: devicesLoading, refetch: refetchDevices } = useGetDevicesByFarmerIdQuery(user?.farmer?.farmer_id, devicesQueryOptions);
+
+  const sensorQueryOptions = useMemo(() => ({
     pollingInterval: 5000,
     refetchOnFocus: true,
     refetchOnReconnect: true,
-  });
-  const { data: districtRainfallData } = useGetMyDistrictRainfallQuery(undefined, {
-    skip: !user?.farmer?.farmer_id,
-  });
+  }), []);
+  const { data: sensorReadingsData, isLoading: sensorReadingsLoading, refetch: refetchSensors } = useGetAllSensorReadingsQuery(undefined, sensorQueryOptions);
+
+  const rainfallQueryOptions = useMemo(() => ({ skip: !user?.farmer?.farmer_id }), [user?.farmer?.farmer_id]);
+  const { data: districtRainfallData } = useGetMyDistrictRainfallQuery(undefined, rainfallQueryOptions);
 
   const myDevices = useMemo(() => devicesData || [], [devicesData]);
   const allSensorReadings = useMemo(() => sensorReadingsData || [], [sensorReadingsData]);
