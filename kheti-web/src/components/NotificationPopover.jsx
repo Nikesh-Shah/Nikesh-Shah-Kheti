@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useSelector } from "react-redux";
 import {
   Popover,
@@ -27,10 +27,12 @@ const NotificationPopover = () => {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
-  const { data: notificationsData, refetch } = useGetUserNotificationsQuery(undefined, {
+  const notificationsQueryOptions = useMemo(() => ({
     skip: !isAuthenticated,
-    pollingInterval: 60000, 
-  });
+    pollingInterval: 60000,
+  }), [isAuthenticated]);
+
+  const { data: notificationsData, refetch } = useGetUserNotificationsQuery(undefined, notificationsQueryOptions);
 
   const [markAsRead] = useMarkAsReadMutation();
   const [markAllAsRead] = useMarkAllAsReadMutation();
